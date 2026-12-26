@@ -15,6 +15,7 @@ const (
 	CodeUnknownField      Code = "unknown_field"
 	CodeInvalidOperator   Code = "invalid_operator"
 	CodeInvalidValue      Code = "invalid_value"
+	CodeUnexpectedPeriod  Code = "unexpected_period"
 )
 
 // Limits of the values a rule may hold.
@@ -81,6 +82,9 @@ func (v *validator) condition(c Condition, path []int) {
 	if !validValue(c) || c.LastDays != nil && !validDays(Number(*c.LastDays)) {
 		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz.", c.Field))
 	}
+	if c.LastDays != nil && !hasPeriod(c.Field) {
+		v.add(path, CodeUnexpectedPeriod, fmt.Sprintf("%q alanı dönem almaz.", c.Field))
+	}
 }
 
 // validValue reports whether the value fits the field and the operator, which
@@ -129,4 +133,9 @@ func validCities(cities Cities) bool {
 func validDate(d calendar.Date) bool {
 	// time.Date rolls 30 February over to March, so a real day survives the trip.
 	return d.Year >= minYear && d.Year <= maxYear && calendar.Today(d.Start()) == d
+}
+
+// hasPeriod reports whether the field can be limited to recent orders.
+func hasPeriod(f Field) bool {
+	return f == OrderCount || f == TotalSpent
 }
