@@ -111,7 +111,7 @@ func TestStaticFilesAndSPAFallback(t *testing.T) {
 		{"GET", "/api/unknown", 404, ""},
 		{"GET", "/api/people/count/extra", 404, ""},
 		{"POST", "/api/unknown", 404, ""},
-		{"POST", "/api/people/count", 404, ""},
+		{"POST", "/api/people/count", 405, ""},
 		{"POST", "/", 405, ""},
 	} {
 		rec := get(fakeStore{}, c.method, c.path)
@@ -133,5 +133,31 @@ func TestPeopleCountGivesUpOnAHangingDatabase(t *testing.T) {
 	rec := get(fakeStore{hang: true}, "GET", "/api/people/count")
 	if rec.Code != 500 || time.Since(start) > 10*time.Second {
 		t.Fatalf("got %d after %v", rec.Code, time.Since(start))
+	}
+}
+
+// HTTP: a known resource asked with a method it does not support answers 405
+// and lists the supported ones in Allow.
+func TestKnownEndpointsRejectOtherMethods(t *testing.T) {
+	for _, path := range []string{"/healthz", "/readyz", "/api/people/count"} {
+		for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+			rec := get(fakeStore{}, method, path)
+			if rec.Code != http.StatusMethodNotAllowed {
+				t.Errorf("%s %s = %d, want 405", method, path, rec.Code)
+			}
+			if got := rec.Header().Get("Allow"); got != "GET, HEAD" {
+				t.Errorf("%s %s: Allow = %q, want %q", method, path, got, "GET, HEAD")
+			}
+		}
+	}
+}
+
+func TestUnknownAPIPathsAreNotFoundWithAnyMethod(t *testing.T) {
+	for _, path := range []string{"/api", "/api/", "/api/unknown", "/api/people", "/api/people/count/extra"} {
+		for _, method := range []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"} {
+			if got := get(fakeStore{}, method, path).Code; got != http.StatusNotFound {
+				t.Errorf("%s %s = %d, want 404", method, path, got)
+			}
+		}
 	}
 }
