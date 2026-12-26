@@ -54,3 +54,11 @@ func TestDescribeRecentEvents(t *testing.T) {
 		{cond(segment.Purchased, segment.NotInLastDays, days), "Son 30 günde alışveriş yapmadı"},
 	})
 }
+
+// Test 17.
+func TestDescribePurchaseAfterLastCart(t *testing.T) {
+	checkSentences(t, []sentenceCase{
+		{cond(segment.PurchasedAfterLastCart, segment.Yes, nil), "Son sepete eklemesinden sonra alışveriş yaptı"},
+		{cond(segment.PurchasedAfterLastCart, segment.No, nil), "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı"},
+	})
+}
