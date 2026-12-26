@@ -32,12 +32,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := prepare(ctx, s); err != nil {
-		return err
-	}
-	pool, err := pgxpool.NewWithConfig(ctx, s.app)
+	pool, err := openDatabase(ctx, s)
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	defer pool.Close()
 
@@ -58,6 +55,19 @@ func run(ctx context.Context) error {
 		defer cancel()
 		return server.Shutdown(shutdownCtx)
 	}
+}
+
+// openDatabase prepares the database as its owner and returns the pool of the
+// server.
+func openDatabase(ctx context.Context, s settings) (*pgxpool.Pool, error) {
+	if err := prepare(ctx, s); err != nil {
+		return nil, err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, s.app)
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	return pool, nil
 }
 
 // prepare migrates the database, adds the people if asked to, and lets the app
