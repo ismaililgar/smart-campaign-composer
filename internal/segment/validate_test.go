@@ -101,3 +101,26 @@ func TestNewRejectsBrokenStructure(t *testing.T) {
 		{"pointer node", and(&valid), []string{"[0] invalid_node"}},
 	})
 }
+
+// Test 5.
+func TestNewRejectsUnknownFieldsAndOperators(t *testing.T) {
+	checkInvalid(t, []invalidCase{
+		{"unknown field", and(cond("gender", segment.In, segment.Cities{"İzmir"})), []string{"[0] unknown_field"}},
+		{"no field", and(valid, cond("", segment.Yes, nil)), []string{"[1] unknown_field"}},
+		{"operator of another field", and(cond(segment.City, segment.AtLeast, segment.Number(3))), []string{"[0] invalid_operator"}},
+		{"unknown operator", and(or(valid, cond(segment.OrderCount, "between", segment.Number(3)))), []string{"[0 1] invalid_operator"}},
+	})
+}
+
+// Test 11.
+func TestNewReportsEveryViolation(t *testing.T) {
+	root := and(
+		or(valid, cond("gender", segment.Yes, nil)),
+		valid,
+		or(cond(segment.City, segment.Yes, nil)),
+	)
+	want := []string{"[0 1] unknown_field", "[2 0] invalid_operator"}
+	if got := violations(t, root); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
