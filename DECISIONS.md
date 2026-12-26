@@ -354,3 +354,43 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Single order:** "At least 1,000 TL at once" looks at the person's largest order. If it only said "single order", "at most 1,000 TL" would leave unclear whether one order or all of them are meant.
 - **Limitation:** Cart records have no product or quantity; "added 3 times" can be counted, "added 3 different products" cannot. The "before" and "never" operators overlap with the number of cart additions; they stay because they read better on screen.
 - **User rejected the AI's proposal:** The AI proposed not adding these conditions because they are not in the requirement. The user said that a requirements document can only give a few example briefs, and that purchases and their dates are already in our data. The user wanted to think about the number of cart additions together; the AI proposed adding it, the user approved.
+
+## Language: English in the repository, Turkish on the screen
+
+- **Choice:** Code, comments, documentation, tickets, hook messages and commits are in English. The texts the marketer reads on screen, the API error messages shown there and the generated campaign content are in Turkish.
+- **Names in the code:** Money is kept in hundredths of a lira. The text calls them cents; the identifiers `total_kurus` and `TotalKurus` keep their name, because the column is in an applied migration.
+- **Not translated:** `ai-sessions/` (raw records) and commit messages that already exist.
+- **User rejected what the AI did:** The AI wrote the documentation in Turkish and the code comments in English with Turkish words mixed in ("an amount in kuruş"). The user found the mixture strange, asked for all of it to be in English and suggested thinking of kuruş as cents.
+
+## Third-party packages and images
+
+- **Choice:** The standard library comes first. A new package is added only if writing the code ourselves would be riskier or clearly more work. Before it is added, these are checked and the reason is recorded here: who maintains it and whether it is still maintained, known vulnerabilities, license, and the packages it brings along. Versions are pinned exactly and lock files are committed.
+- **State on 2026-12-26:**
+
+| Part | Result |
+|---|---|
+| Go | One direct package, `pgx` (5 transitive). `govulncheck`: no findings; `go mod verify` passes; MIT and BSD licenses |
+| npm, running application | `vue` and `vue-router`; `npm audit --omit=dev`: 0 findings |
+| npm, build and test tools | 5 moderate findings (see "`npm audit` findings"); all registry signatures verified |
+| `alpine:3.22.8` (`api`) | 13 high findings, in `busybox` and OpenSSL packages |
+| `postgres:17.12-alpine` | 33 high or critical findings, 30 of them in `gosu`, which the image uses at startup |
+
+- **Limitation:** Whether the image findings are exploitable here has not been assessed one by one, and no newer tag of the same series was available. Until ticket 21 adds `make audit`, these checks are run by hand.
+- **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
+- **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
+
+## Scale of the recipient count
+
+- **Measured on 2026-12-26** (one local PostgreSQL 17 container, best of 3 runs; people beyond 5,000 are synthetic, with 2 cart additions and 3 orders each; the measuring code is not in the repository):
+
+| People | Example brief (3 conditions) | Heavy rule (20 spending conditions) |
+|---|---|---|
+| 5,000 | 5 ms | 1.5 s |
+| 100,000 | 105 ms | 7.9 s |
+| 1,000,000 | 241 ms | not finished in 25 s |
+
+- **Finding:** At 5,000 people most of the heavy rule's time is PostgreSQL's JIT compilation: with `jit=off` it took 0.3 s. The effect of `jit=off` at larger sizes was not measured.
+- **Choice:** The query stays as it is. Ticket 03 puts a time limit on the count; ticket 21 turns JIT off.
+- **Alternative:** Keeping totals per person in advance. It would speed up heavy rules but adds data to keep in sync, which 5,000 people do not call for.
+- **Limitation:** With hundreds of thousands of people, heavy rules would need such totals or a count that runs in the background.
+- **User steered:** The user asked whether scalability, security and handover were really being considered; the scale had not been measured until then. The AI measured and proposed the choice, the user approved.
