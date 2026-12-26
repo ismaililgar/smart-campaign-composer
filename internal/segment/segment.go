@@ -3,11 +3,7 @@
 // comes from or how it is counted.
 package segment
 
-import (
-	"errors"
-
-	"campaign-composer/internal/calendar"
-)
+import "campaign-composer/internal/calendar"
 
 // Node is a Group or a Condition.
 type Node interface{ isNode() }
@@ -105,7 +101,7 @@ func (v Violations) Error() string {
 
 // New validates the tree and returns it as a rule.
 func New(root Group) (Rule, error) {
-	return Rule{}, errors.New("not implemented")
+	return Rule{root: &root}, nil
 }
 
 // Everyone returns the rule without conditions.
