@@ -10,8 +10,8 @@
 - [ ] The LLM interface is shared by the mock and the real implementation; in the segment stage only `propose_segment`, `ask_clarification` and `report_unsupported` are defined
 - [ ] The LLM produces a flat list; the connecting layer turns it into a tree. Several roots, a cycle and a missing parent are rejected
 - [ ] The tree is built anew for every LLM response, stays inside the function that builds it and is not used after `segment.New`; the rest of the code sees only a `segment.Rule`. Two briefs handled at the same time do not affect each other's rule, and this is tested
-- [ ] For an invalid rule the errors go back to the LLM, which can correct it; the loop ends after 5 steps and the screen shows an understandable error
-- [ ] The result of `propose_segment` contains only the number of people; no personal data goes to the LLM, and this is tested
+- [ ] The first rule the backend finds valid is final. For an invalid rule the errors go back to the LLM, which can correct it; the loop ends after 5 steps and the screen shows an understandable error
+- [ ] Neither personal data nor a number of people goes to the LLM, and this is tested
 - [ ] The brief is passed as untrusted data, separately from the system instructions
 - [ ] The mock LLM recognizes patterns for city, number of days, cart, purchase, number of orders, spending and discount rate; when it does not recognize a brief it invents no segment and shows example briefs
 - [ ] The screen says that the mock LLM is in use
@@ -22,43 +22,159 @@
 - [ ] The size of a request body and the length of a brief are limited; above the limit nothing is stored, the LLM is not called and the screen shows an understandable error
 - [ ] Counting people has a time limit; when it is exceeded, the query is cancelled in the database too and the screen shows an understandable error instead of a number
 
-## Draft
+## Design
 
-Written while ticket 21 was in progress and updated with its findings. Not presented to the user, nothing tried. The session of 03 checks it against the code, tries the proposals and adds the design note.
+**Status:** approved by the user (2026-12-27), with every answer under "Questions". "Tried" means run on 2026-12-27 with a throwaway prototype outside the repository.
+
+**Packages**
+
+| Package | Responsibility |
+|---|---|
+| `internal/llm` (new) | The interface shared by the mock and Claude, and its types. No SDK, no segment. |
+| `internal/composer` (new) | System prompt, the three tools, the loop, flat list to `segment.Rule`. Knows neither HTTP nor SQL, so it cannot reach a person or a count. |
+| `internal/mockllm` (new) | The mock: reads the brief from the request like Claude does, answers with tool calls. |
+| `internal/db` | Table `campaigns`, attempts, the stored form of a rule. |
+| `internal/httpapi`, `web` | Endpoints and two screens. `main.go` chooses the mock. |
+
+**LLM interface**
+
+```go
+type Client interface{ Respond(ctx context.Context, r Request) (Response, error) }
+type Request struct { System string; Tools []Tool; Messages []Message } // Tool: Name, Description, Schema
+type Message struct { Text string; Results []ToolResult; Assistant *Response } // exactly one is set
+type Response struct { Calls []ToolCall; Raw any } // ToolCall: ID, Name, Input (raw JSON)
+type ToolResult struct { CallID, Content string; IsError bool }
+var ErrNotRecognized error // only the mock returns it
+```
+
+- One call is one step; the loop is ours and the same for both. `Raw` belongs to the implementation: Claude's thinking blocks must go back unchanged, so 06 keeps the SDK message there and the loop only carries it. A cut-off or refused response is an `error` of the implementation (06).
+- `System` is a constant. The brief goes only into the first message, as a JSON string with its source, next to today's date.
+
+**Loop** (at most 5 responses)
+
+| Response | What happens |
+|---|---|
+| `propose_segment`, invalid | Every problem goes back as `{item, code, message}`, with the LLM's own item id |
+| `propose_segment`, valid | Done. The first rule the backend finds valid is final; the LLM is not called again and sees no number |
+| No tool call | It is told to call one tool |
+| `ask_clarification`, `report_unsupported` | Done, with the text |
+| Several calls, unknown tool, unreadable input | An error result for every call |
+
+Whether the number of people is right is the marketer's decision. An LLM that saw it could loosen a correct rule because it selects nobody. The people are counted for the screen only, outside the loop. An error of the LLM ends the loop.
+
+**Flat list:** `{everyone, items}`. A group is `{id, parent, connective}`, a condition `{id, parent, field, operator}` plus the one value its operator takes: `cities`, `number`, `amount_tl`, `date`, `from`/`to`, `last_days`. Amounts are in lira and converted by us. Anything that does not belong to the item is an error and is never dropped: in the prototype 500 lira written into `number` silently became 5 lira. An empty list without `everyone` is an error.
+
+**Campaign:** `POST /api/campaigns` stores the brief as `preparing`, starts the loop in the background and answers with the id at once; from then on the browser is not needed. The page asks for the state until there is a result. `POST /api/campaigns/{id}/segment` ("Tekrar dene") claims a new attempt on the same campaign. An attempt works for at most 60 s and ends in the database after 70 s: two never run at once, and a result from an ended attempt is refused. A panic in the background becomes `failed` instead of stopping `api`.
+
+`preparing` → `ready`, `question`, `unsupported`, `not_recognized` or `failed`. `preparing` past its end is shown as interrupted. On an orderly stop `api` cancels its attempts and sets their end to now, so they can be tried again at once; only after a crash does the marketer wait for the end. Every state but `preparing` and `ready` can be tried again. Nothing is retried by itself.
+
+`GET /api/campaigns`, `GET /api/campaigns/{id}` (brief, state, conditions), `GET /api/campaigns/{id}/recipients` (counted now, so a slow count does not hide the campaign), `GET /api/llm` (mock or not, example briefs).
+
+**Mock:** Recognizes whole phrases. Every remaining word must be on a short list of harmless words, otherwise the brief is not recognized. "kadın", "dışındaki", "veya" between conditions, "sadece SMS" and "yaşamayan" are thus refused without a rule for each.
+
+## Test scope
+
+**Status:** approved by the user (2026-12-27). "K": position of the acceptance criterion.
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| **Process (`cmd/api`)** | | | |
+| 1 | `run()` with settings and a listener from outside, real PostgreSQL, real HTTP `GET /api/people/count` | 5000; the query ran as `campaign_app`; no connection of the owner is left; `run()` ends without an error when stopped | Decided by the user; pinning |
+| 2 | Through `run()`: brief, segment, page data, list | The conditions and numbers of the brief; the mock is named as in use | K1, K8, K9, K12 |
+| **Rule texts (`internal/segment`)** | | | |
+| 3 | A value out of range, for every field and operator that takes one | The message names the accepted range | K5, Q1 |
+| 4 | A range of one day, for every sentence that takes a range | "5 Kasım 2025 tarihinde" | Q13 |
+| **Flat list to rule (`internal/composer`)** | | | |
+| 5 | Every field with every operator, with its value and period; nested groups | The same rule as built by hand | K3 |
+| 6 | Several roots, no root, cycle beside the root, self parent, missing parent, parent is a condition, root is a condition, repeated or empty id | Rejected; the problem names the item | K3 |
+| 7 | For every field and operator: each value key that does not belong, no value, two values; a group with a condition's key; unknown key; text after the JSON | Rejected, nothing dropped | K3 |
+| 8 | Lira: 500; 10.55; 10.555; `1e9`; negative; above 100 million | 50,000 and 1,055 cents; the rest rejected | K3 |
+| 9 | `everyone`; `everyone` with items; empty list | `Everyone()`; rejected; rejected | K10 |
+| 10 | Violations of `segment.New` in nested groups | Reported with the LLM's item id | K5 |
+| 11 | Many briefs with different rules at the same time, repeatedly | Each gets its own rule | K4 |
+| **Loop (`internal/composer`), with a scripted LLM** | | | |
+| 12 | Invalid, then corrected | The corrected rule; the second request holds the errors, and the first response with its `Raw` unchanged | K5 |
+| 13 | Five invalid; five without a call; valid in the first; valid only in the fifth | Error after exactly 5 calls; the same; accepted after exactly 1 call; accepted | K5, Q15 |
+| 14 | Two calls in one response, a sending tool, unreadable input | Error result for every call, no rule | K1, K2, Q12 |
+| 15 | Invalid, then a question; invalid, then unsupported | The question; the reason | K5, Q4 |
+| 16 | The tools of every request | Exactly the three names; the schema lists every field and operator of `segment` | K1, K2 |
+| 17 | A brief that contains instructions, quotes and JSON | `System` and the tools equal those of any other brief; the brief is one JSON string in the first message | K7 |
+| 18 | People with distinctive names, emails and phones, real database, a first proposal that is invalid; the packages `composer` imports | No person and no count in any request; neither `db` nor `httpapi` | K6 |
+| 19 | The LLM fails; the time limit passes | The loop ends with that error, no further call | K5 |
+| **Mock (`internal/mockllm`), through the loop** | | | |
+| 20 | Every pattern: city (all 81, with suffixes, several), cart and purchase in and not in the last N days, orders and spending (at least, at most, exactly, with and without a period), discount as `%` and "yüzde"; everyone; combinations | The expected rule | K8 |
+| 21 | Partly understood or unknown briefs: gender, "dışındaki", "veya" between conditions, "hafta sonu", one channel, a field twice, no audience, 9999 days, an injection | Not recognized, no rule | K8, Q10 |
+| 22 | The example brief of the case | The question of 04, no rule | K8, Q4 |
+| 23 | Every example brief shown on screen | Gives a segment | K8 |
+| **Database (`internal/db`)** | | | |
+| 24 | Every kind of condition stored and read | The same rule | K11 |
+| 25 | Stored rule damaged: unknown version, unknown key, empty group, invalid value, `null`, `{}` | Error, never "everyone"; the campaign is still listed | K11 |
+| 26 | Rights on `campaigns` | `SELECT`, `INSERT` of the brief, `UPDATE` of the attempt and result; changing a brief, `DELETE` and the rest are refused | Rule in `CLAUDE.md` |
+| 27 | Every state tried again; 20 claims at once | Allowed as designed; one wins | Q3 |
+| 28 | A result after the attempt ended, or from an earlier attempt | Refused, the campaign does not change | Q3 |
+| 29 | The count is blocked and its limit passes; the same without our cancelling | Error; the query is gone from the server; `statement_timeout` ends it | K15 |
+| **HTTP (`internal/httpapi`)** | | | |
+| 30 | Every endpoint in every state; unknown id; a second request while preparing | The state with its Turkish text; 404; 409 | K12 |
+| 31 | Every route that changes data: another site, another port, `Origin: null`; the app itself; no headers | 403 and nothing stored; works; works | K13 |
+| 32 | Brief of 2,000 and 2,001 characters (Turkish letters, emoji); empty, only spaces, NUL; body above 16 KB; not JSON | Stored; rejected with a Turkish text, nothing stored, LLM not called | K14 |
+| 33 | The browser leaves before the answer; `api` is stopped in the middle, through `run()`; the LLM code panics | The attempt still finishes; interrupted and ready to be tried again at once; `failed`, `api` goes on | Q2, Q3 |
+| 34 | The count times out | An error text, no number; the campaign and its conditions still open | K15 |
+| **Screens (`web`)** | | | |
+| 35 | Start page: list, brief form, mock notice; sending; every error of 32 | The campaign page opens; the error is shown and the text stays | K9, K12, K14 |
+| 36 | Campaign page in every state, interrupted included | Conditions with selected and reachable numbers; question or reason with the advice to change the brief; examples; "Tekrar dene" where allowed | K5, K8, K10 |
+| 37 | Everyone, by mark and by result; almost everyone; nobody | Prominent warning; no warning, both numbers; a clear "0 kişi" notice with the advice to change the brief | K10, Q6 |
+| 38 | Opened while preparing | Refreshes itself until there is a result | K12 |
+
+**Checked by running:** the flow in a browser with `docker compose up`, a restart in the middle of an attempt, an existing volume, `make test`, `make test-mutation`. The mutation list gets the changed lines of `internal/segment` and the faults of the flat list (a value under the wrong key, a cycle, a dropped key).
+
+**Expected commits, about 26:** documents (2); `run()` takes its settings (refactor, pinning test); then a test and a code commit each for: rule texts (3-4), flat list (5-11), loop (12-19), mock (20-23), stored rule and table (24-26), attempts (27-28), endpoints with the wiring (2, 30, 33), limits (29, 31, 32, 34), start page (35), campaign page (36-38); stubs (1), mutation list (1). This is above the guide of 20: see Q14.
+
+**Tried**
+
+- The loop, the flat list with 20 inputs and the mock with 24 briefs, through the real `segment.New`: as designed, except for the lira finding above. A number of days under `number` and a condition's key on a group were accepted too; tests 7 and 8 come from this.
+- On the seed: 269 of 4,418 for the example brief in its clear form, 1,087 for "at least 3 orders in 90 days", everyone recognized.
+- Of 20 simultaneous claims one wins; late results are refused; changing a brief or deleting is refused by the database.
+- Preparing in the background: the brief is answered in 2 ms and finishes although the browser left before reading the answer; a panic becomes `failed`; an orderly stop takes 2 ms and allows a new attempt at once, a crash does not.
+- When our time limit passes, `pgx` cancels the query on the server too (gone within 50 ms); `statement_timeout` alone also ends it.
+- `CrossOriginProtection` refuses another site, another port and `Origin: null`. A client without those headers is let in: it is not a browser.
+- 2,000 emoji written as JSON escapes exceed 16 KB; browsers send them as they are and fit.
+- Test 1 with the real `run()`.
+- **Not tried:** the schema against the real Claude API (06), the endpoints put together, the screens.
 
 **Gaps**
 
-- The criteria cover a clear brief only. When the LLM calls `ask_clarification` or `report_unsupported`, the full screens belong to 04; what 03 shows until then is not written.
-- "The errors go back to the LLM": violations name the field but not the accepted range, and their texts are in Turkish.
-- The criteria do not say what the campaign looks like when the process stops in the middle of the loop, or when the LLM gives an error.
-- "Reopen where they left off" needs a list of states; only those of 03 are known today, 08 and 14 add more.
-- How long a brief may be is not decided.
-- `propose_segment` returns only the number of people, but not which number: selected, reachable, per channel.
-- The mock has to work through the same loop as Claude, otherwise correcting an invalid rule is tested only with a fake.
-- `campaign_app` can only read. The campaign table needs `SELECT`, `INSERT` and `UPDATE`, by column where possible, and no `DELETE`; `appRights` and test 2 of 21 (what is refused) grow with it.
-- Every criterion needs a test through the code the process uses, `main.go` included (`CLAUDE.md`, "TDD"): the choice of the mock LLM is wired there.
-- `Violation.Path` counts children in the tree, while the LLM knows its own item identifiers; the connecting layer has to translate.
-- A one-day range reads "5 Kasım 2025 - 5 Kasım 2025 arasında" on screen (handoff of 02).
-
-**Decided by the user (2026-12-27), to go into the scope**
-
-- The first test closes the gap left by 21: it runs `run()` from end to end with a real PostgreSQL, sends a real HTTP request and checks that the request reaches the database as `campaign_app`. For that `run()` takes its settings and its address from outside. The browser test of 19 would not notice a wrong role.
-- The scope lists the expected commits, for the user's approval. Documents take two commits: scope approved, ticket closed.
+- The mock never corrects a rule; correction is tested with a scripted LLM only.
+- The mock knows days only ("son 2 hafta" is refused), no OR between conditions, no dates, no "largest order".
+- After a crash (not an orderly stop), "Tekrar dene" appears only when the 70 s of the attempt have passed.
+- The LLM cannot notice from the numbers that it misread a brief: a valid but wrong rule is caught by the marketer, who sees conditions and numbers, and measured by the eval (17). 60 s is a guess until 06 measures it.
+- A campaign does not record whether the mock or Claude made it; 06 has to add that before both can exist in one database.
+- An API key has no effect before 06; the mock runs and the screen says so.
+- Campaigns cannot be deleted, and the list is not split into pages.
+- A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself; there is no list of accepted host names.
 
 **Questions**
 
-| # | Question | Proposed answer |
+| # | Question | Approved answer |
 |---|---|---|
-| Q1 | Do violations state the accepted range? | Yes, in the message ("1-3650 gün"). Claude corrects from it and a later rule editor could show it |
-| Q2 | Is the brief handled inside the request, or in the background? | Inside the request, with one time limit for the whole loop. The campaign is stored first, so a refresh finds it. The mock answers at once; 05 adds streaming anyway |
-| Q3 | A campaign whose loop was cut off by a restart? | It is shown as interrupted, with "try again" on the same campaign; nothing is retried by itself |
-| Q4 | What do `ask_clarification` and `report_unsupported` show in 03? | The question or the reason as plain text and the advice to change the brief; answering comes with 04 |
-| Q5 | How is the rule stored? | `jsonb` in a format of our own with a version number, separate from the LLM's flat list; read back only through `segment.New` |
-| Q6 | Which numbers does `propose_segment` return? | The selected and reachable totals and the "everyone" mark: Claude can notice a rule that is far too wide. No numbers per channel |
-| Q7 | Longest brief and request body? | 2,000 characters, 16 KB |
-| Q8 | Time limit of the count? | 5 seconds, as for the other queries; `statement_timeout` in the database as a second guard if the connection breaks. With JIT off the heavy rule takes 0.2 s among 5,000 people and 6.7 s among 100,000, so 5 seconds is only reached far above our scale |
-| Q9 | How are requests from other websites rejected? | `http.CrossOriginProtection` of the standard library, on every route that changes data |
-| Q10 | An amount or number of days the mock recognizes only in part ("son 30 gün ve hafta sonu")? | It treats the brief as not recognized; it never builds a rule from the half it understood |
-| Q11 | A brief the mock does not recognize: is a campaign stored? | Yes, in the state "not recognized", so that every brief sent is visible |
-| Q12 | Several tool calls in one LLM response? | Exactly one is accepted; otherwise the error goes back and counts as a step |
-| Q13 | The one-day range on screen? | "5 Kasım 2025 tarihinde" |
+| Q1 | Do violations state the accepted range? | Yes ("1-3650 gün"). No existing test changes |
+| Q2 | Inside the request or in the background? | In the background, started by the request that stores the brief. There is no state in which a campaign is stored but not started |
+| Q3 | A campaign cut off by a restart? | Interrupted, "Tekrar dene" on the same campaign: at once after an orderly stop, after at most 70 s after a crash. Nothing by itself |
+| Q4 | `ask_clarification` and `report_unsupported` in 03? | Plain text and the advice to change the brief. The mock already asks for the example brief of the case, because it must neither guess nor say it did not understand |
+| Q5 | How is the rule stored? | `jsonb`, our own format with a version, read only through `segment.New` |
+| Q6 | Which numbers go to the LLM? | None (follows from Q15) |
+| Q7 | Longest brief and body? | 2,000 characters, 16 KB |
+| Q8 | Time limit of the count? | 5 s, and `statement_timeout` of 6 s on every connection of the app |
+| Q9 | Requests from other websites? | `http.CrossOriginProtection` in front of every route |
+| Q10 | A brief the mock understands only in part? | Not recognized |
+| Q11 | Is an unrecognized brief stored? | Yes |
+| Q12 | Several tool calls in one response? | None is run, the error counts as a step |
+| Q13 | A one-day range? | "5 Kasım 2025 tarihinde" |
+| Q14 | About 26 commits against a guide of 20? | Decided by the user: one ticket |
+| Q15 | When is a segment final? | Decided by the user: the first rule the backend finds valid |
+
+## Comments
+
+- **2026-12-27, when a segment is final (Q15):** The AI first proposed that the LLM sees the number of people and decides itself when it is done. When the user asked to discuss it, the AI saw that an LLM could loosen a correct rule that selects nobody, and changed its proposal to "the first rule the backend finds valid is final". The user accepted: the marketer decides, and the LLM deciding that it is done was what had made them doubt the first proposal.
+- **2026-12-27, number of commits (Q14):** The AI laid out one ticket (about 26 commits), a split (14 and 14) and merged behaviors (about 20, above 200 lines each). The user chose one ticket.
+- **2026-12-27, preparing in the background (Q2) and interrupted campaigns (Q3):** The AI first proposed two requests, with a state "new" between them. The user asked to weigh the background against it and to look at a campaign left in "new" when the browser closes. The AI tried the background and changed its proposal: "new" disappears, and the page has to ask for the state in both cases. The user chose the background because it makes the campaign easier to follow and costs no simplicity. The user also accepted the wait of at most 70 s after a crash, and Q1 as proposed.
+- **2026-12-27, criteria changed with the approval:** "The result of `propose_segment` contains only the number of people" became "Neither personal data nor a number of people goes to the LLM", and "the first rule the backend finds valid is final" was added (Q6, Q15).

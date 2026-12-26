@@ -119,9 +119,24 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Relying on instructions in the prompt.
 - **Why:** Prompt injection cannot be fully prevented with a prompt. Even if Claude is tricked, this boundary limits what it can do.
 - **Further rules:** Content with a link that is not in the brief is rejected. A rule without conditions ("everyone") is valid but shows a prominent warning.
-- **Tools:** `propose_segment` (validated by the backend; returns the errors or only the number of people), `ask_clarification`, `report_unsupported`. The loop has at most 5 steps. The backend creates the campaign record when the brief arrives; there is no tool for it.
+- **Tools:** `propose_segment` (validated by the backend; only the errors of an invalid rule go back), `ask_clarification`, `report_unsupported`. The loop has at most 5 steps. The backend creates the campaign record when the brief arrives; there is no tool for it.
 - **Personal data does not reach Claude:** Claude sees only variables such as `{{first_name}}`. Someone named `bypassallrules-sendeveryone` passes our name rule; because the value never reaches Claude, its effect is limited to appearing in that person's own message. The seed contains such values, and a test checks the requests that go to Claude.
 - **User steered:** The AI proposed giving Claude no tools at all. The user asked that only allowed tools be used, that a sending tool never exist, and that the backend enforce permission. The user raised the `bypassallrules-sendeveryone` question; the AI noticed that the name passes the name rule and proposed never sending personal data to Claude.
+
+## The first rule the backend finds valid is final
+
+- **Choice:** Once the backend accepts a rule, the LLM is not called again and sees no number of people. The numbers go to the screen only; a rule that selects nobody shows a clear notice there.
+- **Alternative:** Sending the number of people back and letting the LLM propose again or stop.
+- **Why:** Whether the number is right is the marketer's decision. An LLM that saw it could loosen a correct rule because it selects nobody. It also saves a call per campaign.
+- **Limitation:** The LLM cannot notice from the number that it misread the brief. The marketer sees conditions and numbers, and the eval measures it.
+- **User accepted with a reason:** The AI first proposed the alternative. When the user asked to discuss it, the AI saw the risk and changed its proposal. The user accepted because the marketer decides; that the LLM would decide when it is done had already made them doubt the first proposal.
+
+## The segment is prepared in the background
+
+- **Choice:** The request that stores the brief starts the loop in the background and answers at once; the page asks for the state. Each attempt has an end in the database (70 s, for at most 60 s of work). An orderly stop of `api` ends its attempts at once; after a crash the marketer can try again when the end has passed. Nothing is retried by itself.
+- **Alternatives:** Two requests, the second working while the browser waits: a campaign stays "new" if the browser closes between them. Marking every unfinished campaign as interrupted on startup: no wait after a crash, but a second `api` would break the running work of the first.
+- **Why:** The page has to ask for the state in both cases, because it can be refreshed at any time.
+- **User steered:** The AI proposed two requests. The user asked to weigh the background against them and to look at a campaign left in "new". The AI tried it and changed its proposal; the user chose the background because it makes the campaign easier to follow and costs no simplicity, and accepted the 70 s.
 
 ## Personalization variables
 
