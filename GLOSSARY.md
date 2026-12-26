@@ -44,3 +44,17 @@ _Avoid_: Bildirim, gönderi
 
 **Belirsiz mesaj**:
 Provider'a ulaşıp ulaşmadığı bilinmeyen **Mesaj**. Başarısız mesajdan farklıdır.
+
+**Netleştirme sorusu**:
+**Brief** birden çok anlama geldiğinde veya çeliştiğinde Claude'un **Pazarlamacı**ya sorduğu soru.
+
+**Varsayılan**:
+**Brief**'te belirtilmeyen, risk yaratmadığı için sorulmadan kullanılan ve **Pazarlamacı**ya açıkça gösterilen değer.
+_Avoid_: Varsayım, tahmin
+
+**Sürüm**:
+**Kampanya**nın belirli bir andaki segment ve içerik hali. **Onay** tek bir sürüm için geçerlidir.
+
+**Durdurma**:
+Onaylanmış bir **Kampanya**nın henüz gönderilmemiş **Mesaj**larının gönderilmesini engelleme.
+_Avoid_: Geri alma

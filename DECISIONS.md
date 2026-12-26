@@ -71,3 +71,75 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 - **Seçim:** Zamanlanmış gönderim, A/B varyantları, dile göre içerik ve CI yapılmaz.
 - **Neden:** Öncelik core akışın eksiksiz ve güvenilir çalışması.
+
+## Claude niyet okumaz: belirsizse sorar, varsayılanı gösterir
+
+- **Seçim:** Brief birden çok anlama geliyorsa veya çelişkiliyse Claude segment üretmez, pazarlamacıya sorar. Risk yaratmadığı doğrulanabilen bir varsayılan kullanıldıysa bu ekranda "varsayılan kullanıldı" diye gösterilir.
+- **Alternatif:** En olası yorumu seçip devam etmek.
+- **Neden:** Case'in örnek brief'i bile belirsiz: "sepete ekleyip alışveriş yapmayan" ifadesi, 20 gün önce alışveriş yapıp 5 gün önce sepete ürün ekleyen kişiyi kapsar mı? Bunu yalnızca pazarlamacı bilir. Yanlış tahmin yanlış kitleye gönderim demektir.
+
+## Desteklenmeyen koşulda durulur
+
+- **Seçim:** Brief'te karşılanamayan bir koşul varsa (örneğin cinsiyet) akış durur ve neyin desteklenmediği gösterilir.
+- **Alternatif:** Kalan koşullarla devam edip uyarmak.
+- **Neden:** Uyarı gözden kaçarsa mesaj daha geniş ve yanlış bir kitleye gider. Burada varsayımla ilerlemek durmaktan pahalıdır.
+
+## Segment kuralı: iç içe VE/VEYA, bağımsız domain
+
+- **Seçim:** Kural, VE/VEYA gruplarının iç içe geçebildiği bir ağaçtır. Alanlar ve operatörler kapalı listedir. Kural domain'i Claude'dan, HTTP'den ve veritabanından bağımsızdır; ileride bir arayüzün de aynı kuralı üretebileceği şekilde tasarlanır.
+- **Alternatif:** Hepsi VE ile bağlı düz koşul listesi.
+- **Neden:** Düz listenin doğrulaması, gösterimi ve ölçümü daha kolaydı ama bu, case'in çekirdek alanı ve gerçek segment ihtiyacını karşılamıyor.
+- **Alanlar:** Şehir, son N günde sepete ekleme, son N günde alışveriş, toplam sipariş sayısı, toplam harcama, kayıt tarihi.
+
+## Seed verisi
+
+- **Seçim:** 5.000 kişi, her kurulumda aynı veri. Olay tarihleri kurulum gününe göre hesaplanır.
+- **Alternatif:** Sabit tarihler.
+- **Neden:** Sabit tarihlerde "son 30 gün" koşulu zamanla kimseyi bulamaz.
+
+## Claude'un yetki sınırı
+
+- **Seçim:** Brief güvenilmeyen veridir ve sistem talimatlarından ayrı verilir. Claude yalnızca izin verdiğimiz tool'ları kullanır ve kuralı yalnızca tanımlı alan ve operatörlerle kurar. SQL yazamaz ve çalıştıramaz. Kampanya hazırlama ile gönderim ayrıdır; Claude'un gönderim tool'u yoktur ve olmayacaktır. İzin filtresini kural değil backend uygular.
+- **Alternatif:** Prompt'taki talimatlara güvenmek.
+- **Neden:** Prompt injection'ı prompt ile tamamen önlemek mümkün değildir. Claude kandırılsa bile yapabilecekleri bu sınırla kısıtlıdır.
+- **Ek kurallar:** Üretilen metinde brief'te geçmeyen bir link varsa içerik reddedilir. Koşulsuz ("herkese") kural geçerlidir ama belirgin uyarı gösterilir.
+
+## Kişiselleştirme değişkenleri
+
+- **Seçim:** `first_name`, `last_name`, `city`. Ad ve soyad 1-50 karakter; yalnızca harf, boşluk, tire, kesme işareti ve nokta. Şehir 81 illik kapalı liste. Sınırlar hem veritabanı kısıtı hem backend kontrolüdür. Bilinmeyen değişken içeriği geçersiz kılar.
+- **Neden:** Mesaj uzunluğu öngörülebilir kalır. Uzunluk kontrolü teorik en uzun değerle değil, alıcıların gerçek değerleriyle yapılır.
+
+## Hata türüne göre retry
+
+- **Seçim:** 429'da `Retry-After` kadar beklenir. 5xx, timeout ve kopan bağlantı tekrar denenir. Diğer 4xx tekrar denenmez; mesaj nedeniyle birlikte "başarısız" olur. Pazarlamacıya "yeniden dene" düğmesi verilmez.
+- **Neden:** Kalıcı hatayı tekrarlamak sonucu değiştirmez. Pazarlamacı belirsiz bir gönderimin gerçekte ne durumda olduğunu bilemez; elle tekrar denemesi doğru olmaz.
+
+## İzin, tekrar denemeden önceliklidir
+
+- **Seçim:** Sonucu belirsiz bir mesajda kişi iznini geri çektiyse tekrar gönderilmez. Provider durum sorgusu sunuyorsa gerçek sonuç oradan öğrenilir; sunmuyorsa mesaj "belirsiz" kapanır.
+- **Alternatif:** "Atlandı" olarak kapatmak.
+- **Neden:** İlk deneme ulaşmış olabilir; "gönderilmedi" demek yanlış bilgi olabilir.
+
+## Worker çökmesi: süreli kiralama
+
+- **Seçim:** Worker mesajı 60 saniyeliğine kiralar ve transaction'ı hemen kapatır; provider isteğinin timeout'u 10 saniyedir. Süresi dolan mesajı başka worker alır. Kiralaması dolmuş worker'ın geç yazdığı sonuç kabul edilmez.
+- **Alternatif:** Transaction ve satır kilidini provider yanıtına kadar açık tutmak.
+- **Neden:** Açık transaction, bekleyen her istek için bir veritabanı bağlantısını meşgul eder.
+- **Mükerrer kontrolü:** İki worker aynı mesajı sırayla veya aynı anda gönderebilir. Bu yüzden provider key'i önce sorgulayıp sonra yazamaz; kontrol ve kayıt tek atomik adımdır.
+
+## Rate limit: kanal başına merkezi satır
+
+- **Seçim:** Her kanal için PostgreSQL'de tek satır vardır. Her gönderim denemesi sıradaki 10 milisaniyelik dilimi bu satırdan alır. 429'un bekleme süresi de buraya yazılır ve o kanaldaki tüm worker'ları durdurur.
+- **Alternatif:** 100 mesaj/sn sınırını worker sayısına bölmek.
+- **Neden:** Bölme, worker eklendiğinde veya çöktüğünde bozulur ve tekrar denemelerin takibini zorlaştırır.
+- **Sınırlama:** Tek satır bir darboğazdır; çok daha yüksek hızlarda dilimleri toplu almak veya ayrı bir sayaç kullanmak gerekir.
+
+## Onay: idempotent ve sürüme bağlı
+
+- **Seçim:** Onay, pazarlamacının gördüğü kampanya sürümünü taşır (optimistic concurrency); sürüm değiştiyse reddedilir. Aynı onay tekrar gelirse yeni işlem yapılmaz, ilk sonuç döner. Alıcı listesi boşsa onaylanamaz. Onaydan sonra değişen içerik veya segment yeni onay gerektirir.
+- **Neden:** Çift tıklama ikinci gönderim yaratmamalı ve kimse görmediği bir içeriği onaylamamalı.
+
+## Kampanya durdurulabilir
+
+- **Seçim:** Pazarlamacı gönderimi durdurabilir. Ekranda, gönderilmiş mesajların geri alınamayacağı belirtilir.
+- **Neden:** Yanlış bir kampanyanın kalan mesajları engellenebilmelidir.
