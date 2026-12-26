@@ -68,3 +68,47 @@ export async function createCampaign(brief: string): Promise<number> {
   if (typeof body.id !== 'number') throw new ApiError(general)
   return body.id
 }
+
+export interface Condition {
+  text: string
+  children?: Condition[]
+}
+
+export interface Campaign extends CampaignSummary {
+  message: string
+  can_retry: boolean
+  conditions?: Condition
+}
+
+export interface ChannelCounts {
+  sms: number
+  email: number
+  total: number
+}
+
+export interface Recipients {
+  selected: ChannelCounts
+  reachable: ChannelCounts
+  everyone: boolean
+}
+
+export async function fetchCampaign(id: string): Promise<Campaign> {
+  const general = 'Kampanya alınamadı.'
+  const body = await request<Partial<Campaign>>(general, `/api/campaigns/${encodeURIComponent(id)}`)
+  if (typeof body.state !== 'string') throw new ApiError(general)
+  return body as Campaign
+}
+
+export async function fetchRecipients(id: string): Promise<Recipients> {
+  const general = 'Kişi sayısı alınamadı.'
+  const url = `/api/campaigns/${encodeURIComponent(id)}/recipients`
+  const body = await request<Partial<Recipients>>(general, url)
+  if (!body.selected || !body.reachable) throw new ApiError(general)
+  return body as Recipients
+}
+
+export async function retryCampaign(id: string): Promise<void> {
+  await request('Kampanya yeniden denenemedi.', `/api/campaigns/${encodeURIComponent(id)}/segment`, {
+    method: 'POST',
+  })
+}
