@@ -242,3 +242,17 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - Denetimin kendisi de sınanır: korumalar bilerek kapatıldığında (örneğin provider'ın mükerrer kontrolü) kaos testi kalmalıdır.
 - Kalan test yeniden çalıştırılıp geçti sayılmaz; her kalış incelenir. Süreçlerin sırası tam tekrarlanamadığı için aynı tohum hatayı her zaman üretmeyebilir.
 - Eval, hız ve veritabanı yükü ölçümleri kaos testinden ayrı, rastgele hatalar kapalıyken yapılır.
+
+## Ad ve soyadda "harf": Latin alfabesi
+
+- **Seçim:** Harf, A-Z, a-z ve U+00C0-U+017F aralığındaki Latin harfleridir (× ve ÷ hariç); Türkçe harflerin tümü buradadır. Aralık hem Go'da hem PostgreSQL kısıtında kod noktası olarak yazılır. Boşluk yalnızca U+0020, kesme işareti yalnızca `'` karakteridir.
+- **Alternatif:** Tüm Unicode harfleri (`unicode.IsLetter` ve `[[:alpha:]]`).
+- **Neden:** PostgreSQL'in harf tanımı locale'e bağlıdır ve Go'nunkiyle aynı değildir; iki kontrolün aynı sonucu vermesi gerekiyor.
+- **Sınırlama:** Kiril, Arap vb. alfabelerle yazılmış adlar ve ayrık aksanlı (NFD) yazımlar reddedilir.
+
+## Seed: referans gün ve kurulum zamanı
+
+- **Seçim:** `api` açılışta migration ve seed'i tek transaction'da, advisory lock altında uygular; kişi varsa seed atlanır. Referans gün, kurulum anının Türkiye saatine (UTC+3) göre tarihidir. Tüm olaylar bu günün başlangıcından öncedir.
+- **Alternatifler:** Ayrı bir migration servisi; referans günün içinde de olay üretmek.
+- **Neden:** Tek pazarlamacılı bu kurulumda ayrı servis fazladan parça olur. Kurulum günün erken saatinde yapılırsa o güne ait olaylar gelecekte kalırdı.
+- **Sınırlama:** Kurulum günü hiçbir olay yoktur. Veri yeniden başlatmada yenilenmez; tarihler ilk kuruluma göre kalır.

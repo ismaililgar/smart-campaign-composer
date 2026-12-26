@@ -1,5 +1,40 @@
 # CLAUDE.md
 
+## Komutlar
+
+Host'ta yalnızca Docker ve `make` gerekir; Go ve Node container içinde çalışır.
+
+| Komut | Ne yapar |
+|---|---|
+| `docker compose up --build` | PostgreSQL'i ve `api`'yi başlatır: http://127.0.0.1:8080. Kod değişikliğinden sonra `--build` gerekir. |
+| `docker compose down` | Durdurur; veri `pgdata` volume'unda kalır. |
+| `docker compose down -v` | Veriyi de siler; sonraki başlatmada seed o güne göre yeniden üretilir. |
+| `make test` | Vue tip kontrolü ve testleri, `go vet`, Go testleri (gerçek PostgreSQL ile). Kendi container, network ve image'larını sonunda siler; geliştirme veritabanına dokunmaz. |
+
+Uç noktalar: `/healthz`, `/readyz`, `/api/people/count`.
+
+## Yapı
+
+```
+cmd/api/            api süreci: migration + seed, HTTP sunucusu
+internal/person/    Kişi kuralları (ad, soyad, 81 il); persontest/ Go ve DB'nin ortak örnekleri
+internal/seed/      referans günden 5.000 sahte Kişi üreten saf kod
+internal/db/        migrations/*.sql, kurulum (tek transaction), sorgular; dbtest/ test veritabanı
+internal/httpapi/   JSON uçları, health check'ler, derlenmiş Vue'nun sunumu
+web/                Vue 3 + TypeScript + Vite + Vue Router
+compose.yaml        geliştirme ortamı
+compose.test.yaml   yalnızca `make test`
+```
+
+## Kod kuralları
+
+- Kod tanımlayıcıları İngilizce; arayüz metinleri ve dokümanlar Türkçe. Terimler `GLOSSARY.md`'den.
+- Backend: `net/http`, `pgx`, elle yazılmış SQL; web framework ve ORM yok. Frontend'de state veya bileşen kütüphanesi yok.
+- Ad/soyad kuralı ve il listesi hem Go'da (`internal/person`) hem migration'da durur; biri değişirse diğeri de değişir, testler ayrışmayı yakalar.
+- Uygulanmış migration dosyası değiştirilmez; yeni numaralı dosya eklenir.
+- Para `bigint` kuruş olarak tutulur.
+- Veritabanı testleri `dbtest.New` ile kendi boş veritabanını açar; sunucu yoksa atlanmaz, kalır.
+
 ## Agent skills
 
 ### Issue tracker
