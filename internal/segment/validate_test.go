@@ -243,3 +243,15 @@ func TestNewRejectsPeriodOnFieldsWithoutOne(t *testing.T) {
 		}
 	}
 }
+
+// Test 2: conditions do not count as a level.
+func TestNewLimitsNesting(t *testing.T) {
+	if _, err := segment.New(and(valid, or(valid, and(valid)))); err != nil {
+		t.Errorf("three groups: %v", err)
+	}
+	// Nothing below the fourth level is looked at.
+	checkInvalid(t, []invalidCase{
+		{"four groups", and(or(and(or(valid)))), []string{"[0 0 0] too_deep"}},
+		{"five groups", and(valid, or(and(or(and())))), []string{"[1 0 0] too_deep"}},
+	})
+}
