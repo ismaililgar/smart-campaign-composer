@@ -1,5 +1,7 @@
 package main
 
+import "slices"
+
 const (
 	sqlFile      = "internal/db/segment_sql.go"
 	countFile    = "internal/db/recipients.go"
@@ -103,5 +105,9 @@ var listed = []mutant{
 
 // mutants returns every fault to plant.
 func mutants() ([]mutant, error) {
-	return listed, nil
+	generated, err := operatorMutants()
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(listed, monthMutants(), generated), nil
 }
