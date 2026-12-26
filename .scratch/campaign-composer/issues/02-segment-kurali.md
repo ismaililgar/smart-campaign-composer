@@ -145,5 +145,5 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 **Tasarım incelemesi (2026-12-26)**
 
-- **Dönemli harcama ve sipariş sayısı:** AI ikisini yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı, "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sordu; hedeflenemediği ortaya çıktı. AI isteğe bağlı dönem önerdi.
-- **Herkesi kapsayan koşul:** AI `gte 0` gibi koşulları reddetmeyi, 81 ili sınırlama olarak bırakmayı önerdi. Kullanıcı reddetmek yerine büyük bir gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. AI ikisini de kapsayan, sonuçtan tanımayı önerdi.
+- **Dönemli harcama ve sipariş sayısı:** AI ikisini yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı, "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sordu; hedeflenemediği ortaya çıktı. AI isteğe bağlı dönem önerdi (`3d17d7e`).
+- **Herkesi kapsayan koşul:** AI `gte 0` gibi koşulları reddetmeyi, 81 ili sınırlama olarak bırakmayı önerdi. Kullanıcı kabul etmedi: bunun pazarlamacının diline çok bağımlı bir süreç olduğunu, niyetin gerçekten herkes olabileceğini söyledi; reddetmek yerine büyük bir gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. AI ikisini de kapsayan, sonuçtan tanımayı önerdi (`3d17d7e`).
