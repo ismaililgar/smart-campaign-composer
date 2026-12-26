@@ -7,6 +7,10 @@ COPY web/ ./
 FROM web-deps AS web-test
 CMD ["sh", "-c", "npm run typecheck && npm test"]
 
+# make audit. It needs the network when it runs, not only when it is built.
+FROM web-deps AS web-audit
+CMD ["npm", "audit", "--audit-level=high"]
+
 FROM web-deps AS web-build
 RUN npm run build
 
@@ -24,6 +28,11 @@ CMD ["sh", "-c", "go vet ./... && go test ./..."]
 FROM go-deps AS go-mutation
 COPY tools ./tools
 CMD ["sh", "-c", "go vet ./tools/... && go run ./tools/mutation"]
+
+FROM go-deps AS go-audit
+RUN go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+COPY tools ./tools
+CMD ["govulncheck", "./..."]
 
 FROM go-deps AS go-build
 RUN go build -trimpath -o /out/api ./cmd/api

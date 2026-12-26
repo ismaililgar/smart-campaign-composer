@@ -1,5 +1,5 @@
-# Used by `make test` and `make test-mutation`. No published ports and no volumes: it cannot touch the
-# development database.
+# Used by `make test`, `make test-mutation` and `make audit`. No published ports
+# and no volumes: it cannot touch the development database.
 services:
   postgres:
     image: postgres:17.12-alpine
@@ -39,3 +39,16 @@ services:
     build:
       context: .
       target: web-test
+
+  # Used by `make audit` only. No database, no volume, no environment.
+  go-audit:
+    profiles: [audit]
+    build:
+      context: .
+      target: go-audit
+
+  web-audit:
+    profiles: [audit]
+    build:
+      context: .
+      target: web-audit

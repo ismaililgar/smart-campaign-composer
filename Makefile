@@ -20,3 +20,18 @@ test-mutation:
 	trap 'exit 130' INT TERM; \
 	$(MUTATION_COMPOSE) build go-mutation && \
 	$(MUTATION_COMPOSE) run --rm go-mutation
+
+AUDIT_COMPOSE := docker compose -p campaign-composer-audit -f compose.test.yaml --profile audit
+
+.PHONY: audit
+# Looks for known vulnerabilities in the Go and npm packages. It needs the
+# network, so it is not part of `make test`. Both checks run, and it fails if
+# either of them fails or cannot ask.
+audit:
+	@trap '$(AUDIT_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
+	trap 'exit 130' INT TERM; \
+	$(AUDIT_COMPOSE) build go-audit web-audit || exit 1; \
+	$(AUDIT_COMPOSE) run --rm go-audit; go=$$?; \
+	$(AUDIT_COMPOSE) run --rm web-audit; npm=$$?; \
+	echo "govulncheck: exit $$go, npm audit: exit $$npm"; \
+	[ $$go -eq 0 ] && [ $$npm -eq 0 ]
