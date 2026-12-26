@@ -2,10 +2,12 @@ package db_test
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"campaign-composer/internal/db"
@@ -42,27 +44,67 @@ func TestSetupInstallsTheGeneratedPeople(t *testing.T) {
 	pool := dbtest.New(t)
 	setup(t, pool)
 
-	carts, orders, spent := 0, 0, int64(0)
-	for _, p := range seed.Generate(refDay) {
-		carts += len(p.CartAdditions)
-		orders += len(p.Orders)
-		for _, o := range p.Orders {
-			spent += o.TotalKurus
-		}
+	want := seed.Generate(refDay)
+	got := storedPeople(t, pool)
+	if len(got) != len(want) {
+		t.Fatalf("stored %d people, want %d", len(got), len(want))
 	}
-	for sql, want := range map[string]int{
-		"SELECT count(*) FROM people":         5000,
-		"SELECT count(*) FROM cart_additions": carts,
-		"SELECT count(*) FROM orders":         orders,
-		"SELECT sum(total_kurus) FROM orders": int(spent),
-	} {
-		if got := queryInt(t, pool, sql); got != want {
-			t.Errorf("%s = %d, want %d", sql, got, want)
+	for i := range want {
+		if !reflect.DeepEqual(got[i], want[i]) {
+			t.Fatalf("person %d differs:\n stored    %+v\n generated %+v", want[i].ID, got[i], want[i])
 		}
 	}
 	count, err := db.NewStore(pool).CountPeople(context.Background())
 	if err != nil || count != 5000 {
 		t.Errorf("CountPeople = %d, %v", count, err)
+	}
+}
+
+// storedPeople reads every person and their events back, oldest events first,
+// with times in UTC like the generator's.
+func storedPeople(t *testing.T, pool *pgxpool.Pool) []seed.Person {
+	t.Helper()
+	var people []seed.Person
+	index := map[int64]int{}
+
+	var p seed.Person
+	forEachRow(t, pool, `SELECT id, first_name, last_name, city, email, phone,
+			sms_permission, email_permission, registered_at
+		FROM people ORDER BY id`,
+		[]any{&p.ID, &p.FirstName, &p.LastName, &p.City, &p.Email, &p.Phone,
+			&p.SMSPermission, &p.EmailPermission, &p.RegisteredAt},
+		func() {
+			p.RegisteredAt = p.RegisteredAt.UTC()
+			index[p.ID] = len(people)
+			people = append(people, p)
+		})
+
+	var id, total int64
+	var at time.Time
+	forEachRow(t, pool, "SELECT person_id, added_at FROM cart_additions ORDER BY person_id, added_at, id",
+		[]any{&id, &at},
+		func() {
+			person := &people[index[id]]
+			person.CartAdditions = append(person.CartAdditions, at.UTC())
+		})
+	forEachRow(t, pool, "SELECT person_id, ordered_at, total_kurus FROM orders ORDER BY person_id, ordered_at, id",
+		[]any{&id, &at, &total},
+		func() {
+			person := &people[index[id]]
+			person.Orders = append(person.Orders, seed.Order{OrderedAt: at.UTC(), TotalKurus: total})
+		})
+	return people
+}
+
+// forEachRow scans each row of sql into dest and then calls visit.
+func forEachRow(t *testing.T, pool *pgxpool.Pool, sql string, dest []any, visit func()) {
+	t.Helper()
+	rows, err := pool.Query(context.Background(), sql)
+	if err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	if _, err := pgx.ForEachRow(rows, dest, func() error { visit(); return nil }); err != nil {
+		t.Fatalf("%s: %v", sql, err)
 	}
 }
 
