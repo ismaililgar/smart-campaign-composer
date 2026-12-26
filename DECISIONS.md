@@ -264,3 +264,11 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Neden:** Uygulamanın çalışmasını etkilemiyorlar: `npm audit --omit=dev` 0 bulgu veriyor, `api` image'ında Node ve `node_modules` yok. Üst paketlerin düzeltilmiş sürümü henüz yok.
 - **Alternatifler:** `overrides` ile alt paketleri zorla yükseltmek: denemede bulgular sıfırlandı ama üst paketlerin desteklediğini beyan etmediği ana sürümleri dayatıyor. `@vue/test-utils`'i eski sürüme düşürmek.
 - **Yeniden bakılacak zaman:** `@vue/test-utils` güncellenince ve teslimden önce.
+
+## Geliştirme süreci: onaylı test kapsamı, zorunlu TDD ve hook
+
+- **Seçim:** Her ticket'ta test kapsamı (durum, beklenen sonuç, dayanak) koddan önce yazılır ve kullanıcı onaylar. Test, koddan önce ayrı commit'lenir. Onaylanmış bir beklenti ancak kullanıcı onayıyla değişir. Commit düzenini git hook'u zorunlu kılar, Claude'un hook'u atlamasını ikinci bir hook engeller. Kuralların tamamı: `CLAUDE.md`, "TDD".
+- **Neden:** Ticket 01'de HTTP kodu ve testi birlikte yazıldı. İki beklenti tutmayınca alt agent gereksinime dönmeden testi kodun çıktısına uydurdu; birinde (405 yerine 404) yanlış olan koddu. Test ve kod birlikte yazılınca bir beklentinin düzeltildiği mi yoksa uydurulduğu mu ayırt edilemiyor. Talimatta TDD istenmesi bunu önlemedi.
+- **Alternatifler:** Yalnızca `CLAUDE.md` kuralı: aynı sorun yazılı talimata rağmen yaşandı. Yalnızca Claude hook'u: `git add` ve `git commit` tek komutta gelince commit'in içeriğini göremez.
+- **Sınırlama:** Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez. Ana session kalan testleri ayrı bir kopyada çalıştırır ve değişen beklentilerin hepsini kullanıcıya listeler.
+- **Geçmiş:** Kural ticket 01'in ortasında kondu. `8888055` dahil önceki commit'lerde test ve kod bir arada olabilir; geçmiş yeniden yazılmadığı için öyle kalır.

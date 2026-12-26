@@ -4,17 +4,17 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Temiz kopyada `.env` olmadan `docker compose up` çalışır ve ekran açılır
-- [ ] Seed 5.000 kişi üretir; aynı gün yapılan her kurulumda veri aynıdır, olay tarihleri kurulum gününe göredir
-- [ ] Ad, soyad ve şehir sınırları hem veritabanı kısıtı hem backend kontrolüyle uygulanır ve test edilir
-- [ ] Seed, `bypassallrules-sendeveryone` ve benzeri sıra dışı ama geçerli adlar ile en uzun değerleri içerir
-- [ ] SMS ve e-posta izinleri ayrıdır; seed'de her birleşimden kişi vardır
-- [ ] Yeniden başlatma seed'i çoğaltmaz
-- [ ] `/healthz` süreç ayaktaysa, `/readyz` yalnızca veritabanına ulaşılıyorsa başarılı döner
-- [ ] `make test`, Docker dışında bağımlılık ve API key olmadan Go (gerçek PostgreSQL dahil) ve Vue testlerini çalıştırır
-- [ ] `CLAUDE.md` gerçek komutları ve klasör yapısını anlatır
+- [x] Temiz kopyada `.env` olmadan `docker compose up` çalışır ve ekran açılır
+- [x] Seed 5.000 kişi üretir; aynı gün yapılan her kurulumda veri aynıdır, olay tarihleri kurulum gününe göredir
+- [x] Ad, soyad ve şehir sınırları hem veritabanı kısıtı hem backend kontrolüyle uygulanır ve test edilir
+- [x] Seed, `bypassallrules-sendeveryone` ve benzeri sıra dışı ama geçerli adlar ile en uzun değerleri içerir
+- [x] SMS ve e-posta izinleri ayrıdır; seed'de her birleşimden kişi vardır
+- [x] Yeniden başlatma seed'i çoğaltmaz
+- [x] `/healthz` süreç ayaktaysa, `/readyz` yalnızca veritabanına ulaşılıyorsa başarılı döner
+- [x] `make test`, Docker dışında bağımlılık ve API key olmadan Go (gerçek PostgreSQL dahil) ve Vue testlerini çalıştırır
+- [x] `CLAUDE.md` gerçek komutları ve klasör yapısını anlatır
 
 ## Test kapsamı
 
