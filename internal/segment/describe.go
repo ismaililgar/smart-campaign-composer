@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"campaign-composer/internal/calendar"
 )
 
 // Description is a rule in Turkish, shaped like the rule.
@@ -51,6 +53,8 @@ func sentence(c Condition) string {
 		return totalSentence(c, "sipariş sayısı", thousands(c.Value.(Number)), "adet", "adetten")
 	case TotalSpent:
 		return totalSentence(c, "harcama", lira(c.Value.(Number)), "TL", "TL'den")
+	case Registered:
+		return registrationSentence(c)
 	}
 	return ""
 }
@@ -109,4 +113,19 @@ func thousands(n Number) string {
 // lira writes an amount given in kuruş.
 func lira(kurus Number) string {
 	return fmt.Sprintf("%s,%02d", thousands(kurus/100), kurus%100)
+}
+
+var months = [...]string{"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+	"Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"}
+
+func registrationSentence(c Condition) string {
+	day, exact := c.Value.(calendar.Date)
+	if !exact {
+		return lastDays(c, "kayıt oldu", "kayıt olmadı")
+	}
+	side := "sonrası"
+	if c.Operator == OnOrBefore {
+		side = "öncesi"
+	}
+	return fmt.Sprintf("Kayıt tarihi: %d %s %d veya %s", day.Day, months[day.Month-1], day.Year, side)
 }
