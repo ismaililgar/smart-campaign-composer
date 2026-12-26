@@ -61,8 +61,8 @@ Ana session yönetir, kodu alt agent yazar, her ticket'ı kullanıcı onaylar.
    - 03: mock ve gerçek Claude'un ortak LLM arayüzü ve tool döngüsü.
    - 08: kampanya ve mesaj tabloları, durum geçişleri; 10-15'i taşıyacak şekilde.
    - 10: kiralama, deneme kaydı ve rate limit satırının birlikte işleyişi; 11 ve 12'yi de kapsar.
-3. **Uygulama:** Alt agent ticket'ı, varsa tasarım notunu, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan, davranışı değiştiren veya tasarım notundan sapmayı gerektiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
-4. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır ve kabul ölçütlerini tek tek kontrol eder. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
+3. **Uygulama:** Alt agent ticket'ı, varsa tasarım notunu, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; aşağıdaki TDD kuralına göre `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan, davranışı değiştiren veya tasarım notundan sapmayı gerektiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
+4. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır kabul ölçütlerini tek tek kontrol eder ve TDD sırasını commit geçmişinden doğrular. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
 5. **Sunum:** Ana session sonucu açıkça paylaşır: ne yapıldı, commit aralığı, değişen dosyalar, test çıktısı, nasıl deneneceği, incelemede bulunup düzeltilenler, alınan kararlar ve kalan şüpheler.
 6. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur ve sıradakine geçilir.
 
@@ -70,6 +70,19 @@ Agent incelemesi her ticket'ta tamdır. Kullanıcı incelemesi için başlangı�
 
 - **Satır satır:** 02, 03, 08, 09, 10, 11, 12, 16.
 - **Çalıştırıp deneyerek:** Diğerleri.
+
+### TDD
+
+Her session ve alt agent için, bütün geliştirme boyunca geçerlidir. İstisnasına yalnızca kullanıcı karar verir.
+
+1. **Kapsam önce:** Koddan önce test listesi ticket dosyasına `## Test kapsamı` başlığıyla yazılır: hangi durum, beklenen sonuç, dayandığı gereksinim. Kullanıcı onaylamadan test veya üretim kodu yazılmaz. Beklenen sonuç gereksinimden gelir, kodun çıktısından değil.
+2. **Kırmızı:** Her davranış için önce test yazılır, çalıştırılır ve beklenen nedenle (derleme hatası değil, assertion) kaldığı görülür. Test tek başına `test:` commit'i olur. Derlenmesi için gereken davranışsız iskelet ondan önce `chore:` ile girer.
+3. **Yeşil:** Testi geçirecek kadar kod yazılır. `feat:` veya `fix:` commit'i kalan testi gösterir: `Red-Test: <hash>`. Sonra sıradaki davranışa geçilir.
+4. **Beklenti kilitlidir:** Kod testi geçmiyorsa kod düzeltilir. Testin yanlış olduğu düşünülüyorsa test değiştirilmez; durulur ve gereksinim, beklenen ve gerçek sonuç kullanıcıya sunulur. Kullanıcı onaylarsa test ayrı commit'te `Test-Change-Approved: <gerekçe>` satırıyla değişir.
+5. **Sabitleme testi:** Var olan doğru davranışı koruyan test baştan geçer. Raporda böyle belirtilir ve kod geçici olarak bozularak testin kaldığı gösterilir.
+6. **Doğrulama:** Ana session `Red-Test` commit'lerini ayrı bir kopyada çalıştırıp testlerin gerçekten kaldığını görür ve `Test-Change-Approved` satırlarının hepsini sunumda listeler.
+
+`.githooks/commit-msg` 2-4'teki commit düzenini zorunlu kılar; `.claude/hooks/tdd-guard.sh` Claude'un bunu atlamasını engeller. Claude Code session'ı açılırken git hook'u kendisi etkinleşir; elle: `git config core.hooksPath .githooks`. Hook'un testi: `.githooks/test.sh`. Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez; bunları 6. adım denetler.
 
 ### Commit düzeni
 
