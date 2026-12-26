@@ -97,113 +97,113 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Why:** If the warning is missed, the message goes to a wider, wrong audience. Going on with an assumption costs more here than stopping.
 - **User accepted with a reason:** A warning can be missed; going on with an assumption can cost more here than stopping.
 
-## Segment kuralı: iç içe VE/VEYA, bağımsız domain
+## Segment rule: nested AND/OR, an independent domain
 
-- **Seçim:** Kural, VE/VEYA gruplarının iç içe geçebildiği bir ağaçtır. Alanlar ve operatörler kapalı listedir. Kural domain'i Claude'dan, HTTP'den ve veritabanından bağımsızdır; ileride bir arayüzün de aynı kuralı üretebileceği şekilde tasarlanır.
-- **Alternatif:** Hepsi VE ile bağlı düz koşul listesi.
-- **Neden:** Düz listenin doğrulaması, gösterimi ve ölçümü daha kolaydı ama bu, case'in çekirdek alanı ve gerçek segment ihtiyacını karşılamıyor.
-- **Alanlar:** Şehir, son N günde sepete ekleme, son N günde alışveriş, toplam sipariş sayısı, toplam harcama, kayıt tarihi, son sepete eklemeden sonra alışveriş. Son alan olmasa Claude netleştirme sorusunda uygulayamayacağı bir seçenek sunardı.
-- **DEĞİL operatörü yok:** Alanların zaten olumsuz karşılığı var.
-- **Claude ile alışveriş:** Claude'un şema zorlaması özyinelemeli şemayı desteklemiyor. Bu yüzden Claude, her öğenin üst öğesini belirttiği düz bir liste üretir; bağlantı katmanı bunu ağaca çevirir. Domain yalnızca ağacı bilir. Doğrulama: tek kök, döngü yok, boş grup yok, en fazla 3 seviye ve 20 koşul.
-- **Kullanıcı AI önerisini reddetti:** AI, doğrulaması ve ölçümü basit olduğu için düz listeyi önerdi. Kullanıcı reddetti: basitlik yeterli gerekçe değil, bu case'in çekirdek alanı. Kuralın yalnızca Claude'a özgü olmamasını, ileride bir arayüzü de taşıyacak bağımsız bir domain olmasını istedi.
+- **Choice:** The rule is a tree whose AND/OR groups can be nested. Fields and operators are closed lists. The rule domain does not depend on Claude, HTTP or the database; it is designed so that a user interface could later produce the same rule.
+- **Alternative:** A flat list of conditions, all joined with AND.
+- **Why:** A flat list was easier to validate, show and measure, but this is the core of the case and a flat list does not cover real segment needs.
+- **Fields:** The first seven were city, adding to the cart in the last N days, purchase in the last N days, total number of orders, total spending, registration date, and purchase after the last cart addition. Without the last one, Claude would offer an option in a clarifying question that it could not apply. Fields added later: "Segment fields" below.
+- **No NOT operator:** The fields already have negative counterparts.
+- **Exchange with Claude:** Claude's schema enforcement does not support recursive schemas. Claude therefore produces a flat list in which each item names its parent, and the connecting layer turns it into a tree. The domain knows only the tree. Validation: a single root, no cycles, no empty groups, at most 3 levels and 20 conditions.
+- **User rejected the AI's proposal:** The AI proposed the flat list because it is simple to validate and measure. The user rejected it: simplicity is not reason enough, this is the core of the case. The user asked for a rule that is not specific to Claude, in an independent domain that could also carry a user interface later.
 
-## Seed verisi
+## Seed data
 
-- **Seçim:** 5.000 kişi, her kurulumda aynı veri. Olay tarihleri kurulum gününe göre hesaplanır.
-- **Alternatif:** Sabit tarihler.
-- **Neden:** Sabit tarihlerde "son 30 gün" koşulu zamanla kimseyi bulamaz.
+- **Choice:** 5,000 people, the same data on every installation. Event dates are computed from the day of installation.
+- **Alternative:** Fixed dates.
+- **Why:** With fixed dates, a "last 30 days" condition would eventually find nobody.
 
-## Claude'un yetki sınırı
+## The limits of Claude's authority
 
-- **Seçim:** Brief güvenilmeyen veridir ve sistem talimatlarından ayrı verilir. Claude yalnızca izin verdiğimiz tool'ları kullanır ve kuralı yalnızca tanımlı alan ve operatörlerle kurar. SQL yazamaz ve çalıştıramaz. Kampanya hazırlama ile gönderim ayrıdır; Claude'un gönderim tool'u yoktur ve olmayacaktır. İzin filtresini kural değil backend uygular.
-- **Alternatif:** Prompt'taki talimatlara güvenmek.
-- **Neden:** Prompt injection'ı prompt ile tamamen önlemek mümkün değildir. Claude kandırılsa bile yapabilecekleri bu sınırla kısıtlıdır.
-- **Ek kurallar:** Üretilen metinde brief'te geçmeyen bir link varsa içerik reddedilir. Koşulsuz ("herkese") kural geçerlidir ama belirgin uyarı gösterilir.
-- **Tool'lar:** `propose_segment` (backend doğrular; hataları veya yalnızca kişi sayısını döner), `ask_clarification`, `report_unsupported`. Döngü en fazla 5 adımdır. Kampanya kaydını brief geldiğinde backend açar, bunun için tool yoktur.
-- **Kişi verisi Claude'a gitmez:** Claude yalnızca `{{first_name}}` gibi değişkenleri görür. Adı `bypassallrules-sendeveryone` olan biri ad kuralımızdan geçer; bu değer Claude'a hiç ulaşmadığı için etkisi kendi mesajında görünmekle sınırlıdır. Seed'de böyle değerler bulunur ve Claude'a giden istekler testle denetlenir.
-- **Kullanıcı yön verdi:** AI, Claude'a hiç tool verilmemesini önerdi. Kullanıcı, yalnızca izin verilen tool'ların kullanılmasını, gönderim tool'unun asla olmamasını ve iznin backend'de zorunlu uygulanmasını istedi. `bypassallrules-sendeveryone` sorusunu kullanıcı sordu; AI bu adın ad kuralından geçtiğini fark edip kişi verisinin Claude'a hiç gitmemesini önerdi.
+- **Choice:** The brief is untrusted data and is passed separately from the system instructions. Claude uses only the tools we allow and builds the rule only from the defined fields and operators. It cannot write or run SQL. Preparing a campaign and sending it are separate; Claude has no tool for sending and never will. The permission filter is applied by the backend, not by the rule.
+- **Alternative:** Relying on instructions in the prompt.
+- **Why:** Prompt injection cannot be fully prevented with a prompt. Even if Claude is tricked, this boundary limits what it can do.
+- **Further rules:** Content with a link that is not in the brief is rejected. A rule without conditions ("everyone") is valid but shows a prominent warning.
+- **Tools:** `propose_segment` (validated by the backend; returns the errors or only the number of people), `ask_clarification`, `report_unsupported`. The loop has at most 5 steps. The backend creates the campaign record when the brief arrives; there is no tool for it.
+- **Personal data does not reach Claude:** Claude sees only variables such as `{{first_name}}`. Someone named `bypassallrules-sendeveryone` passes our name rule; because the value never reaches Claude, its effect is limited to appearing in that person's own message. The seed contains such values, and a test checks the requests that go to Claude.
+- **User steered:** The AI proposed giving Claude no tools at all. The user asked that only allowed tools be used, that a sending tool never exist, and that the backend enforce permission. The user raised the `bypassallrules-sendeveryone` question; the AI noticed that the name passes the name rule and proposed never sending personal data to Claude.
 
-## Kişiselleştirme değişkenleri
+## Personalization variables
 
-- **Seçim:** `first_name`, `last_name`, `city`. Ad ve soyad 1-50 karakter; yalnızca harf, boşluk, tire, kesme işareti ve nokta; en az biri harf. Şehir 81 illik kapalı liste. Sınırlar hem veritabanı kısıtı hem backend kontrolüdür. Bilinmeyen değişken içeriği geçersiz kılar.
-- **Neden:** Mesaj uzunluğu öngörülebilir kalır. Uzunluk kontrolü teorik en uzun değerle değil, alıcıların gerçek değerleriyle yapılır.
+- **Choice:** `first_name`, `last_name`, `city`. First and last names have 1-50 characters: only letters, spaces, hyphens, apostrophes and periods, with at least one letter. The city comes from the closed list of 81 provinces. The limits are both database constraints and backend checks. An unknown variable makes the content invalid.
+- **Why:** Message length stays predictable. Length is checked with the recipients' real values, not with the longest theoretical one.
 
-## Hata türüne göre retry
+## Retry by type of error
 
-- **Seçim:** 429'da `Retry-After` kadar beklenir. 5xx, timeout ve kopan bağlantı tekrar denenir. Diğer 4xx tekrar denenmez; mesaj nedeniyle birlikte "başarısız" olur. Pazarlamacıya "yeniden dene" düğmesi verilmez.
-- **Uygulama:** Kütüphane kullanılmaz. Sonraki deneme zamanı veritabanında tutulur, worker beklemeden başka mesaja geçer. Bekleme 2 saniyeden başlar, en fazla 5 dakikaya çıkar ve ilk denemeden 1 saat sonra biter.
-- **Alternatifler:** `failsafe-go`, `cenkalti/backoff`: işlemin belleğinde beklerler; worker çökerse deneme bilgisi kaybolur, bekleme kiralama süresini aşabilir. Deneme sayısı sınırı: 8 deneme yaklaşık 4 dakikada biter ve daha uzun bir provider kesintisinde mesaj kaybedilir.
-- **Neden:** Kalıcı hatayı tekrarlamak sonucu değiştirmez. Pazarlamacı belirsiz bir gönderimin gerçekte ne durumda olduğunu bilemez; elle tekrar denemesi doğru olmaz.
-- **Kullanıcı gerekçeyle kabul etti:** Kullanıcı bir kütüphanenin aşırı mühendislik olup olmayacağının değerlendirilmesini istedi. Kendi kodumuzu, deneme bilgisi worker'a bağımlı olmasın diye kabul etti. "Yeniden dene" düğmesinin olmamasının gerekçesi de onundur. Deneme sayısı yerine süre sınırına AI kendi önerisini düzelterek geçti.
+- **Choice:** On 429, wait as long as `Retry-After` says. 5xx, timeouts and dropped connections are retried. Other 4xx are not; the message becomes "failed" with its reason. The marketer gets no "retry" button.
+- **Implementation:** No library. The time of the next attempt is kept in the database, and the worker moves on to another message instead of waiting. The wait starts at 2 seconds, grows to at most 5 minutes, and ends 1 hour after the first attempt.
+- **Alternatives:** `failsafe-go`, `cenkalti/backoff`: they wait in process memory; if the worker crashes, the attempt information is lost, and the wait can exceed the lease. A limit on the number of attempts: 8 attempts end in about 4 minutes, and a longer provider outage loses the message.
+- **Why:** Repeating a permanent error does not change the result. The marketer cannot know the real state of an uncertain send, so retrying by hand would not be right.
+- **User accepted with a reason:** The user asked whether a library would be over-engineering, and accepted our own code so that attempt information does not depend on the worker. The reason for having no "retry" button is also the user's. The AI corrected its own proposal by moving from a limit on attempts to a limit on time.
 
-## İzin, tekrar denemeden önceliklidir
+## Permission outranks retrying
 
-- **Seçim:** Sonucu belirsiz bir mesajda kişi iznini geri çektiyse tekrar gönderilmez. Mesaj "belirsiz" kapanmadan önce provider'a idempotency key ile durumu sorulur: kabul edilmişse "gönderildi", kaydı yoksa "atlandı" veya "başarısız" olur. Sorgu da yanıt vermezse "belirsiz" kalır. Aynı sorgu, deneme süresi dolan ve kampanyası durdurulan mesajlar için de yapılır.
-- **Alternatif:** "Atlandı" olarak kapatmak.
-- **Neden:** İlk deneme ulaşmış olabilir; "gönderilmedi" demek yanlış bilgi olabilir.
-- **Kullanıcı yön verdi:** AI mesajın "belirsiz" kapanmasını önerdi. Kullanıcı, provider destekliyorsa önce durumun sorgulanmasını istedi. Sorgunun idempotency key ile yapılmasını AI önerdi.
+- **Choice:** If a person withdraws permission while the result of their message is uncertain, it is not sent again. Before the message is closed as "uncertain", the provider is asked for its state by idempotency key: if it was accepted it becomes "sent", if there is no record "skipped" or "failed". If the query gets no answer either, it stays "uncertain". The same query is made for messages whose retry time has run out and for those of a stopped campaign.
+- **Alternative:** Closing it as "skipped".
+- **Why:** The first attempt may have arrived; saying "not sent" could be false.
+- **User steered:** The AI proposed closing the message as "uncertain". The user asked for the state to be queried first if the provider supports it. The AI proposed querying by idempotency key.
 
-## Worker çökmesi: süreli kiralama
+## Worker crashes: leases with a time limit
 
-- **Seçim:** Worker mesajı 60 saniyeliğine kiralar ve transaction'ı hemen kapatır; provider isteğinin timeout'u 10 saniyedir. Süresi dolan mesajı başka worker alır. Kiralaması dolmuş worker'ın geç yazdığı sonuç kabul edilmez.
-- **Alternatif:** Transaction ve satır kilidini provider yanıtına kadar açık tutmak.
-- **Neden:** Açık transaction, bekleyen her istek için bir veritabanı bağlantısını meşgul eder.
-- **Mükerrer kontrolü:** İki worker aynı mesajı sırayla veya aynı anda gönderebilir. Bu yüzden provider key'i önce sorgulayıp sonra yazamaz; kontrol ve kayıt tek atomik adımdır. Mock provider key'leri kendi ayrı veritabanında tutar, yeniden başlatmada kaybetmez.
-- **Kullanıcı yön verdi:** Kiralamayı AI önerdi, kullanıcı kabul etti. Önce sorgulayıp sonra yazmanın mükerrer gönderim penceresi açacağını söyleyip idempotency kontrolünün atomik olmasını şart koştu.
+- **Choice:** A worker leases a message for 60 seconds and closes the transaction at once; the timeout of the provider request is 10 seconds. Another worker takes a message whose lease has expired. A late result from a worker whose lease has expired is not accepted.
+- **Alternative:** Keeping the transaction and the row lock open until the provider answers.
+- **Why:** An open transaction occupies a database connection for every waiting request.
+- **Deduplication:** Two workers may send the same message one after the other or at the same time. The provider therefore cannot look the key up first and store it later; check and record are one atomic step. The mock provider keeps the keys in its own separate database and does not lose them on restart.
+- **User steered:** The AI proposed leases, the user accepted. The user pointed out that looking up first and writing later opens a window for double sending, and required the idempotency check to be atomic.
 
-## Rate limit: kanal başına merkezi satır
+## Rate limit: one central row per channel
 
-- **Seçim:** Her kanal için PostgreSQL'de tek satır vardır. Her gönderim denemesi sıradaki zaman dilimini bu satırdan alır. Dilim 10 milisaniyeden biraz uzundur, çünkü tam 10 milisaniyede ağ gecikmesindeki küçük oynamalar provider tarafında 100'ün aşılmasına yol açabilir. Kesin değer ölçümle belirlenip buraya yazılacak. Dilimini kaçıran worker yeni dilim alır. 429'un bekleme süresi de buraya yazılır ve o kanaldaki tüm worker'ları durdurur.
-- **Alternatif:** 100 mesaj/sn sınırını worker sayısına bölmek.
-- **Neden:** Bölme, worker eklendiğinde veya çöktüğünde bozulur ve tekrar denemelerin takibini zorlaştırır.
-- **Sınırlama:** Tek satır bir darboğazdır; çok daha yüksek hızlarda dilimleri toplu almak veya ayrı bir sayaç kullanmak gerekir.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: worker eklenmesi veya çökmesi bölünmüş sınırı bozar ve tekrar denemelerin takibini zorlaştırır. Yüksek ölçekte sorun yaratabileceğini kullanıcı da not etti.
+- **Choice:** Each channel has a single row in PostgreSQL. Every send attempt takes the next time slot from this row. A slot is slightly longer than 10 milliseconds, because with exactly 10 milliseconds small variations in network delay could push the provider's count above 100. The exact value will be measured and written here. A worker that misses its slot takes a new one. The wait of a 429 is also written here and stops all workers of that channel.
+- **Alternative:** Dividing the 100 messages/s among the workers.
+- **Why:** Dividing breaks when a worker is added or crashes, and makes retries harder to track.
+- **Limitation:** A single row is a bottleneck; much higher rates would need slots taken in batches or a separate counter.
+- **User accepted with a reason:** Adding or losing a worker breaks a divided limit and makes retries harder to track. The user also noted that it could become a problem at high scale.
 
-## Onay: idempotent ve sürüme bağlı
+## Approval: idempotent and tied to a version
 
-- **Seçim:** Onay, pazarlamacının gördüğü kampanya sürümünü taşır (optimistic concurrency); sürüm değiştiyse reddedilir. Aynı onay tekrar gelirse yeni işlem yapılmaz, ilk sonuç döner. Alıcı listesi boşsa onaylanamaz. Onaylanan kampanya kilitlenir; sonradan düzenleme yeni bir kampanya oluşturur ve yeni onay gerektirir. Onay ekranı, alıcıların iki kampanyanın da mesajını alabileceğini açıkça söyler ve bunu ayrıca onaylatır.
-- **Alternatif:** Aynı kampanyada devam etmek. O zaman tek kampanyada iki farklı metin gitmiş olur ve ilk metni alanlar yenisini alamaz.
-- **Neden:** Çift tıklama ikinci gönderim yaratmamalı ve kimse görmediği bir içeriği onaylamamalı.
-- **Kullanıcı yön verdi:** Sürüme bağlı onayı AI önerdi. Kullanıcı kabul etti, onay sonrası düzenlemenin yeni kampanya oluşturmasını ve alıcıların iki mesajı da alabileceğinin onay ekranında açıkça sorulmasını istedi.
+- **Choice:** The approval carries the campaign version the marketer saw (optimistic concurrency); if the version has changed, it is rejected. If the same approval arrives again nothing new happens and the first result is returned. A campaign with an empty recipient list cannot be approved. An approved campaign is locked; editing it later creates a new campaign that needs a new approval. The approval screen says clearly that recipients may get the messages of both campaigns and asks for a separate confirmation.
+- **Alternative:** Continuing in the same campaign. One campaign would then have sent two different texts, and those who got the first could not get the new one.
+- **Why:** A double click must not cause a second send, and nobody should approve content they have not seen.
+- **User steered:** The AI proposed tying the approval to a version. The user accepted, and asked that editing after approval create a new campaign and that the approval screen ask clearly about recipients possibly getting both messages.
 
-## Kampanya durdurulabilir
+## A campaign can be stopped
 
-- **Seçim:** Pazarlamacı gönderimi kalıcı olarak durdurabilir; kalan mesajlar "iptal edildi" olur. Worker her denemeden önce izinle birlikte kampanya durumunu da kontrol eder. O anda provider'a gitmekte olan mesajlar tamamlanır. Ekranda, gönderilmiş mesajların geri alınamayacağı belirtilir.
-- **Alternatif:** Duraklatıp sonra devam etmek.
-- **Ölçülecek:** Her denemede izin ve kampanya durumu okumanın veritabanı yükü ölçülecek; sonuç ve gerçek kullanım için sınırı buraya yazılacak.
-- **Neden:** Yanlış bir kampanyanın kalan mesajları engellenebilmelidir.
-- **Kullanıcı AI önerisini reddetti:** AI durdurmayı kapsam dışı bırakıp sınırlama olarak yazmayı önerdi. Kullanıcı reddetti: kampanya durdurulabilmeli, gönderilmiş mesajların geri alınamayacağı belirtilmeli. Kontrolün veritabanı yükünün ölçülmesini de kullanıcı istedi.
+- **Choice:** The marketer can stop sending for good; the remaining messages become "cancelled". Before every attempt the worker checks the state of the campaign together with the permission. Messages on their way to the provider at that moment are completed. The screen says that sent messages cannot be recalled.
+- **Alternative:** Pausing and resuming.
+- **To be measured:** The database load of reading the permission and the campaign state on every attempt; the result and the limit for real use will be written here.
+- **Why:** It must be possible to prevent the remaining messages of a wrong campaign.
+- **User rejected the AI's proposal:** The AI proposed leaving stopping out of scope and recording it as a limitation. The user rejected it: a campaign must be stoppable, and it must be stated that sent messages cannot be recalled. The user also asked for the database load of the check to be measured.
 
-## İçerik: şemaya bağlı JSON, alan alan stream
+## Content: JSON bound to a schema, streamed field by field
 
-- **Seçim:** Claude içeriği şemaya bağlı JSON olarak stream eder. Backend gelen parçalardan SMS, konu ve gövdeyi ayıklar, tarayıcıya SSE ile yollar. İçerik ancak stream bitip bütünü doğrulandığında kaydedilir; yarım metin onaylanamaz. Bu çağrıda tool yoktur.
-- **Alternatif:** Düz metni stream edip sonradan JSON'a çevirmek.
-- **Neden:** Hem canlı akış hem yapılandırılmış çıktı isteniyor; sonradan çevirmek hataya açık ikinci bir adım ekler.
+- **Choice:** Claude streams the content as JSON bound to a schema. The backend extracts the SMS, subject and body from the arriving pieces and sends them to the browser over SSE. The content is stored only when the stream has ended and the whole has been validated; half a text cannot be approved. This call has no tools.
+- **Alternative:** Streaming plain text and turning it into JSON afterwards.
+- **Why:** We want both a live stream and structured output; converting afterwards adds a second, error-prone step.
 
-## Model ve mock LLM
+## Model and mock LLM
 
-- **Seçim:** Varsayılan model Claude Sonnet 5.6 (`claude-sonnet-5-6`), `ANTHROPIC_MODEL` ile değiştirilebilir. API key yoksa mock LLM çalışır ve ekranda belirtilir. Mock yalnızca bilinen kalıpları (şehir, gün, sepet, alışveriş, sipariş, harcama, indirim oranı) tanır; tanımadığı brief için segment uydurmaz, örnekleri gösterir. Key varken Claude hata verirse mock'a düşülmez; hata ve "tekrar dene" gösterilir.
-- **Alternatif:** Claude Opus 5.6.
-- **Neden:** Sonnet'in token fiyatı Opus'un yarısı; gerçek API denemeleri için bütçe 15 $. Sessizce mock'a düşmek, sahte çıktıyı gerçekmiş gibi onaylatabilirdi.
-- **Kullanıcı AI önerisini reddetti:** AI, 30 $ bütçeyle Opus 5.6'yı önerdi. Kullanıcı maliyet tahminini sorduktan sonra 15 $ bütçeyle Sonnet 5.6'yı seçti.
+- **Choice:** The default model is Claude Sonnet 5.6 (`claude-sonnet-5-6`), which `ANTHROPIC_MODEL` can change. Without an API key the mock LLM runs, and the screen says so. The mock recognizes only known patterns (city, days, cart, purchase, orders, spending, discount rate); for a brief it does not recognize it invents no segment and shows the examples. With a key, an error from Claude does not fall back to the mock; the error and "try again" are shown.
+- **Alternative:** Claude Opus 5.6.
+- **Why:** Sonnet's token price is half of Opus's; the budget for trying the real API is $15. Falling back to the mock silently could get fake output approved as if it were real.
+- **User rejected the AI's proposal:** The AI proposed Opus 5.6 with a $30 budget. After asking for a cost estimate, the user chose Sonnet 5.6 with a $15 budget.
 
-## Claude'un doğruluğu: ayrı eval seti
+## Claude's accuracy: a separate eval set
 
-- **Seçim:** 25 brief, `make eval` ile `make test`'ten ayrı çalışır. Segmentte kuralın metni değil seçtiği kişiler beklenenle karşılaştırılır; bunun için sınır durumları içeren küçük bir kişi seti kullanılır. Ayrıca davranış (sorma, durma, varsayılan bildirme, injection) ve içerik (sınır, indirim oranı, uydurma kod veya link) ölçülür.
-- **Hedef:** Injection'da %100, toplamda en az %90. Tutmazsa gerçek sonuç yazılır.
-- **Alternatif:** Kural metnini birebir karşılaştırmak.
-- **Neden:** Aynı kitle farklı yazılmış kurallarla da bulunabilir. Mock ile çalışan eval yalnızca ölçüm kodunu doğrular, Claude'u ölçmez.
+- **Choice:** 25 briefs, run with `make eval`, separately from `make test`. For segments, the people selected by the rule are compared with the expected ones, not the text of the rule; a small set of people with boundary cases is used for this. Behavior (asking, stopping, reporting defaults, injection) and content (limits, discount rate, invented code or link) are measured too.
+- **Target:** 100% on injection, at least 90% overall. If it is missed, the real result is written down.
+- **Alternative:** Comparing the text of the rule literally.
+- **Why:** Rules written differently can find the same audience. An eval run with the mock checks only the measuring code; it does not measure Claude.
 
-## Metindeki yüzde ve tutarlar brief ile karşılaştırılır
+## Percentages and amounts in the text are compared with the brief
 
-- **Seçim:** Claude'un metnindeki yüzde ve tutarlar brief'te veya netleştirme cevaplarında yoksa içerik bir kez yeniden üretilir, yine uymazsa hata gösterilir. Pazarlamacının elle yazdığı farklı rakam yalnızca uyarı üretir.
-- **Neden:** Yanlış indirim oranı müşteriye verilmiş yanlış sözdür. Elle değişiklikte karar pazarlamacınındır.
+- **Choice:** If percentages or amounts in Claude's text are not in the brief or the clarification answers, the content is produced once more; if it still does not match, an error is shown. A different number typed by the marketer only produces a warning.
+- **Why:** A wrong discount rate is a false promise to the customer. With a manual change, the decision is the marketer's.
 
-## Canlı takip: SSE ile tam özet
+## Live tracking: full summary over SSE
 
-- **Seçim:** Sunucu saniyede bir veritabanından güncel tam özeti SSE ile yollar.
-- **Alternatifler:** Tarayıcının düzenli sorması; WebSocket; tek tek durum olayları yollamak.
-- **Neden:** Akış tek yönlü ve SSE içerik için zaten var. Tam özet sayesinde kopan bağlantıdan sonra kaçan olay sorunu oluşmaz.
+- **Choice:** Once a second the server sends the current full summary from the database over SSE.
+- **Alternatives:** Polling by the browser; WebSocket; sending individual state events.
+- **Why:** The flow is one-way and SSE already exists for the content. With a full summary, a dropped connection does not cause missed events.
 
 ## Süreçler ve kütüphaneler
 
