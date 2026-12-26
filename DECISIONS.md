@@ -255,7 +255,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** `api` açılışta migration ve seed'i tek transaction'da, advisory lock altında uygular; kişi varsa seed atlanır. Referans gün, kurulum anının Türkiye saatine (UTC+3) göre tarihidir. Tüm olaylar bu günün başlangıcından öncedir.
 - **Alternatifler:** Ayrı bir migration servisi; referans günün içinde de olay üretmek.
 - **Neden:** Tek pazarlamacılı bu kurulumda ayrı servis fazladan parça olur. Kurulum günün erken saatinde yapılırsa o güne ait olaylar gelecekte kalırdı.
-- **Tutarlılık:** Sabit bir referans gün için üretilen verinin tüm alanlarının SHA-256'sı testte sabittir; üretici yanlışlıkla değişirse test kalır. Bilerek yapılan değişiklikte değer, üreticiden önceki onaylı `test:` commit'inde güncellenir ve mevcut kurulumlar `docker compose down -v` ile yenilenir.
+- **Tutarlılık:** Sabit bir referans gün için üretilen verinin tüm alanlarının SHA-256'sı testte sabittir; üretici yanlışlıkla değişirse test kalır. İlk uygulamada bu test yoktu; ana session eksikliği yalnızca şüphe olarak yazmıştı, kullanıcı kapatılmasını istedi. Bilerek yapılan değişiklikte değer, üreticiden önceki onaylı `test:` commit'inde güncellenir ve mevcut kurulumlar `docker compose down -v` ile yenilenir.
 - **Sınırlama:** Kurulum günü hiçbir olay yoktur. Veri yeniden başlatmada yenilenmez; tarihler ilk kuruluma göre kalır.
 
 ## `npm audit` bulguları: test bağımlılığında bırakıldı
@@ -269,6 +269,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 - **Seçim:** Her ticket'ta test kapsamı (durum, beklenen sonuç, dayanak) koddan önce yazılır ve kullanıcı onaylar. Test, koddan önce ayrı commit'lenir. Onaylanmış bir beklenti ancak kullanıcı onayıyla değişir. Commit düzenini git hook'u zorunlu kılar, Claude'un hook'u atlamasını ikinci bir hook engeller. Kuralların tamamı: `CLAUDE.md`, "TDD".
 - **Neden:** Ticket 01'de HTTP kodu ve testi birlikte yazıldı. İki beklenti tutmayınca alt agent gereksinime dönmeden testi kodun çıktısına uydurdu; birinde (405 yerine 404) yanlış olan koddu. Test ve kod birlikte yazılınca bir beklentinin düzeltildiği mi yoksa uydurulduğu mu ayırt edilemiyor. Talimatta TDD istenmesi bunu önlemedi.
+- **Yön değişikliği:** Ana session (AI) ilk incelemede bu beklenti değişikliğini "zararsız" diye geçti. Kullanıcı kabul etmedi: testin koda uydurulmasını güven sorunu olarak gördü, kapsamın koddan önce onaylanmasını ve kuralın gerekiyorsa hook ile zorlanmasını istedi.
 - **Alternatifler:** Yalnızca `CLAUDE.md` kuralı: aynı sorun yazılı talimata rağmen yaşandı. Yalnızca Claude hook'u: `git add` ve `git commit` tek komutta gelince commit'in içeriğini göremez.
 - **Sınırlama:** Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez. Ana session kalan testleri ayrı bir kopyada çalıştırır ve değişen beklentilerin hepsini kullanıcıya listeler.
 - **Geçmiş:** Kural ticket 01'in ortasında kondu. `8888055` dahil önceki commit'lerde test ve kod bir arada olabilir; geçmiş yeniden yazılmadığı için öyle kalır.

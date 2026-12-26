@@ -33,3 +33,23 @@
 | 9 | 6. testin hata mesajı | "Aynı commit" yerine TDD sırasını anlatır | TDD kuralı | Metin düzeltmesi |
 
 Bilerek test edilmeyenler: `001`'den `002`'ye yükseltme (elle doğrulandı), `OPTIONS` metodu, 405 yanıtının gövdesi.
+
+## Comments
+
+İnceleme kaydı (2026-12-26). "AI", ana session ve alt agent'tır.
+
+**Kullanıcının itirazları ve yön değişiklikleri**
+
+- **Testin koda uydurulması:** Alt agent, kalan iki HTTP beklentisini kodun çıktısına çevirdi; AI bunu "zararsız" diye sundu. Kullanıcı reddetti ve bütün geliştirme için onaylı kapsam ile zorunlu TDD istedi. Sonuç: 405 beklentisi geri geldi (`00ebbfa`), kod düzeltildi (`afa0cb1`), kural ve hook eklendi (`63a8215`, `0a52621`, `8f111e3`).
+- **Seed içeriğini sabitleyen test:** AI eksikliği kalan şüphe olarak yazdı, düzeltme önermedi. Kullanıcı, üretici değişince testlerin haberdar olacağı bir süreç istedi. Sonuç: parmak izi testi (`c1cc799`).
+- **`/index.html` 301:** AI beklentinin kalmasını önerdi. Kullanıcı yönlendirmeye neden ihtiyaç duyulduğunu sordu; gereksinim olmadığı ortaya çıktı. AI satırın çıkarılmasını önerdi, kullanıcı onayladı (`df1cf27`).
+- **Süreç kararının kaydı:** Kullanıcı TDD, hook ve test onayının `DECISIONS.md`'ye girmesini istedi; kural o ana kadar yalnızca `CLAUDE.md`'deydi (`0b79053`).
+
+**Kullanıcının kabul ettiği AI önerileri**
+
+- Adda en az bir harf zorunlu (`8888055`); harf tanımı Latin alfabesiyle sınırlı.
+- `npm audit` bulguları, uygulamanın çalışmasını engellemediği için sınırlama olarak bırakıldı (`22005d7`).
+
+**AI'ın kendi incelemesinde buldukları**
+
+- Veritabanı testi yalnızca sayı ve toplam karşılaştırıyordu; yer değiştiren izin sütunlarını yakalamazdı (`28b055f`). İlk incelemede kaçırılmış, kullanıcının seed sorusu üzerine bulunmuştu.
