@@ -48,13 +48,17 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		return err
 	}
 	defer pool.Close()
+	store := db.NewStore(pool)
+	campaigns := httpapi.NewCampaigns(store, model)
+	// Deferred after the pool: the attempts end while it is still open.
+	defer campaigns.Stop()
 
 	listener, err := listen()
 	if err != nil {
 		return err
 	}
 	server := &http.Server{
-		Handler:           httpapi.New(db.NewStore(pool), os.DirFS(s.staticDir)),
+		Handler:           httpapi.New(store, os.DirFS(s.staticDir), campaigns.Routes),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	failed := make(chan error, 1)
