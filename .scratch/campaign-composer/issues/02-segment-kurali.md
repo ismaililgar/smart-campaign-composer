@@ -137,6 +137,13 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 41 | Ulaşılabilir kişilerden biri dışında hepsini seçen kural; yalnızca izinsiz kişileri dışarıda bırakan kural | `Everyone` yanlış; doğru. `Reachable` ikisinde de aynı | T5 |
 | 42 | Hiç ulaşılabilir kişi yokken koşullu kural; `Everyone()` | `Everyone` yanlış; doğru | T5, K9 |
 
+**İncelemede eklenenler** (kullanıcı onayladı, 2026-12-26)
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 43 | Yalnızca SMS izni olan 1, yalnızca e-posta izni olan 2 kişi; hem koşullu kural hem `Everyone()` | `Selected` ve `Reachable`: SMS 1, e-posta 2, toplam 3 | K5, K6 (sabitleme) |
+| 44 | `Root()`'tan dönen ağaçta şehri, dönemi ve bir koşulu değiştirmek | Kural değişmez | Tasarım (sabitleme) |
+
 **Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
 
 **Bilerek test edilmeyenler:** hata mesajlarının tam metni (`Code` ve `Path` test edilir), sorgu hızı, kuralın JSON hali.
@@ -150,9 +157,9 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 **Agent incelemesi (2026-12-26)**
 
-- **Ana session'ın (AI) bulduğu iki test boşluğu:** Üretim koduna bilerek 11 hata eklendi; testler ikisini yakalamadı. Kod iki noktada da doğruydu, alt agent sabitleme testi ekledi. Bu iki test onaylı 42 maddeye ektir ve kullanıcı onayı bekliyor.
+- **Ana session'ın (AI) bulduğu iki test boşluğu:** Üretim koduna bilerek 11 hata eklendi; testler ikisini yakalamadı. Kod iki noktada da doğruydu, alt agent sabitleme testi ekledi. Kullanıcı ikisini de kapsama aldı.
   - 43: SMS ve e-posta sayıları yer değiştirirse test kalır; 34. testte beklenen iki sayı eşitti (`3feed14`).
   - 44: `Root()`'tan dönen ağacı değiştirmek kuralı değiştirmez (`69be919`).
 - **Tasarıma ek:** `Rule.Root() (Group, bool)`. `internal/db` kapalı ağacı bununla okur; kopya döner, `Rule{}` için `false` verir.
 - **Doğrulama:** 32 `Red-Test` commit'inin hepsi ayrı kopyada beklenen assertion ile kaldı, ardından gelen kodla geçti. `Test-Change-Approved` satırı yok. Altı kuralın sayıları 5.000 kişilik seed'de bağımsız bir Go hesabıyla aynı çıktı (geçici test, commit'lenmedi).
-- **Kullanıcının önceliği:** Kullanıcı 43 ve 44'ün kapsamının ayrıntılı açıklanmasını istedi ve doğrulanmış kuralın dışarıdan değiştirilememesinin çok önemli olduğunu belirtti. AI bunun üzerine sınırı açıkça yazdı: koruma bellekteki `Rule` içindir. Veritabanından veya başka bir kaynaktan okunan kural yeniden `segment.New`'dan geçmelidir; bunun 03'e kabul ölçütü olarak eklenmesini önerdi.
+- **Kullanıcının önceliği:** Kullanıcı 43 ve 44'ün kapsamının ayrıntılı açıklanmasını istedi ve doğrulanmış kuralın dışarıdan değiştirilememesinin çok önemli olduğunu belirtti. AI bunun üzerine sınırı açıkça yazdı: koruma bellekteki `Rule` içindir. Veritabanından veya başka bir kaynaktan okunan kural yeniden `segment.New`'dan geçmelidir; bunun 03'e kabul ölçütü olarak eklenmesini önerdi. Kullanıcı onayladı, ölçüt 03'e eklendi.

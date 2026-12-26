@@ -15,4 +15,5 @@
 - [ ] Mock LLM şehir, gün sayısı, sepet, alışveriş, sipariş sayısı, harcama ve indirim oranı kalıplarını tanır; tanımadığında segment uydurmaz, örnek brief'leri gösterir
 - [ ] Ekranda mock LLM kullanıldığı yazar
 - [ ] Herkesi kapsayan kuralda (koşulsuz veya 02'deki `Everyone` işareti) belirgin "herkese" uyarısı çıkar; seçilen ve ulaşılabilir kişi sayıları birlikte gösterilir
+- [ ] Kaydedilen kural her okunduğunda yeniden doğrulanır; geçersiz kayıt hata verir, kişi seçmez ve "herkes"e dönüşmez
 - [ ] Kampanyalar listede görünür ve sayfa yenilenince kaldığı yerden açılır
