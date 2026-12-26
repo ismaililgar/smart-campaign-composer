@@ -64,9 +64,16 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return b.lastDays(c, "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s)")
 	case segment.Registered:
 		return b.lastDays(c, "p.registered_at >= %s")
+	case segment.PurchasedAfterLastCart:
+		return "NOT " + orderedAfterLastCart
 	}
 	return "FALSE"
 }
+
+// orderedAfterLastCart is true only for an order strictly later than the last
+// cart addition.
+const orderedAfterLastCart = `EXISTS (SELECT FROM orders o WHERE o.person_id = p.id
+	AND o.ordered_at > (SELECT max(c.added_at) FROM cart_additions c WHERE c.person_id = p.id))`
 
 // lastDays fills happened, a condition on something since a time, for a "did or
 // did not in the last N days" condition.
