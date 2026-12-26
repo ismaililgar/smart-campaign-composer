@@ -2,7 +2,9 @@ package db_test
 
 import (
 	"testing"
+	"time"
 
+	"campaign-composer/internal/db"
 	"campaign-composer/internal/segment"
 )
 
@@ -79,5 +81,22 @@ func TestCountPersonWithoutOrders(t *testing.T) {
 		if got := f.count(t, allOf(t, c.condition)).Selected.Total; got != c.want {
 			t.Errorf("%s: %d, want %d", name, got, c.want)
 		}
+	}
+}
+
+// Test 27.
+func TestCountDoesNotMultiplyOrdersByCartAdditions(t *testing.T) {
+	at := daysAgo(10, 12, 0, 0)
+	f := newFixture(t, customer{
+		orders: []order{{at, 300}, {at, 200}},
+		carts:  []time.Time{at, at, at},
+	})
+	rule := allOf(t,
+		cond(segment.CartAdded, segment.InLastDays, segment.Number(30)),
+		cond(segment.TotalSpent, segment.Equal, segment.Number(500)),
+		cond(segment.OrderCount, segment.Equal, segment.Number(2)),
+	)
+	if got := f.count(t, rule).Selected; got != (db.ChannelCounts{SMS: 1, Email: 1, Total: 1}) {
+		t.Errorf("selected %+v, want one person with two orders of 500 kuruş in all", got)
 	}
 }
