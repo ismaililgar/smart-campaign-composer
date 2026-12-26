@@ -52,14 +52,37 @@ func New(store Store, static fs.FS) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"count": count})
 	})
-	// Unknown API paths must not fall through to the web app.
-	notFound := func(w http.ResponseWriter, _ *http.Request) {
+	// API paths must not fall through to the web app. These catch-alls would
+	// also hide the mux's own 405, so it is worked out from the routes above.
+	apiFallback := func(w http.ResponseWriter, r *http.Request) {
+		if allowed := allowedMethods(mux, r); allowed != "" {
+			w.Header().Set("Allow", allowed)
+			writeError(w, http.StatusMethodNotAllowed, "Bu uç nokta bu metodu desteklemiyor.")
+			return
+		}
 		writeError(w, http.StatusNotFound, "Böyle bir uç nokta yok.")
 	}
-	mux.HandleFunc("/api", notFound)
-	mux.HandleFunc("/api/", notFound)
+	mux.HandleFunc("/api", apiFallback)
+	mux.HandleFunc("/api/", apiFallback)
 	mux.Handle("/", app(static))
 	return mux
+}
+
+// allowedMethods lists the methods the path of r has a route for, or returns ""
+// for an unknown path.
+func allowedMethods(mux *http.ServeMux, r *http.Request) string {
+	var allowed []string
+	probe := r.Clone(r.Context())
+	for _, method := range []string{
+		http.MethodGet, http.MethodHead, http.MethodPost,
+		http.MethodPut, http.MethodPatch, http.MethodDelete,
+	} {
+		probe.Method = method
+		if _, pattern := mux.Handler(probe); pattern != "/api" && pattern != "/api/" {
+			allowed = append(allowed, method)
+		}
+	}
+	return strings.Join(allowed, ", ")
 }
 
 // app serves the built files and answers every other path with index.html, so
