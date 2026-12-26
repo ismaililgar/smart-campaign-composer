@@ -1,0 +1,45 @@
+package segment_test
+
+import (
+	"testing"
+
+	"campaign-composer/internal/segment"
+)
+
+// sentence describes a single condition.
+func sentence(t *testing.T, c segment.Condition) string {
+	t.Helper()
+	rule, err := segment.New(and(c))
+	if err != nil {
+		t.Fatalf("%s %s: %v", c.Field, c.Operator, err)
+	}
+	children := rule.Describe().Children
+	if len(children) != 1 {
+		t.Fatalf("%s %s: described as %+v, want one child", c.Field, c.Operator, rule.Describe())
+	}
+	return children[0].Text
+}
+
+type sentenceCase struct {
+	condition segment.Condition
+	want      string
+}
+
+func checkSentences(t *testing.T, cases []sentenceCase) {
+	t.Helper()
+	for _, c := range cases {
+		if got := sentence(t, c.condition); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+}
+
+// Test 15.
+func TestDescribeCity(t *testing.T) {
+	checkSentences(t, []sentenceCase{
+		{cond(segment.City, segment.In, segment.Cities{"İstanbul", "Ankara"}), "Şehir: İstanbul veya Ankara"},
+		{cond(segment.City, segment.In, segment.Cities{"İstanbul", "Ankara", "İzmir"}), "Şehir: İstanbul, Ankara veya İzmir"},
+		{cond(segment.City, segment.In, segment.Cities{"İzmir"}), "Şehir: İzmir"},
+		{cond(segment.City, segment.NotIn, segment.Cities{"İstanbul", "Ankara"}), "Şehir şunlardan biri değil: İstanbul, Ankara"},
+	})
+}
