@@ -50,7 +50,11 @@ func (b *sqlBuilder) group(g segment.Group) string {
 			parts[i] = b.condition(n)
 		}
 	}
-	return "(" + strings.Join(parts, " AND ") + ")"
+	operator := " AND "
+	if g.Connective == segment.Or {
+		operator = " OR "
+	}
+	return "(" + strings.Join(parts, operator) + ")"
 }
 
 func (b *sqlBuilder) condition(c segment.Condition) string {
