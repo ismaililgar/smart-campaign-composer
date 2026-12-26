@@ -3,6 +3,8 @@ package segment
 import (
 	"fmt"
 	"slices"
+
+	"campaign-composer/internal/calendar"
 )
 
 const (
@@ -11,6 +13,7 @@ const (
 	CodeInvalidNode       Code = "invalid_node"
 	CodeUnknownField      Code = "unknown_field"
 	CodeInvalidOperator   Code = "invalid_operator"
+	CodeInvalidValue      Code = "invalid_value"
 )
 
 var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
@@ -63,5 +66,26 @@ func (v *validator) condition(c Condition, path []int) {
 	}
 	if !slices.Contains(allowed, c.Operator) {
 		v.add(path, CodeInvalidOperator, fmt.Sprintf("%q alanı %q operatörünü almaz.", c.Field, c.Operator))
+		return
 	}
+	if !validValue(c) {
+		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz.", c.Field))
+	}
+}
+
+// validValue reports whether the value fits the field and the operator, which
+// are already known to fit each other.
+func validValue(c Condition) bool {
+	switch {
+	case c.Field == PurchasedAfterLastCart:
+		return c.Value == nil
+	case c.Field == City:
+		_, ok := c.Value.(Cities)
+		return ok
+	case c.Operator == OnOrAfter || c.Operator == OnOrBefore:
+		_, ok := c.Value.(calendar.Date)
+		return ok
+	}
+	_, ok := c.Value.(Number)
+	return ok
 }
