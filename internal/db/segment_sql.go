@@ -45,7 +45,15 @@ func groupSQL(g segment.Group, args *sqlArgs) string {
 func conditionSQL(c segment.Condition, args *sqlArgs) string {
 	switch c.Field {
 	case segment.City:
-		return "p.city = ANY(" + args.add([]string(c.Value.(segment.Cities))) + ")"
+		in := "p.city = ANY(" + args.add([]string(c.Value.(segment.Cities))) + ")"
+		return negateIf(c.Operator == segment.NotIn, in)
 	}
 	return "FALSE"
+}
+
+func negateIf(negate bool, sql string) string {
+	if negate {
+		return "NOT " + sql
+	}
+	return sql
 }
