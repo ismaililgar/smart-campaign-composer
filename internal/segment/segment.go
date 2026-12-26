@@ -1,4 +1,4 @@
-// Package segment holds the segment rule (Segment kuralı): the conditions that
+// Package segment holds the segment rule: the conditions that
 // say which people a campaign targets. It knows nothing about where a rule
 // comes from or how it is counted.
 package segment
@@ -35,9 +35,9 @@ const (
 	Purchased              Field = "purchased"
 	PurchasedAfterLastCart Field = "purchased_after_last_cart"
 	OrderCount             Field = "order_count"
-	TotalSpent             Field = "total_spent" // in kuruş
+	TotalSpent             Field = "total_spent" // in cents
 	Registered             Field = "registered"
-	LargestOrder           Field = "largest_order" // in kuruş, 0 without orders
+	LargestOrder           Field = "largest_order" // in cents, 0 without orders
 	CartCount              Field = "cart_count"
 )
 
@@ -71,7 +71,7 @@ type Value any
 // Cities is a list of province names.
 type Cities []string
 
-// Number is a count, a number of days or an amount in kuruş.
+// Number is a count, a number of days or an amount in cents (1/100 lira).
 type Number int64
 
 // DateRange is the days from From to To, both included. One end may be nil.

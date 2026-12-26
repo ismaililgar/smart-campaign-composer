@@ -41,7 +41,7 @@ type Person struct {
 // Order is one completed purchase.
 type Order struct {
 	OrderedAt  time.Time
-	TotalKurus int64 // money is kept in kuruş, never in floating point
+	TotalKurus int64 // money is kept in cents (1/100 lira), never in floating point
 }
 
 const day = 24 * time.Hour

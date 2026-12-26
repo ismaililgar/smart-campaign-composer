@@ -1,4 +1,4 @@
-// Package person holds the rules a Person (Kişi) must satisfy. The database
+// Package person holds the rules a Person must satisfy. The database
 // enforces the same rules as constraints.
 package person
 

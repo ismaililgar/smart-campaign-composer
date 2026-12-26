@@ -134,7 +134,7 @@ func thousands(n Number) string {
 	return s
 }
 
-// lira writes an amount given in kuruş.
+// lira writes an amount given in cents.
 func lira(kurus Number) string {
 	return fmt.Sprintf("%s,%02d", thousands(kurus/100), kurus%100)
 }
