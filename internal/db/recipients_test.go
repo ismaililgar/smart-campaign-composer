@@ -42,3 +42,18 @@ func TestCountByCity(t *testing.T) {
 		t.Errorf("not in: %d, want 3", got)
 	}
 }
+
+// With more email than SMS permissions, the two channels cannot be mixed up.
+func TestCountKeepsTheChannelsApart(t *testing.T) {
+	f := newFixture(t, customer{noEmail: true}, customer{noSMS: true}, customer{noSMS: true})
+	want := db.ChannelCounts{SMS: 1, Email: 2, Total: 3}
+	for name, rule := range map[string]segment.Rule{
+		"a condition": allOf(t, cond(segment.City, segment.In, segment.Cities{"İzmir"})),
+		"everyone":    segment.Everyone(),
+	} {
+		got := f.count(t, rule)
+		if got.Selected != want || got.Reachable != want {
+			t.Errorf("%s: selected %+v, reachable %+v; want %+v", name, got.Selected, got.Reachable, want)
+		}
+	}
+}
