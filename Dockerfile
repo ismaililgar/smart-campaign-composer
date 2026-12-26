@@ -1,0 +1,33 @@
+FROM node:24.24.0-alpine AS web-deps
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+
+FROM web-deps AS web-test
+CMD ["sh", "-c", "npm run typecheck && npm test"]
+
+FROM web-deps AS web-build
+RUN npm run build
+
+FROM golang:1.26.12-alpine AS go-deps
+WORKDIR /src
+ENV CGO_ENABLED=0
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+
+FROM go-deps AS go-test
+CMD ["sh", "-c", "go vet ./... && go test ./..."]
+
+FROM go-deps AS go-build
+RUN go build -trimpath -o /out/api ./cmd/api
+
+FROM alpine:3.22.8 AS api
+COPY --from=go-build /out/api /app/api
+COPY --from=web-build /src/web/dist /app/web
+ENV STATIC_DIR=/app/web
+USER nobody
+EXPOSE 8080
+ENTRYPOINT ["/app/api"]

@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      # Local development only; the database publishes no port.
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: campaign
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the temporary server of the first start listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "campaign"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: on-failure
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: on-failure
+
+volumes:
+  pgdata:

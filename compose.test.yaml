@@ -1,0 +1,29 @@
+# Used by `make test`. No published ports and no volumes: it cannot touch the
+# development database.
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  go-test:
+    build:
+      context: .
+      target: go-test
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/postgres?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web-test:
+    build:
+      context: .
+      target: web-test

@@ -1,0 +1,11 @@
+# Only what the build needs; in particular no .env, which may hold the API key.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!web
+web/node_modules
+web/dist
+**/.env
+**/.env.*
