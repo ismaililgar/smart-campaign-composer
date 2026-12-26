@@ -46,6 +46,10 @@ type Outcome struct {
 var (
 	ErrNoCampaign  = errors.New("no such campaign")
 	ErrDamagedRule = errors.New("the stored rule is damaged")
+	// ErrNotRetryable: an attempt is running or the campaign is ready.
+	ErrNotRetryable = errors.New("no new attempt for this campaign")
+	// ErrAttemptOver: the attempt has ended, so its result is not taken.
+	ErrAttemptOver = errors.New("the attempt is over")
 )
 
 // campaignColumns are read by scanCampaign in this order.
@@ -117,4 +121,15 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 		return fmt.Errorf("finish campaign %d: %w", id, err)
 	}
 	return nil
+}
+
+// ClaimAttempt starts a new attempt of a campaign that may be tried again.
+func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
+	return Campaign{}, errors.New("claiming is not implemented")
+}
+
+// EndAttempt ends a running attempt without a result, so that the campaign can
+// be tried again at once.
+func (s *Store) EndAttempt(ctx context.Context, id int64, attempt int) error {
+	return errors.New("ending is not implemented")
 }
