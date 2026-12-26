@@ -15,6 +15,7 @@ import (
 // appRights is every table of the schema with what the app may do with it. A new
 // table needs an entry here, also when the app gets no right on it.
 var appRights = map[string][]string{
+	"campaigns":         {"INSERT", "SELECT", "UPDATE"},
 	"cart_additions":    {"SELECT"},
 	"orders":            {"SELECT"},
 	"people":            {"SELECT"},
