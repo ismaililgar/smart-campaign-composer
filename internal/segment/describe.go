@@ -70,6 +70,8 @@ func sentence(c Condition) string {
 		return totalSentence(c, "sipariş sayısı", thousands(c.Value.(Number)), "adet", "adetten")
 	case TotalSpent:
 		return totalSentence(c, "harcama", lira(c.Value.(Number)), "TL", "TL'den")
+	case LargestOrder:
+		return totalSentence(c, "en yüksek tek sipariş", lira(c.Value.(Number)), "TL", "TL'den")
 	case Registered:
 		return registrationSentence(c)
 	}
