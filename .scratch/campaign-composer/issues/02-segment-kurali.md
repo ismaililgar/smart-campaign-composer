@@ -55,7 +55,8 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | Alan | Operatörler | Değer |
 |---|---|---|
 | `city` | `in`, `not_in` | 1-81 il; listedeki yazımla, tekrarsız |
-| `cart_added`, `purchased` | `in_last_days`, `not_in_last_days` | 1-3650 gün |
+| `cart_added` | `in_last_days`, `not_in_last_days`; `ever`, `never` | 1-3650 gün; yok |
+| `purchased` | `in_last_days`, `not_in_last_days` | 1-3650 gün |
 | `purchased_after_last_cart` | `yes`, `no` | yok |
 | `order_count` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-1.000.000; isteğe bağlı dönem: son 1-3650 gün |
 | `total_spent` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-10.000.000.000 kuruş (100 milyon TL); isteğe bağlı dönem: son 1-3650 gün |
@@ -144,7 +145,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 43 | Yalnızca SMS izni olan 1, yalnızca e-posta izni olan 2 kişi; hem koşullu kural hem `Everyone()` | `Selected` ve `Reachable`: SMS 1, e-posta 2, toplam 3 | K5, K6 (sabitleme) |
 | 44 | `Root()`'tan dönen ağaçta şehri, dönemi ve bir koşulu değiştirmek | Kural değişmez | Tasarım (sabitleme) |
 
-**Zamansız sepet koşulu** (öneri, kullanıcı onayı bekliyor): `cart_added` alanına değersiz `ever` ve `never` operatörleri eklenir.
+**Zamansız sepet koşulu** (kullanıcı onayladı, 2026-12-26): `cart_added` alanına değersiz `ever` ve `never` operatörleri eklenir.
 
 | # | Durum | Beklenen | Dayanak |
 |---|---|---|---|
@@ -175,4 +176,5 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 **Kullanıcı incelemesi (2026-12-26)**
 
-- **Zamansız sepet koşulu:** Kullanıcı `cart_added` için yalnızca `in_last_days` kontrolleri gördüğünü söyledi ve koşul zamansız gelirse ne olacağını sordu. Zamansız sepet koşulunun reddedildiği, "daha önce" veya "hiç" sepete ekleme için de doğrudan bir ifade olmadığı ortaya çıktı; AI tasarımda bunu atlamıştı. AI `ever` ve `never` operatörlerini ve 45-48. testleri önerdi.
+- **Zamansız sepet koşulu:** Kullanıcı `cart_added` için yalnızca `in_last_days` kontrolleri gördüğünü söyledi ve koşul zamansız gelirse ne olacağını sordu. Zamansız sepet koşulunun reddedildiği, "daha önce" veya "hiç" sepete ekleme için de doğrudan bir ifade olmadığı ortaya çıktı; AI tasarımda bunu atlamıştı. AI `ever` ve `never` operatörlerini ve 45-48. testleri önerdi, kullanıcı onayladı.
+- **Testler tek brief'e göre kurulmamalı:** Kullanıcı, testlerin "son 30 gün" brief'ine aşırı uyarlanmaması, alan ve operatörlerin gereksinimleri karşılayıp karşılamadığının gözden kaçmaması gerektiğini söyledi ve alanlarla operatörlere göre mutasyon testleri istedi.
