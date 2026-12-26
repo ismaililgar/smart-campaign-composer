@@ -1,4 +1,4 @@
-# Used by `make test`. No published ports and no volumes: it cannot touch the
+# Used by `make test` and `make test-mutation`. No published ports and no volumes: it cannot touch the
 # development database.
 services:
   postgres:
@@ -17,6 +17,18 @@ services:
     build:
       context: .
       target: go-test
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/postgres?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Used by `make test-mutation` only.
+  go-mutation:
+    profiles: [mutation]
+    build:
+      context: .
+      target: go-mutation
     environment:
       TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/postgres?sslmode=disable
     depends_on:

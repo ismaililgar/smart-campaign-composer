@@ -4,6 +4,7 @@
 !go.sum
 !cmd
 !internal
+!tools
 !web
 web/node_modules
 web/dist

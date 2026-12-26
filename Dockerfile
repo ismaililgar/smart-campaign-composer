@@ -21,6 +21,10 @@ COPY internal ./internal
 FROM go-deps AS go-test
 CMD ["sh", "-c", "go vet ./... && go test ./..."]
 
+FROM go-deps AS go-mutation
+COPY tools ./tools
+CMD ["sh", "-c", "go vet ./tools/... && go run ./tools/mutation"]
+
 FROM go-deps AS go-build
 RUN go build -trimpath -o /out/api ./cmd/api
 
