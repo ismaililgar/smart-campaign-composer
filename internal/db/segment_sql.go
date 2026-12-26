@@ -73,7 +73,7 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 	case segment.OrderCount:
 		return b.total(c, "count(*)")
 	case segment.TotalSpent:
-		return b.total(c, "sum(o.total_kurus)")
+		return b.total(c, "coalesce(sum(o.total_kurus), 0)")
 	}
 	return "FALSE"
 }
