@@ -54,3 +54,11 @@ Bilerek test edilmeyenler: `001`'den `002`'ye yükseltme (elle doğrulandı), `O
 **AI'ın kendi incelemesinde buldukları**
 
 - Veritabanı testi yalnızca sayı ve toplam karşılaştırıyordu; yer değiştiren izin sütunlarını yakalamazdı (`28b055f`). İlk incelemede kaçırılmış, kullanıcının seed sorusu üzerine bulunmuştu.
+
+## Devir
+
+- **"Son N gün" (02):** Seed'deki bütün olaylar kurulum gününün başlangıcından (Türkiye saati) önce. Tanım ve "tam 30. gün" sınırı 02'nin tasarımında netleşmeli.
+- **Sınır kişileri (02):** `internal/seed/scenarios.go`'da hazır: tam 30. gün sepet ve sipariş, 20 gün önce alışveriş ile 5 gün önce sepet, hiç siparişi olmayan. Tam eşik tutarı için ayrı bir kişi yok; senaryolardaki her sipariş 1.000,00 TL. Seed değişirse parmak izi testi kalır ve onay gerekir.
+- **Kalan testi doğrulama:** Ayrı klonda `make test TEST_COMPOSE='docker compose -p <ad> -f compose.test.yaml'`. Ayrı proje adları aynı anda çalışabilir.
+- **Açık karar:** `tdd-guard.sh` hata mesajına "yalnızca okumak istiyorsan dosyaları Read ile aç" eklemek. AI guard'ı gevşetmemeyi önerdi; kullanıcı henüz karar vermedi.
+- **Kullanıcının ortamı:** `insider` compose projesi 01'in ilk sürümüyle kurulmuştu; güncel kod için `docker compose up --build`. Volume silmek gerekmez.

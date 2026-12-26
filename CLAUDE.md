@@ -64,7 +64,12 @@ Ana session yönetir, kodu alt agent yazar, her ticket'ı kullanıcı onaylar.
 3. **Uygulama:** Alt agent ticket'ı, varsa tasarım notunu, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; aşağıdaki TDD kuralına göre `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan, davranışı değiştiren veya tasarım notundan sapmayı gerektiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
 4. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır kabul ölçütlerini tek tek kontrol eder ve TDD sırasını commit geçmişinden doğrular. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
 5. **Sunum:** Ana session sonucu açıkça paylaşır: ne yapıldı, commit aralığı, değişen dosyalar, test çıktısı, nasıl deneneceği, incelemede bulunup düzeltilenler, alınan kararlar ve kalan şüpheler.
-6. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur ve sıradakine geçilir.
+6. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur.
+7. **Devir:** Her ticket'ın ayrı bir ana session'ı vardır. Ticket `done` olunca ana session, ticket dosyasına en fazla 15 satırlık `## Devir` bölümünü yazıp commit'ler ve kullanıcıya sonraki ticket'ın başlangıç promptunu verir. Sıradaki ticket'a aynı session'da başlanmaz; kullanıcı `/clear` yapıp promptu yapıştırır.
+   - Devre yalnızca repoda başka yerde yazmayan bilgi girer: açık kararlar, sonraki ticket'ı etkileyen noktalar, işe yarayan yöntemler. Kararlar ve inceleme kaydı tekrarlanmaz.
+   - Yeni ana session işe önceki ticket'ın `## Devir` bölümünü okuyarak başlar.
+
+Context'i küçük tutmak için alt agent raporları kısa olur; uzun çıktılar dosyaya yazılır ve yalnızca gereken satırlar okunur. Bu, diff'in tamamını okuma kuralını değiştirmez.
 
 Agent incelemesi her ticket'ta tamdır. Kullanıcı incelemesi için başlangıç önerisi (bağlayıcı değil):
 
