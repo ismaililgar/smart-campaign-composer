@@ -8,6 +8,7 @@
 
 - [ ] Temiz kopyada `.env` olmadan `docker compose up` ve `make test` çalışır; çıktısı doğrulanır
 - [ ] README kurulumu, kısa mimariyi, denenecek akışları ve bilinen sınırlamaları içerir; case brief'inin neden soruyla başladığını anlatır
+- [ ] `npm audit` yeniden çalıştırılır; kalan bulgular README'nin bilinen sınırlamalarına yazılır (bkz. `DECISIONS.md`, "`npm audit` bulguları")
 - [ ] README gerçek Claude denemesinin kanıtına bağlantı verir
 - [ ] `DECISIONS.md`, `GLOSSARY.md`, ADR, `CLAUDE.md` ve `docs/agents/` kodla karşılaştırılır; yazılan her komut çalıştırılır
 - [ ] Tamamlanan ticket'lar `done` durumundadır; yapılmayanlar README'de belirtilir
