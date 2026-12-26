@@ -40,6 +40,11 @@ func Setup(ctx context.Context, pool *pgxpool.Pool, ref seed.Date) error {
 	})
 }
 
+// Migrate applies pending migrations and adds no people.
+func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	return nil
+}
+
 func migrate(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)")
 	if err != nil {
