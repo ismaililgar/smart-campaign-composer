@@ -96,7 +96,7 @@ func (v *validator) condition(c Condition, path []int) {
 		return
 	}
 	if !validValue(c) || c.LastDays != nil && !validDays(Number(*c.LastDays)) || c.Dates != nil && !validRange(*c.Dates) {
-		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz.", c.Field))
+		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz. Kabul edilen: %s.", c.Field, accepted(c)))
 	}
 	switch {
 	case (c.LastDays != nil || c.Dates != nil) && !hasPeriod(c.Field):
@@ -104,6 +104,37 @@ func (v *validator) condition(c Condition, path []int) {
 	case c.LastDays != nil && c.Dates != nil:
 		v.add(path, CodeConflictingPeriod, "Son N gün ve tarih aralığı birlikte verilemez.")
 	}
+}
+
+// accepted names the ranges of everything the condition holds. The corrector of
+// an invalid rule reads it.
+func accepted(c Condition) string {
+	days := fmt.Sprintf("1-%d gün", maxDays)
+	dates := fmt.Sprintf("%d-%d yıllarında gerçek bir gün, ilk gün son günden sonra olamaz", minYear, maxYear)
+	var value string
+	switch {
+	case c.Field == PurchasedAfterLastCart, c.Operator == Ever, c.Operator == Never:
+		value = "değer verilmez"
+	case c.Field == City:
+		value = fmt.Sprintf("%d il adından en az biri, her biri bir kez", len(person.Provinces))
+	case c.Operator == InDates, c.Operator == NotInDates, c.Operator == OnOrAfter, c.Operator == OnOrBefore:
+		value = dates
+	case c.Field == OrderCount:
+		value = "0-" + thousands(maxOrders) + " adet"
+	case c.Field == CartCount:
+		value = "0-" + thousands(maxOrders) + " kez"
+	case c.Field == TotalSpent, c.Field == LargestOrder:
+		value = "0-" + thousands(maxKurus/100) + " TL"
+	default:
+		value = days
+	}
+	if c.LastDays != nil {
+		value += "; dönem " + days
+	}
+	if c.Dates != nil {
+		value += "; dönem tarihleri " + dates
+	}
+	return value
 }
 
 // validValue reports whether the value fits the field and the operator, which

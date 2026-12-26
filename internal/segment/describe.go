@@ -166,6 +166,8 @@ func rangePhrase(r DateRange) string {
 		return dayName(*r.From) + " veya sonrasında"
 	case r.From == nil:
 		return dayName(*r.To) + " veya öncesinde"
+	case *r.From == *r.To:
+		return dayName(*r.From) + " tarihinde"
 	}
 	return dayName(*r.From) + " - " + dayName(*r.To) + " arasında"
 }
