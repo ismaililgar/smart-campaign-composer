@@ -1,15 +1,46 @@
 package main
 
-import "github.com/jackc/pgx/v5/pgxpool"
+import (
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"campaign-composer/internal/db"
+)
 
 // settings is what api reads from its environment.
 type settings struct {
-	app, owner *pgxpool.Config
-	staticDir  string
-	seed       bool
+	app   *pgxpool.Config // serves requests, as campaign_app
+	owner *pgxpool.Config // migrates, and is closed before the server listens
+
+	staticDir string
+	seed      bool // add the fake people to an empty database
 }
 
-// readSettings reads and checks the environment.
+// readSettings reads and checks the environment. Its errors start with the name
+// of the setting and never show a password.
 func readSettings(getenv func(string) string) (settings, error) {
-	return settings{}, nil
+	var s settings
+	var err error
+	for _, name := range []string{"DATABASE_URL", "MIGRATION_DATABASE_URL", "STATIC_DIR"} {
+		if getenv(name) == "" {
+			return s, fmt.Errorf("%s is not set", name)
+		}
+	}
+	s.staticDir = getenv("STATIC_DIR")
+	if s.app, err = db.AppConfig(getenv("DATABASE_URL")); err != nil {
+		return s, fmt.Errorf("DATABASE_URL: %w", err)
+	}
+	if s.owner, err = db.ParseURL(getenv("MIGRATION_DATABASE_URL")); err != nil {
+		return s, fmt.Errorf("MIGRATION_DATABASE_URL: %w", err)
+	}
+	switch getenv("SEED_PEOPLE") {
+	case "true":
+		s.seed = true
+	case "", "false":
+	default:
+		return s, errors.New(`SEED_PEOPLE must be "true", "false" or empty`)
+	}
+	return s, nil
 }

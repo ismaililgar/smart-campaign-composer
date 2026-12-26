@@ -1,10 +1,9 @@
-// Command api migrates and seeds the database, then serves the HTTP API and the
-// web app.
+// Command api brings the database up to date as its owner, then serves the HTTP
+// API and the web app with the rights of the app only.
 package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -29,27 +28,22 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		return errors.New("DATABASE_URL is not set")
+	s, err := readSettings(os.Getenv)
+	if err != nil {
+		return err
 	}
-	staticDir := os.Getenv("STATIC_DIR")
-	if staticDir == "" {
-		return errors.New("STATIC_DIR is not set")
+	if err := prepare(ctx, s); err != nil {
+		return err
 	}
-
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := pgxpool.NewWithConfig(ctx, s.app)
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer pool.Close()
-	if err := db.Setup(ctx, pool, seed.Today(time.Now())); err != nil {
-		return fmt.Errorf("database setup: %w", err)
-	}
 
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.New(db.NewStore(pool), os.DirFS(staticDir)),
+		Handler:           httpapi.New(db.NewStore(pool), os.DirFS(s.staticDir)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	failed := make(chan error, 1)
@@ -64,4 +58,23 @@ func run(ctx context.Context) error {
 		defer cancel()
 		return server.Shutdown(shutdownCtx)
 	}
+}
+
+// prepare migrates the database, adds the people if asked to, and lets the app
+// log in. The connections of the owner are closed when it returns.
+func prepare(ctx context.Context, s settings) error {
+	owner, err := pgxpool.NewWithConfig(ctx, s.owner)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer owner.Close()
+	if s.seed {
+		err = db.Setup(ctx, owner, seed.Today(time.Now()))
+	} else {
+		err = db.Migrate(ctx, owner)
+	}
+	if err != nil {
+		return fmt.Errorf("database setup: %w", err)
+	}
+	return db.SetAppPassword(ctx, owner, s.app.ConnConfig.Password)
 }
