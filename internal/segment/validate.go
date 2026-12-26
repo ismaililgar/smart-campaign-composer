@@ -17,16 +17,18 @@ const (
 	CodeInvalidValue      Code = "invalid_value"
 	CodeUnexpectedPeriod  Code = "unexpected_period"
 	CodeTooDeep           Code = "too_deep"
+	CodeTooManyConditions Code = "too_many_conditions"
 )
 
 // Limits of the values a rule may hold.
 const (
-	maxLevels = 3 // nested groups, the root being the first
-	maxDays   = 3650
-	maxOrders = 1_000_000
-	maxKurus  = 10_000_000_000 // 100 million TL
-	minYear   = 2000
-	maxYear   = 2100
+	maxLevels     = 3 // nested groups, the root being the first
+	maxConditions = 20
+	maxDays       = 3650
+	maxOrders     = 1_000_000
+	maxKurus      = 10_000_000_000 // 100 million TL
+	minYear       = 2000
+	maxYear       = 2100
 )
 
 var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
@@ -45,6 +47,7 @@ var operators = map[Field][]Operator{
 // validator collects every violation instead of stopping at the first.
 type validator struct {
 	violations Violations
+	conditions int
 }
 
 func (v *validator) add(path []int, code Code, message string) {
@@ -76,6 +79,10 @@ func (v *validator) group(g Group, path []int) {
 }
 
 func (v *validator) condition(c Condition, path []int) {
+	v.conditions++
+	if v.conditions == maxConditions+1 {
+		v.add(path, CodeTooManyConditions, fmt.Sprintf("En fazla %d koşul olabilir.", maxConditions))
+	}
 	allowed, known := operators[c.Field]
 	if !known {
 		v.add(path, CodeUnknownField, fmt.Sprintf("Bilinmeyen alan: %q.", c.Field))
