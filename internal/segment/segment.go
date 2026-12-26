@@ -3,8 +3,6 @@
 // comes from or how it is counted.
 package segment
 
-import "campaign-composer/internal/calendar"
-
 // Node is a Group or a Condition.
 type Node interface{ isNode() }
 
@@ -118,16 +116,3 @@ func Everyone() Rule {
 func (r Rule) IsEveryone() bool {
 	return false
 }
-
-// Description is a rule in Turkish, shaped like the rule.
-type Description struct {
-	Text     string
-	Children []Description
-}
-
-// Describe returns the rule as readable Turkish conditions.
-func (r Rule) Describe() Description {
-	return Description{}
-}
-
-var _ = calendar.Date{}
