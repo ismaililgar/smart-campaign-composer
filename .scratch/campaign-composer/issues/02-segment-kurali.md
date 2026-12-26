@@ -18,7 +18,7 @@
 
 ## Tasarım
 
-**Durum:** 1, 2, 3, 6, 7, 8 numaralı kararlar ve değer sınırları kullanıcı tarafından onaylandı (2026-12-26). 4 ve 5, kullanıcının itirazı üzerine değişti; yeni halleri onay bekliyor.
+**Durum:** kullanıcı tarafından onaylandı (2026-12-26). 4 ve 5, kullanıcının itirazı üzerine değişti.
 
 **Paketler**
 
@@ -61,7 +61,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | `total_spent` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-10.000.000.000 kuruş (100 milyon TL); isteğe bağlı dönem: son 1-3650 gün |
 | `registered` | `on_or_after`, `on_or_before`, `in_last_days`, `not_in_last_days` | 2000-2100 arası gerçek tarih veya 1-3650 gün |
 
-**Anlamlar (onay gerektiren kararlar)**
+**Anlamlar**
 
 1. **Son N gün takvim günüdür (Türkiye saati):** bugün ve önceki N gün. Tam 30. gün, saati ne olursa olsun dahildir; 31. gün değildir. *Alternatif:* şu andan geriye N × 24 saat; aynı kişi gün içinde segmente girip çıkardı.
 2. **`not_in_last_days` tam tersidir:** hiç alışveriş yapmamış kişi "son 30 günde alışveriş yapmadı"ya uyar.
@@ -78,7 +78,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 ## Test kapsamı
 
-**Durum:** 4 ve 5. kararlardan etkilenen 1, 8, 10, 18, 19, 26, 28 ve 38-42 onay bekliyor; diğerleri onaylandı (2026-12-26). "K": kabul ölçütünün sırası, "T": yukarıdaki karar numarası. Sayım testleri gerçek PostgreSQL ile çalışır; `now` testte sabittir.
+**Durum:** kullanıcı tarafından onaylandı (2026-12-26). "K": kabul ölçütünün sırası, "T": yukarıdaki karar numarası. Sayım testleri gerçek PostgreSQL ile çalışır; `now` testte sabittir.
 
 **Doğrulama (`internal/segment`)**
 

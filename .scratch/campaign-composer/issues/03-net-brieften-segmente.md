@@ -14,5 +14,5 @@
 - [ ] Brief sistem talimatlarından ayrı, güvenilmeyen veri olarak iletilir
 - [ ] Mock LLM şehir, gün sayısı, sepet, alışveriş, sipariş sayısı, harcama ve indirim oranı kalıplarını tanır; tanımadığında segment uydurmaz, örnek brief'leri gösterir
 - [ ] Ekranda mock LLM kullanıldığı yazar
-- [ ] Koşulsuz kuralda belirgin "herkese" uyarısı çıkar
+- [ ] Herkesi kapsayan kuralda (koşulsuz veya 02'deki `Everyone` işareti) belirgin "herkese" uyarısı çıkar; seçilen ve ulaşılabilir kişi sayıları birlikte gösterilir
 - [ ] Kampanyalar listede görünür ve sayfa yenilenince kaldığı yerden açılır

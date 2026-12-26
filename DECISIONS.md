@@ -308,3 +308,27 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Neden:** Ticket 01'de `316b4c4` şemayı, kurulumu ve sorguyu tek commit'te topladı (+578 satır); `597d883` de sınırdaydı (+388).
 - **Sınırlama:** Hook bunu denetlemez; ana session incelemede bakar. Eski commit'ler bölünmedi, çünkü geçmiş yeniden yazılmaz.
 - **Kullanıcı yön verdi:** Commit'lerin gidişatının kontrol edilmesini kullanıcı istedi; case'in beklentisine dayanarak çok büyük, tek seferde yapılan commit istemediğini söyledi. Büyük commit'leri AI bu kontrolde buldu, kuralı ve sınırı AI önerdi, kullanıcı kabul etti.
+
+## Yönlendirme kaydı aynı turda yazılır ve yanıtta bildirilir
+
+- **Seçim:** Kullanıcının itirazı veya yön değişikliği geldiği turda kaydedilir ve yanıt `Kayıt: ...` satırıyla biter. Kuralın tamamı: `CLAUDE.md`, "Karar ve yön değişikliği kaydı".
+- **Neden:** Ticket 02'nin tasarımında kayıt yazılmıştı ama yanıtta söylenmedi ve kullanıcının gerekçesi eksikti.
+- **Alternatif:** Hook. Bir script mesajın itiraz mı soru mu olduğunu anlayamaz, en fazla kuralı hatırlatır. Düzenlemeye rağmen bir kayıt atlanırsa `UserPromptSubmit` hatırlatması eklenir.
+- **Kullanıcı yön verdi:** Aynı isteği her session'da yenilemek zorunda kaldığını söyledi, düzenleme veya gerekiyorsa hook istedi. Maddeyi ve hook'un ertelenmesini AI önerdi, kullanıcı onayladı.
+
+## Segment koşullarının anlamı
+
+- **Son N gün:** Türkiye takvimine göre bugün ve önceki N gün; tam N. gün saatinden bağımsız dahildir. Alternatif olan N × 24 saatte aynı kişi gün içinde segmente girip çıkardı.
+- **Olumsuz koşullar:** Hiç alışveriş yapmamış kişi "son N günde alışveriş yapmadı"ya uyar. Sepete hiç eklememiş kişi "son sepete eklemeden sonra alışveriş yapmadı"ya uymaz; uysaydı "sepete ekleyip almayan" segmentine sepeti hiç olmayanlar girerdi.
+- **Sipariş sayısı ve toplam harcama:** İsteğe bağlı "son N gün" dönemi alır. Dönem yoksa tüm zamanlar sayılır ve ekranda böyle yazar.
+- **Kayıt tarihi:** Hem kesin tarihle hem "son N gün" ile verilebilir.
+- **Sınırlar:** İç içe en fazla 3 grup (koşullar seviye sayılmaz), 1-3650 gün, en fazla 1 milyon sipariş ve 100 milyon TL, 2000-2100 arası tarih.
+- **Kullanıcı yön verdi:** AI sipariş sayısı ve harcamayı yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sorarak eksiği ortaya çıkardı; isteğe bağlı dönemi AI önerdi.
+
+## Herkesi kapsayan kural sonuçtan tanınır
+
+- **Seçim:** Kural koşulsuzsa veya seçtiği kişi sayısı en az bir kanala izni olan herkesin sayısına eşitse "herkes" olarak işaretlenir. Kural reddedilmez; pazarlamacı büyük gönderim konusunda uyarılır.
+- **Alternatif:** "En az 0 sipariş" gibi koşulları reddetmek ve 81 il gibi dolaylı yolları sınırlama olarak bırakmak.
+- **Neden:** Kuralın yazılışına bakan kontrol her ifadeyi yakalayamaz; seçilen kişi sayısı ifadeden bağımsızdır.
+- **Sınırlama:** Neredeyse herkesi seçen kural işaretlenmez. Seçilen ve ulaşılabilir kişi sayıları birlikte döner, ekran ikisini gösterebilir.
+- **Kullanıcı AI önerisini reddetti:** AI reddetmeyi önerdi. Kullanıcı bunun pazarlamacının diline çok bağımlı olduğunu ve niyetin gerçekten herkes olabileceğini söyledi; büyük gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. Sonuçtan tanımayı AI önerdi, kullanıcı onayladı.
