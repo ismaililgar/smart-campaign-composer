@@ -38,3 +38,18 @@ func TestCountOrderCountThreshold(t *testing.T) {
 		}
 	}
 }
+
+// Test 25: amounts are compared to the kuruş.
+func TestCountTotalSpentThreshold(t *testing.T) {
+	const threshold = 500_000
+	f := newFixture(t)
+	for i, kurus := range []int64{threshold - 1, threshold, threshold + 1} {
+		f.only(t, customer{orders: []order{{daysAgo(100, 12, 0, 0), kurus}}})
+		for op, want := range operatorCases {
+			got := f.count(t, allOf(t, cond(segment.TotalSpent, op, segment.Number(threshold)))).Selected.Total
+			if got != want[i] {
+				t.Errorf("%d kuruş, %s %d: %d, want %d", kurus, op, threshold, got, want[i])
+			}
+		}
+	}
+}
