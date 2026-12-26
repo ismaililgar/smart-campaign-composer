@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"campaign-composer/internal/calendar"
+	"campaign-composer/internal/person"
 	"campaign-composer/internal/segment"
 )
 
@@ -145,5 +146,26 @@ func TestNewRejectsValuesOfTheWrongKind(t *testing.T) {
 		if want := []string{"[1] invalid_value"}; !slices.Equal(got, want) {
 			t.Errorf("%s %s %#v: got %q, want %q", c.Field, c.Operator, c.Value, got, want)
 		}
+	}
+}
+
+// Test 7.
+func TestNewRejectsBadCityLists(t *testing.T) {
+	for name, cities := range map[string]segment.Cities{
+		"empty":          {},
+		"nil":            nil,
+		"not a province": {"İzmir", "Londra"},
+		"other spelling": {"istanbul"},
+		"repeated":       {"İzmir", "Ankara", "İzmir"},
+	} {
+		for _, op := range []segment.Operator{segment.In, segment.NotIn} {
+			got := violations(t, and(cond(segment.City, op, cities)))
+			if want := []string{"[0] invalid_value"}; !slices.Equal(got, want) {
+				t.Errorf("%s %s: got %q, want %q", op, name, got, want)
+			}
+		}
+	}
+	if _, err := segment.New(and(cond(segment.City, segment.In, segment.Cities(person.Provinces)))); err != nil {
+		t.Errorf("all 81 provinces: %v", err)
 	}
 }
