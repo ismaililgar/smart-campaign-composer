@@ -22,6 +22,8 @@ const (
 	maxDays   = 3650
 	maxOrders = 1_000_000
 	maxKurus  = 10_000_000_000 // 100 million TL
+	minYear   = 2000
+	maxYear   = 2100
 )
 
 var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
@@ -91,8 +93,8 @@ func validValue(c Condition) bool {
 		cities, ok := c.Value.(Cities)
 		return ok && validCities(cities)
 	case c.Operator == OnOrAfter || c.Operator == OnOrBefore:
-		_, ok := c.Value.(calendar.Date)
-		return ok
+		day, ok := c.Value.(calendar.Date)
+		return ok && validDate(day)
 	}
 	n, ok := c.Value.(Number)
 	switch {
@@ -121,4 +123,10 @@ func validCities(cities Cities) bool {
 		seen[city] = true
 	}
 	return len(cities) > 0
+}
+
+// validDate reports whether d is a day that exists, in the accepted years.
+func validDate(d calendar.Date) bool {
+	// time.Date rolls 30 February over to March, so a real day survives the trip.
+	return d.Year >= minYear && d.Year <= maxYear && calendar.Today(d.Start()) == d
 }
