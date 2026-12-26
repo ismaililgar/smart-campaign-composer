@@ -86,9 +86,9 @@ Her session ve alt agent için, bütün geliştirme boyunca geçerlidir. İstisn
 
 ### Karar ve yön değişikliği kaydı
 
-- Kullanıcı bir AI önerisini reddettiğinde, incelemede hata bulduğunda veya kendi kararıyla yön değiştirdiğinde bu, ilgili kayda yazılır: teknik ve süreç kararları `DECISIONS.md`'ye, ticket'a özgü inceleme bulguları ticket'ın `## Comments` bölümüne.
-- Kayıt şunları söyler: AI ne önerdi veya yaptı, kullanıcı neye neden itiraz etti, sonuç ne oldu (varsa commit).
-- Kimin ne yaptığı olduğu gibi yazılır: AI'ın bulduğu hata kullanıcıya, kullanıcının bulduğu AI'a mal edilmez; kabul edilen öneri itiraz gibi gösterilmez. Kullanıcının söylemediği gerekçe eklenmez.
+- Kullanıcı bir AI önerisini reddettiğinde, gerekçesini söyleyerek kabul ettiğinde, incelemede hata bulduğunda veya kendi kararıyla yön değiştirdiğinde bu, ilgili kayda yazılır: teknik ve süreç kararları `DECISIONS.md`'ye, ticket'a özgü inceleme bulguları ticket'ın `## Comments` bölümüne.
+- Kayıt şunları söyler: AI ne önerdi veya yaptı, kullanıcı neyi hangi gerekçeyle reddetti, değiştirdi veya kabul etti, sonuç ne oldu (varsa commit). `DECISIONS.md`'de bu, kararın sonundaki "Kullanıcı ..." satırıdır.
+- Kimin ne yaptığı olduğu gibi yazılır: AI'ın bulduğu hata kullanıcıya, kullanıcının bulduğu AI'a mal edilmez; kabul edilen öneri itiraz gibi gösterilmez. Kullanıcının söylemediği gerekçe eklenmez; yalnızca "uygun" dediyse satır yazılmaz.
 
 ### Commit düzeni
 

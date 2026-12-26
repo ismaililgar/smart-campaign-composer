@@ -45,9 +45,10 @@ Bilerek test edilmeyenler: `001`'den `002`'ye yükseltme (elle doğrulandı), `O
 - **`/index.html` 301:** AI beklentinin kalmasını önerdi. Kullanıcı yönlendirmeye neden ihtiyaç duyulduğunu sordu; gereksinim olmadığı ortaya çıktı. AI satırın çıkarılmasını önerdi, kullanıcı onayladı (`df1cf27`).
 - **Süreç kararının kaydı:** Kullanıcı TDD, hook ve test onayının `DECISIONS.md`'ye girmesini istedi; kural o ana kadar yalnızca `CLAUDE.md`'deydi (`0b79053`).
 
-**Kullanıcının kabul ettiği AI önerileri**
+**Kullanıcının gerekçeyle kabul ettiği AI önerileri**
 
-- Adda en az bir harf zorunlu (`8888055`); harf tanımı Latin alfabesiyle sınırlı.
+- Adda en az bir harf zorunlu (`8888055`): testlerde hata izlenimi yaratmaması için.
+- Harf tanımı şimdilik Latin alfabesiyle sınırlı: gereksiz karmaşıklık yaratmamak için.
 - `npm audit` bulguları, uygulamanın çalışmasını engellemediği için sınırlama olarak bırakıldı (`22005d7`).
 
 **AI'ın kendi incelemesinde buldukları**
