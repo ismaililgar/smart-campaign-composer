@@ -1,60 +1,63 @@
 # Smart Campaign Composer
 
-Pazarlamacının doğal dille yazdığı isteği hedef kitleye ve mesajlara çeviren, onaya sunan ve gönderimi izleten sistemin dili.
+The language of the system that turns a marketer's request in natural language into a target audience and messages, submits them for approval and shows the sending live. The screen is in Turkish; the Turkish term for the screen is given in parentheses.
 
 ## Language
 
-**Pazarlamacı**:
-Brief'i yazan, kampanyayı inceleyip onaylayan kişi.
-_Avoid_: Kullanıcı, operatör
+**Marketer** (Pazarlamacı):
+The person who writes the brief, and reviews and approves the campaign.
+_Avoid_: User, operator
 
-**Kişi**:
-Kampanyanın hedefleyebileceği, iletişim bilgileri ve **İzin**leri kayıtlı müşteri.
-_Avoid_: Kullanıcı
+**Person** (Kişi):
+A customer a campaign can target, with contact details and **Permission**s on record.
+_Avoid_: User
 
-**Brief**:
-**Pazarlamacı**nın kampanya isteğini doğal dille anlattığı metin.
-_Avoid_: Prompt, istek
+**Brief** (Brief):
+The text in which the **Marketer** describes the campaign request in natural language.
+_Avoid_: Prompt, request
 
-**Kampanya**:
-Bir **Brief**'ten doğan; bir **Segment kuralı** ve kanal içeriklerinden oluşan, onaylanınca gönderilen bütün.
+**Campaign** (Kampanya):
+The whole that starts from a **Brief**, consists of a **Segment rule** and the content for each channel, and is sent once approved.
 
-**Segment kuralı**:
-Hangi **Kişi**lerin hedeflendiğini tanımlayan yapılandırılmış koşullar.
-_Avoid_: Sorgu, filtre
+**Segment rule** (Segment kuralı):
+The structured conditions that define which **People** are targeted.
+_Avoid_: Query, filter
 
-**Kanal**:
-Mesajın iletildiği yol: SMS veya e-posta.
+**Channel** (Kanal):
+The way a message is delivered: SMS or email.
 
-**İzin**:
-Bir **Kişi**nin belirli bir **Kanal**dan mesaj almayı kabul etmesi. Her kanal için ayrıdır ve geri çekilebilir.
-_Avoid_: Onay (kampanya onayıyla karışır)
+**Permission** (İzin):
+A **Person**'s consent to receive messages on a particular **Channel**. It is separate for each channel and can be withdrawn.
+_Avoid_: Approval (confused with campaign approval)
 
-**Onay**:
-**Pazarlamacı**nın **Kampanya**nın gönderilmesine verdiği karar.
-_Avoid_: İzin
+**Reachable person** (Ulaşılabilir kişi):
+A **Person** with a **Permission** for at least one **Channel**.
 
-**Alıcı listesi**:
-**Onay** anında sabitlenen, **Segment kuralı**na uyan ve ilgili **Kanal**a **İzin** vermiş **Kişi**ler.
-_Avoid_: Kitle, segment
+**Approval** (Onay):
+The **Marketer**'s decision that the **Campaign** be sent.
+_Avoid_: Permission
 
-**Mesaj**:
-Bir **Kampanya**nın bir **Kişi**ye bir **Kanal**dan gidecek tekil gönderimi. Bu üçlü için yalnızca bir mesaj vardır.
-_Avoid_: Bildirim, gönderi
+**Recipient list** (Alıcı listesi):
+The **People** who match the **Segment rule** and have given **Permission** for the **Channel**, fixed at the moment of **Approval**.
+_Avoid_: Audience, segment
 
-**Belirsiz mesaj**:
-Provider'a ulaşıp ulaşmadığı bilinmeyen **Mesaj**. Başarısız mesajdan farklıdır.
+**Message** (Mesaj):
+The single delivery of a **Campaign** to a **Person** on a **Channel**. There is only one message for these three.
+_Avoid_: Notification, post
 
-**Netleştirme sorusu**:
-**Brief** birden çok anlama geldiğinde veya çeliştiğinde Claude'un **Pazarlamacı**ya sorduğu soru.
+**Uncertain message** (Belirsiz mesaj):
+A **Message** for which it is not known whether it reached the provider. Different from a failed message.
 
-**Varsayılan**:
-**Brief**'te belirtilmeyen, risk yaratmadığı için sorulmadan kullanılan ve **Pazarlamacı**ya açıkça gösterilen değer.
-_Avoid_: Varsayım, tahmin
+**Clarifying question** (Netleştirme sorusu):
+The question Claude asks the **Marketer** when the **Brief** has several meanings or contradicts itself.
 
-**Sürüm**:
-**Kampanya**nın belirli bir andaki segment ve içerik hali. **Onay** tek bir sürüm için geçerlidir.
+**Default** (Varsayılan):
+A value the **Brief** does not state, used without asking because it carries no risk, and clearly shown to the **Marketer**.
+_Avoid_: Assumption, guess
 
-**Durdurma**:
-Onaylanmış bir **Kampanya**nın henüz gönderilmemiş **Mesaj**larının gönderilmesini engelleme.
-_Avoid_: Geri alma
+**Version** (Sürüm):
+The segment and content of a **Campaign** at a particular moment. An **Approval** is valid for a single version.
+
+**Stopping** (Durdurma):
+Preventing the **Message**s of an approved **Campaign** that have not been sent yet from being sent.
+_Avoid_: Recall
