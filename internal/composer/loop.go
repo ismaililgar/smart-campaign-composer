@@ -2,6 +2,11 @@ package composer
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
 
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/llm"
@@ -32,7 +37,93 @@ type Result struct {
 	Text string
 }
 
-// Compose asks client for the segment of brief, written on the day today.
+// maxSteps is the number of responses a brief may take.
+const maxSteps = 5
+
+// ErrNoRule says that no step gave a result.
+var ErrNoRule = errors.New("no valid rule within the steps of the loop")
+
+// Compose asks client for the segment of brief, written on the day today. The
+// first rule that segment accepts is final: the client is not called again.
 func Compose(ctx context.Context, client llm.Client, brief string, today calendar.Date) (Result, error) {
-	return Result{}, nil
+	// The brief goes in as one string of a JSON object, apart from the instructions.
+	first, err := json.Marshal(map[string]string{
+		"today":  fmt.Sprintf("%04d-%02d-%02d", today.Year, today.Month, today.Day),
+		"source": "typed by the marketer",
+		"brief":  brief,
+	})
+	if err != nil {
+		return Result{}, fmt.Errorf("brief: %w", err)
+	}
+	messages := []llm.Message{{Text: string(first)}}
+	for range maxSteps {
+		response, err := client.Respond(ctx, llm.Request{
+			System: system, Tools: slices.Clone(tools), Messages: slices.Clone(messages),
+		})
+		if err == nil {
+			err = ctx.Err() // an answer after the time limit is not taken
+		}
+		if err != nil {
+			return Result{}, fmt.Errorf("llm: %w", err)
+		}
+		messages = append(messages, llm.Message{Assistant: &response})
+
+		switch len(response.Calls) {
+		case 0:
+			messages = append(messages, llm.Message{Text: "Call exactly one tool."})
+		case 1:
+			result, wrong := run(response.Calls[0])
+			if wrong == "" {
+				return result, nil
+			}
+			messages = append(messages, refuse(response.Calls, wrong))
+		default:
+			messages = append(messages, refuse(response.Calls, "Call exactly one tool; none of these was run."))
+		}
+	}
+	return Result{}, ErrNoRule
+}
+
+// refuse answers every call with an error.
+func refuse(calls []llm.ToolCall, why string) llm.Message {
+	results := make([]llm.ToolResult, len(calls))
+	for i, c := range calls {
+		results[i] = llm.ToolResult{CallID: c.ID, Content: why, IsError: true}
+	}
+	return llm.Message{Results: results}
+}
+
+// run runs one call. wrong is what goes back to the LLM if it gave no result.
+func run(call llm.ToolCall) (result Result, wrong string) {
+	switch call.Name {
+	case ProposeSegment:
+		rule, problems := ParseRule(call.Input)
+		if len(problems) == 0 {
+			return Result{Kind: Rule, Rule: rule}, ""
+		}
+		content, err := json.Marshal(problems)
+		if err != nil {
+			return Result{}, "The rule is invalid."
+		}
+		return Result{}, string(content)
+	case AskClarification:
+		return textResult(Question, call.Input, "question")
+	case ReportUnsupported:
+		return textResult(Unsupported, call.Input, "reason")
+	}
+	return Result{}, fmt.Sprintf("There is no tool %q.", call.Name)
+}
+
+// textResult reads the input of a tool that takes one non-empty text.
+func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
+	var values map[string]string
+	err := oneValue(input)
+	if err == nil {
+		err = json.Unmarshal(input, &values)
+	}
+	text := strings.TrimSpace(values[key])
+	if err != nil || len(values) != 1 || text == "" {
+		return Result{}, fmt.Sprintf("The input must be an object with one non-empty string, %s.", key)
+	}
+	return Result{Kind: kind, Text: text}, ""
 }
