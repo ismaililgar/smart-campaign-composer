@@ -1,119 +1,122 @@
 # CLAUDE.md
 
-## Komutlar
+## Commands
 
-Host'ta yalnızca Docker ve `make` gerekir; Go ve Node container içinde çalışır.
+The host needs only Docker and `make`; Go and Node run in containers.
 
-| Komut | Ne yapar |
+| Command | What it does |
 |---|---|
-| `docker compose up --build` | PostgreSQL'i ve `api`'yi başlatır: http://127.0.0.1:8080. Kod değişikliğinden sonra `--build` gerekir. |
-| `docker compose down` | Durdurur; veri `pgdata` volume'unda kalır. |
-| `docker compose down -v` | Veriyi de siler; sonraki başlatmada seed o güne göre yeniden üretilir. |
-| `make test` | Vue tip kontrolü ve testleri, `go vet`, Go testleri (gerçek PostgreSQL ile). Kendi container, network ve image'larını sonunda siler; geliştirme veritabanına dokunmaz. |
-| `make test-mutation` | Koda bilerek tek tek hata ekler; Segment kuralı senaryo testleri (karşılaştırma testi hariç) birini yakalamazsa veya listedeki satır koda uymuyorsa kalır. `make test` ile aynı anda çalışabilir. |
+| `docker compose up --build` | Starts PostgreSQL and `api`: http://127.0.0.1:8080. `--build` is needed after a code change. |
+| `docker compose down` | Stops them; the data stays in the `pgdata` volume. |
+| `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
+| `make test` | Vue type check and tests, `go vet`, Go tests (with a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
+| `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
 
-Uç noktalar: `/healthz`, `/readyz`, `/api/people/count`.
+Endpoints: `/healthz`, `/readyz`, `/api/people/count`.
 
-## Yapı
+## Structure
 
 ```
-cmd/api/            api süreci: migration + seed, HTTP sunucusu
-internal/person/    Kişi kuralları (ad, soyad, 81 il); persontest/ Go ve DB'nin ortak örnekleri
-internal/calendar/  Türkiye takvim günü
-internal/segment/   Segment kuralı: ağaç, doğrulama, Türkçe açıklama (Claude, HTTP ve DB bilmez)
-internal/seed/      referans günden 5.000 sahte Kişi üreten saf kod
-internal/db/        migrations/*.sql, kurulum (tek transaction), sorgular, kuraldan SQL; dbtest/ test veritabanı
-internal/httpapi/   JSON uçları, health check'ler, derlenmiş Vue'nun sunumu
+cmd/api/            the api process: migrations + seed, HTTP server
+internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
+internal/calendar/  calendar day in Türkiye
+internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
+internal/seed/      pure code that generates 5,000 fake people from a reference day
+internal/db/        migrations/*.sql, setup (one transaction), queries, SQL from the rule; dbtest/ gives tests a database
+internal/httpapi/   JSON endpoints, health checks, serving the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
-tools/mutation/     `make test-mutation`: eklenecek hataların listesi ve çalıştırıcısı
-compose.yaml        geliştirme ortamı
-compose.test.yaml   yalnızca `make test` ve `make test-mutation`
+tools/mutation/     `make test-mutation`: the list of faults to plant and its runner
+compose.yaml        development environment
+compose.test.yaml   only `make test` and `make test-mutation`
 ```
 
-## Kod kuralları
+## Code rules
 
-- Kod tanımlayıcıları İngilizce; arayüz metinleri ve dokümanlar Türkçe. Terimler `GLOSSARY.md`'den.
-- Backend: `net/http`, `pgx`, elle yazılmış SQL; web framework ve ORM yok. Frontend'de state veya bileşen kütüphanesi yok.
-- Ad/soyad kuralı ve il listesi hem Go'da (`internal/person`) hem migration'da durur; biri değişirse diğeri de değişir, testler ayrışmayı yakalar.
-- Uygulanmış migration dosyası değiştirilmez; yeni numaralı dosya eklenir.
-- Para `bigint` kuruş olarak tutulur.
-- Seed çıktısının parmak izi `internal/seed/fingerprint_test.go`'da sabittir: değer yalnızca veri bilerek değiştirilecekse, kullanıcı onayıyla ve üreticiden önceki `test:` commit'inde güncellenir (bkz. TDD).
-- Veritabanı testleri `dbtest.New` ile kendi boş veritabanını açar; sunucu yoksa atlanmaz, kalır.
+- Everything in the repository is written in English: code, comments, documents, tickets, hook messages, commits. Do not mix Turkish words into it. Only what the marketer sees is Turkish: screen texts, API error messages shown on screen, campaign content. Documents quote those texts as they are. Terms come from `GLOSSARY.md`.
+- Backend: `net/http`, `pgx`, hand-written SQL; no web framework and no ORM. No state or component library in the frontend.
+- A new package or base image is not added without the checks in `DECISIONS.md`, "Third-party packages and images", and a recorded reason. Versions are pinned exactly.
+- The rule for first and last names and the list of provinces exist both in Go (`internal/person`) and in a migration; if one changes the other changes too, and tests catch any difference.
+- An applied migration file is never changed; a new numbered file is added.
+- Money is kept as `bigint` hundredths of a lira. Comments and documents call them cents; identifiers use `kurus`.
+- The fingerprint of the seed output is pinned in `internal/seed/fingerprint_test.go`: the value is updated only when the data is changed on purpose, with the user's approval and in the `test:` commit before the generator (see TDD).
+- Database tests open their own empty database with `dbtest.New`; without a server they fail instead of being skipped.
 
 ## Agent skills
 
 ### Issue tracker
 
-Ticket'lar `.scratch/<feature>/issues/` altında yerel markdown dosyalarıdır ve commit'lenir. Bkz. `docs/agents/issue-tracker.md`.
+Tickets are local markdown files under `.scratch/<feature>/issues/` and are committed. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
-Single-context: kökte `GLOSSARY.md`, `DECISIONS.md` ve `docs/adr/`. Bkz. `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` and `DECISIONS.md` at the root, and `docs/adr/`. See `docs/agents/domain.md`.
 
-## Çalışma kuralları
+## Working rules
 
-### Ticket uygulama düzeni
+### How a ticket is carried out
 
-Ana session yönetir, kodu alt agent yazar, her ticket'ı kullanıcı onaylar.
+The main session manages, a subagent writes the code, the user approves every ticket.
 
-- **Ana session (Opus 5.6):** tasarım notu, inceleme, sunum.
-- **Alt agent (Sonnet 5.6, `model: sonnet` ile başlatılır):** test ve kod.
+- **Main session (Opus 5.6):** design note, review, presentation.
+- **Subagent (Sonnet 5.6, started with `model: sonnet`):** tests and code.
 
-1. **Seçim:** Ana session, `.scratch/campaign-composer/issues/` altında bağımlılıkları `done` olan en küçük numaralı ticket'ı tek bir alt agent'a verir. Ticket'lar paralel uygulanmaz.
-2. **Tasarım notu (yalnızca 02, 03, 08, 10):** Ana session koddan önce en fazla bir sayfalık teknik tasarımı ticket dosyasına `## Tasarım` başlığıyla ekler. Kullanıcı onaylamadan uygulamaya geçilmez. Diğer ticket'lar doğrudan uygulanır.
-   - 02: kural ağacının yapısı ve domain'in sınırları.
-   - 03: mock ve gerçek Claude'un ortak LLM arayüzü ve tool döngüsü.
-   - 08: kampanya ve mesaj tabloları, durum geçişleri; 10-15'i taşıyacak şekilde.
-   - 10: kiralama, deneme kaydı ve rate limit satırının birlikte işleyişi; 11 ve 12'yi de kapsar.
-3. **Uygulama:** Alt agent ticket'ı, varsa tasarım notunu, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; aşağıdaki TDD kuralına göre `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan, davranışı değiştiren veya tasarım notundan sapmayı gerektiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
-4. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır kabul ölçütlerini tek tek kontrol eder ve TDD sırasını commit geçmişinden doğrular. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
-5. **Sunum:** Ana session sonucu açıkça paylaşır: ne yapıldı, commit aralığı, değişen dosyalar, test çıktısı, nasıl deneneceği, incelemede bulunup düzeltilenler, alınan kararlar ve kalan şüpheler.
-6. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur.
-7. **Devir:** Her ticket'ın ayrı bir ana session'ı vardır. Ticket `done` olunca ana session, ticket dosyasına en fazla 15 satırlık `## Devir` bölümünü yazıp commit'ler ve kullanıcıya sonraki ticket'ın başlangıç promptunu verir. Sıradaki ticket'a aynı session'da başlanmaz; kullanıcı `/clear` yapıp promptu yapıştırır.
-   - Devre yalnızca repoda başka yerde yazmayan bilgi girer: açık kararlar, sonraki ticket'ı etkileyen noktalar, işe yarayan yöntemler. Kararlar ve inceleme kaydı tekrarlanmaz.
-   - Yeni ana session işe önceki ticket'ın `## Devir` bölümünü okuyarak başlar.
+1. **Selection:** The main session gives the lowest-numbered ticket under `.scratch/campaign-composer/issues/` whose dependencies are `done` to a single subagent. Tickets are not carried out in parallel.
+2. **Design note (only 02, 03, 08, 10):** Before any code, the main session adds a technical design of at most one page to the ticket file under `## Design`. Implementation does not start until the user approves it. Other tickets are implemented directly.
+   - 02: the structure of the rule tree and the boundaries of the domain.
+   - 03: the LLM interface shared by the mock and the real Claude, and the tool loop.
+   - 08: campaign and message tables, state transitions; able to carry 10-15.
+   - 10: how leases, attempt records and the rate limit row work together; also covers 11 and 12.
+3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and makes small commits. When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of and the test output.
+4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
+5. **Presentation:** The main session shares the result openly: what was done, the commit range, the changed files, the test output, how to try it, what was found and fixed in review, the decisions made and the remaining doubts.
+6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`.
+7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session; the user runs `/clear` and pastes the prompt.
+   - The handoff holds only what is not written elsewhere in the repository: open decisions, points that affect the next ticket, methods that worked. Decisions and the review record are not repeated.
+   - A new main session starts by reading the `## Handoff` section of the previous ticket.
 
-Context'i küçük tutmak için alt agent raporları kısa olur; uzun çıktılar dosyaya yazılır ve yalnızca gereken satırlar okunur. Bu, diff'in tamamını okuma kuralını değiştirmez.
+**README:** Every ticket updates `README.md` in the same work: what works now, how to try it, and the known limitations it adds or removes.
 
-Agent incelemesi her ticket'ta tamdır. Kullanıcı incelemesi için başlangıç önerisi (bağlayıcı değil):
+To keep the context small, subagent reports are short; long output goes to a file and only the needed lines are read. This does not change the rule of reading the whole diff.
 
-- **Satır satır:** 02, 03, 08, 09, 10, 11, 12, 16.
-- **Çalıştırıp deneyerek:** Diğerleri.
+The agent review is complete for every ticket. A starting suggestion for the user's review (not binding):
+
+- **Line by line:** 02, 03, 08, 09, 10, 11, 12, 16.
+- **By running and trying:** The others.
 
 ### TDD
 
-Her session ve alt agent için, bütün geliştirme boyunca geçerlidir. İstisnasına yalnızca kullanıcı karar verir.
+It holds for every session and subagent throughout development. Only the user decides on exceptions.
 
-1. **Kapsam önce:** Koddan önce test listesi ticket dosyasına `## Test kapsamı` başlığıyla yazılır: hangi durum, beklenen sonuç, dayandığı gereksinim. Kullanıcı onaylamadan test veya üretim kodu yazılmaz. Beklenen sonuç gereksinimden gelir, kodun çıktısından değil.
-2. **Kırmızı:** Her davranış için önce test yazılır, çalıştırılır ve beklenen nedenle (derleme hatası değil, assertion) kaldığı görülür. Test tek başına `test:` commit'i olur. Derlenmesi için gereken davranışsız iskelet ondan önce `chore:` ile girer.
-3. **Yeşil:** Testi geçirecek kadar kod yazılır. `feat:` veya `fix:` commit'i kalan testi gösterir: `Red-Test: <hash>`. Sonra sıradaki davranışa geçilir.
-4. **Beklenti kilitlidir:** Kod testi geçmiyorsa kod düzeltilir. Testin yanlış olduğu düşünülüyorsa test değiştirilmez; durulur ve gereksinim, beklenen ve gerçek sonuç kullanıcıya sunulur. Kullanıcı onaylarsa test ayrı commit'te `Test-Change-Approved: <gerekçe>` satırıyla değişir.
-5. **Sabitleme testi:** Var olan doğru davranışı koruyan test baştan geçer. Raporda böyle belirtilir ve kod geçici olarak bozularak testin kaldığı gösterilir.
-6. **Doğrulama:** Ana session `Red-Test` commit'lerini ayrı bir kopyada çalıştırıp testlerin gerçekten kaldığını görür ve `Test-Change-Approved` satırlarının hepsini sunumda listeler.
+1. **Scope first:** Before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code.
+2. **Red:** For every behavior the test is written first, run, and seen to fail for the expected reason (an assertion, not a compile error). The test is a `test:` commit of its own. A stub without behavior that it needs to compile goes in before it with `chore:`.
+3. **Green:** Just enough code is written to pass the test. The `feat:` or `fix:` commit names the failing test: `Red-Test: <hash>`. Then comes the next behavior.
+4. **Expectations are locked:** If the code does not pass the test, the code is fixed. If the test is thought to be wrong, it is not changed; work stops and the requirement, the expected and the actual result are shown to the user. If the user approves, the test changes in a separate commit with the line `Test-Change-Approved: <reason>`.
+5. **Pinning test:** A test that protects existing correct behavior passes from the start. The report says so, and shows that the test fails when the code is broken on purpose.
+6. **Verification:** The main session runs the `Red-Test` commits in a separate copy to see that the tests really fail, and lists every `Test-Change-Approved` line in the presentation.
 
-`.githooks/commit-msg` 2-4'teki commit düzenini zorunlu kılar; `.claude/hooks/tdd-guard.sh` Claude'un bunu atlamasını engeller. Claude Code session'ı açılırken git hook'u kendisi etkinleşir; elle: `git config core.hooksPath .githooks`. Hook'un testi: `.githooks/test.sh`. Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez; bunları 6. adım denetler.
+`.githooks/commit-msg` enforces the commit order of 2-4; `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
 
-**Kapsamın yeterliliği:** Test kapsamı tek bir örnek brief'e göre kurulmaz. Sonlu listeler (alanlar, operatörler, durumlar) örneklenmez, tamamı denenir. Segment kuralı kodunu değiştiren işlerde ve 08, 10, 11, 12, 15'te mutasyon listesi de genişletilir; ana session incelemede `make test-mutation`'ı çalıştırır, yakalanmayan hata kalmadan ticket kullanıcıya sunulmaz.
+**Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 08, 10, 11, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
 
-### Karar ve yön değişikliği kaydı
+### Recording decisions and changes of direction
 
-- Kullanıcı bir AI önerisini reddettiğinde, gerekçesini söyleyerek kabul ettiğinde, incelemede hata bulduğunda veya kendi kararıyla yön değiştirdiğinde bu, ilgili kayda yazılır: teknik ve süreç kararları `DECISIONS.md`'ye, ticket'a özgü inceleme bulguları ticket'ın `## Comments` bölümüne.
-- Kayıt şunları söyler: AI ne önerdi veya yaptı, kullanıcı neyi hangi gerekçeyle reddetti, değiştirdi veya kabul etti, sonuç ne oldu (varsa commit). `DECISIONS.md`'de bu, kararın sonundaki "Kullanıcı ..." satırıdır.
-- Kimin ne yaptığı olduğu gibi yazılır: AI'ın bulduğu hata kullanıcıya, kullanıcının bulduğu AI'a mal edilmez; kabul edilen öneri itiraz gibi gösterilmez. Kullanıcının söylemediği gerekçe eklenmez; yalnızca "uygun" dediyse satır yazılmaz.
-- Kayıt, yönlendirmenin geldiği turda yazılıp commit'lenir; kararın son hali onay bekliyorsa önce ticket'ın `## Comments` bölümüne girer, onaylanınca `DECISIONS.md`'ye işlenir. Yazmadan önce kullanıcının mesajı yeniden okunur ve söylediği gerekçenin kayıtta olduğu kontrol edilir. Yanıt `Kayıt: <ne yazıldı, nereye, commit>` satırıyla biter; kaydedilecek bir şey yoksa satır yazılmaz.
+- When the user rejects an AI proposal, accepts one with a reason, finds an error in review or changes direction, it is written to the right record: technical and process decisions to `DECISIONS.md`, review findings specific to a ticket to the ticket's `## Comments` section.
+- The record says what the AI proposed or did, what the user rejected, changed or accepted and for what reason, and what came of it (with the commit, if any). In `DECISIONS.md` this is the "User ..." line at the end of the decision.
+- Who did what is written as it happened: an error found by the AI is not credited to the user, nor the other way round; an accepted proposal is not shown as an objection. No reason is added that the user did not give; if the user only said "fine", no line is written.
+- The record is written and committed in the turn the steering arrives. If the final form of the decision awaits approval, it goes to the ticket's `## Comments` first and to `DECISIONS.md` once approved. Before writing, the user's message is read again and the record is checked for the reason they gave. The reply ends with a line `Recorded: <what was written, where, commit>`, in the language of the conversation; if there is nothing to record, there is no line.
 
-### Commit düzeni
+### Commits
 
-- Küçük ve anlamlı commit'ler at; her anlamlı adımdan sonra commit'le.
-- Bir commit tek davranış içerir. Lock ve üretilmiş dosyalar hariç yaklaşık 200 satırı aşacaksa bölünür; bağımlılık kurulumu ayrı commit olur. Olduğu gibi kopyalanan dosyalar (skill'ler, `ai-sessions/`) bu sınıra girmez.
-- Geçmişe dokunma: squash, rebase, amend ve force push yok. Hata yeni bir commit ile düzeltilir.
+- Make small, meaningful commits; commit after every meaningful step.
+- A commit contains one behavior. It is split if it would exceed about 200 lines, not counting lock and generated files; installing a dependency is a separate commit. Files copied as they are (skills, `ai-sessions/`) do not count towards this limit.
+- Do not touch history: no squash, rebase, amend or force push. A mistake is fixed with a new commit.
 
 ### ai-sessions/
 
-- Bu projedeki tüm Claude Code session'larının ham `.jsonl` dosyaları burada durur. Kaynak: `~/.claude/projects/` altında bu projeye ait dizin.
-- Alt agent kayıtları da dahildir: aynı dizinde `<session>/subagents/` altındaki `.jsonl` dosyaları. Kopyada hangi session'a ait oldukları dosya adından anlaşılır.
-- Yalnızca kullanıcı "kaydet" dediğinde kopyala.
-- Özetleme, yeniden yazma, konuşma silme yok. Yalnızca şunları maskele: e-posta ve isim gibi kişisel veriler, yerel yollardaki kullanıcı adı (`/Users/<kullanıcı adı>` ve `-Users-<kullanıcı adı>-`), API key ve token'lar.
-- Maskelemeden sonra her satır geçerli JSON kalmalı; commit'ten önce doğrula.
-- Dosya adları zaman damgasıyla başlar ve kronolojik sıralanır.
-- Açık session'ın dosyası hâlâ yazılıyordur. Her "kaydet"te, son kopyanın session bittikten sonra alınması gerektiğini hatırlat.
+- The raw `.jsonl` files of all Claude Code sessions of this project are kept here. Source: the directory of this project under `~/.claude/projects/`.
+- Subagent records are included: the `.jsonl` files under `<session>/subagents/` in the same directory. In the copy, the file name shows which session they belong to.
+- Copy only when the user says "save" ("kaydet").
+- No summarizing, rewriting or deleting of conversation. Mask only: personal data such as emails and names, the user name in local paths (`/Users/<user name>` and `-Users-<user name>-`), API keys and tokens.
+- Every line must still be valid JSON after masking; verify before committing.
+- File names start with a timestamp and sort chronologically.
+- The file of an open session is still being written. At every "save", remind the user that the last copy must be taken after the session has ended.
