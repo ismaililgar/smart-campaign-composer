@@ -2,6 +2,7 @@ package segment
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -46,6 +47,8 @@ func sentence(c Condition) string {
 			return "Son sepete eklemesinden sonra alışveriş yaptı"
 		}
 		return "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı"
+	case OrderCount:
+		return totalSentence(c, "sipariş sayısı", thousands(c.Value.(Number)), "adet", "adetten")
 	}
 	return ""
 }
@@ -67,4 +70,36 @@ func lastDays(c Condition, did, didNot string) string {
 		did = didNot
 	}
 	return fmt.Sprintf("Son %d günde %s", c.Value.(Number), did)
+}
+
+// totalSentence describes a comparison with a total over the orders. counted is
+// the unit after the amount, ablative the same unit before "fazla" and "az".
+func totalSentence(c Condition, name, amount, counted, ablative string) string {
+	period := "Tüm zamanlarda"
+	if c.LastDays != nil {
+		period = fmt.Sprintf("Son %d günde", *c.LastDays)
+	}
+	var comparison string
+	switch c.Operator {
+	case Greater:
+		comparison = amount + " " + ablative + " fazla"
+	case AtLeast:
+		comparison = "en az " + amount + " " + counted
+	case Less:
+		comparison = amount + " " + ablative + " az"
+	case AtMost:
+		comparison = "en fazla " + amount + " " + counted
+	case Equal:
+		comparison = "tam " + amount + " " + counted
+	}
+	return period + " " + name + ": " + comparison
+}
+
+// thousands writes a non-negative number with Turkish thousands separators.
+func thousands(n Number) string {
+	s := strconv.FormatInt(int64(n), 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
 }
