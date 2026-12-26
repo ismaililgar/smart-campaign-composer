@@ -1,101 +1,101 @@
-# Kararlar
+# Decisions
 
-Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, neden. Büyük ve geri dönmesi zor kararların ayrıntısı `docs/adr/` altındadır; burada kısa özet ve link bulunur.
+The main decision log of the project: what we chose, which alternatives we considered, and why. The details of large, hard-to-reverse decisions are in `docs/adr/`; this file holds a short summary and a link.
 
-Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini reddetti**, **yön verdi** (öneriyi değiştirdi veya bir şart ekledi) ya da **gerekçeyle kabul etti**. Bu satırın olmadığı kararlarda AI'ın önerisi ek gerekçe olmadan onaylanmıştır. Dayanak: `ai-sessions/` kayıtları.
+The "User ..." line says how a decision was made: the user **rejected the AI's proposal**, **steered it** (changed it or added a condition) or **accepted it with a reason**. Decisions without this line are AI proposals approved without further reasoning. Evidence: the records in `ai-sessions/`.
 
-## Backend Go, frontend Vue.js
+## Go backend, Vue.js frontend
 
-- **Seçim:** Backend Go, frontend Vue.js.
-- **Alternatif:** Backend için PHP.
-- **Neden:** Kodu sahiplenmek ve yorumlayabilmek öncelikli; Go ve JavaScript aşinalığı PHP'den yüksek. Eşzamanlı worker, rate limit ve stream ihtiyacı da Go'ya uygun.
-- **Kullanıcı gerekçeyle kabul etti:** AI Go'yu önerdi. Kullanıcı teknik sahiplik ve kodu yorumlayabilmek için, Go ve JavaScript aşinalığına dayanarak kabul etti; Vue.js'i kendisi seçti.
+- **Choice:** Go for the backend, Vue.js for the frontend.
+- **Alternative:** PHP for the backend.
+- **Why:** Owning the code and being able to explain it comes first; familiarity with Go and JavaScript is higher than with PHP. Go also suits the concurrent workers, the rate limit and the streaming.
+- **User accepted with a reason:** The AI proposed Go. The user accepted it for technical ownership and being able to explain the code, based on familiarity with Go and JavaScript, and chose Vue.js.
 
-## Veritabanı ve kuyruk: yalnızca PostgreSQL
+## Database and queue: PostgreSQL only
 
-- **Seçim:** Kuyruk ayrı bir servis değil, PostgreSQL'de bir tablo. Worker'lar işi `FOR UPDATE SKIP LOCKED` ile alır.
-- **Alternatifler:** PostgreSQL + Redis, PostgreSQL + RabbitMQ.
-- **Neden:** Onay ve mesajların kuyruğa eklenmesi tek transaction'da olur: ya ikisi de gerçekleşir ya hiçbiri. Kanal başına 100 mesaj/sn sınırıyla toplam yük en fazla 200 mesaj/sn; bu ölçekte ikinci bir sistem gereksiz karmaşıklık.
-- **Redis veya RabbitMQ seçseydik:** Onay veritabanına yazılıp mesaj kuyruğa yazılamayabilirdi (ya da tersi). Bunu kapatmak için şunları üstlenmemiz gerekirdi:
-  - Transactional outbox: mesajı önce onayla aynı transaction'da bir outbox tablosuna yazmak.
-  - Outbox'tan kuyruğa aktaran, çökerse kaldığı yerden süren ayrı bir süreç.
-  - Aktarım tekrarlanabileceği için tüketicide mükerrer kontrolü.
-  - Kuyruk ile veritabanındaki durumun ayrışmasını izlemek; kuyruğun kendi kalıcılık ayarları ve işletimi.
-- **Geçişin mantıklı olacağı eşik (öneri, ölçülmedi):** Şunlardan biri kalıcı hale gelirse:
-  - Sürekli yük saniyede birkaç bin mesaja çıkarsa.
-  - Kuyruk trafiği (sık güncelleme, vacuum yükü) uygulamanın diğer sorgularını ölçülebilir biçimde yavaşlatırsa.
-  - Aynı olayı birden fazla bağımsız sistem tüketmek zorunda kalırsa.
-- **Kullanıcı gerekçeyle kabul etti:** AI bu seçeneği önerdi. Kullanıcının gerekçesi: kuyruğu ayırmak bu ölçekte gereksiz karmaşıklık yaratır ve transactional outbox gibi çözümler gerektirir. Redis veya RabbitMQ'nun getireceği sorumluluğun ve geçiş eşiğinin yazılmasını da kullanıcı istedi; eşik değerleri AI'ın önerisidir.
+- **Choice:** The queue is a table in PostgreSQL, not a separate service. Workers take work with `FOR UPDATE SKIP LOCKED`.
+- **Alternatives:** PostgreSQL + Redis, PostgreSQL + RabbitMQ.
+- **Why:** The approval and the queueing of its messages happen in one transaction: both or neither. With a limit of 100 messages/s per channel, the total load is at most 200 messages/s; a second system is needless complexity at this scale.
+- **Had we chosen Redis or RabbitMQ:** An approval could be stored while its messages never reach the queue, or the other way round. Closing that gap would have meant taking on:
+  - A transactional outbox: first writing the message to an outbox table in the transaction of the approval.
+  - A separate process that moves messages from the outbox to the queue and resumes after a crash.
+  - Duplicate checks in the consumer, because that transfer can repeat.
+  - Watching for the queue and the database drifting apart; the durability settings and operation of the queue itself.
+- **When switching would make sense (a suggestion, not measured):** If one of these becomes permanent:
+  - The sustained load reaches a few thousand messages per second.
+  - Queue traffic (frequent updates, vacuum load) measurably slows down the application's other queries.
+  - Several independent systems have to consume the same event.
+- **User accepted with a reason:** The AI proposed this option. The user's reason: a separate queue adds needless complexity at this scale and requires solutions such as a transactional outbox. The user also asked to record the burden Redis or RabbitMQ would bring and the threshold for switching; the threshold values are the AI's suggestion.
 
-## Gönderim garantisi: at-least-once, mükerrer kontrolü provider'da
+## Delivery guarantee: at-least-once, with deduplication at the provider
 
-- **Seçim:** Sonucu bilinmeyen gönderim aynı idempotency key ile tekrar denenir; provider mükerrer kontrolü yapmak zorundadır.
-- **Alternatif:** At-most-once: tekrar denememek ve mesaj kaybını kabul etmek.
-- **Neden:** Mesajın hiç gitmemesi ve durumunun kaybolması kabul edilemez. Ayrıntı: [ADR 0001](docs/adr/0001-at-least-once-with-provider-idempotency.md).
-- **Kullanıcı gerekçeyle kabul etti:** AI sabit idempotency key ile tekrar denemeyi önerdi. Kullanıcının gerekçesi: mesajın hiç gitmemesi ve durumunun kaybolması kabul edilemez; kayıp ve çift gönderim aynı anda önlenemediği için provider mükerrer kontrolüne zorunlu tutulur.
+- **Choice:** A send with an unknown result is retried with the same idempotency key; the provider must deduplicate.
+- **Alternative:** At-most-once: never retry, and accept lost messages.
+- **Why:** A message that is never sent and whose state is lost is unacceptable. Details: [ADR 0001](docs/adr/0001-at-least-once-with-provider-idempotency.md).
+- **User accepted with a reason:** The AI proposed retrying with a fixed idempotency key. The user's reason: a message never being sent and its state being lost is unacceptable; since loss and double sending cannot both be prevented, the provider is required to deduplicate.
 
-## Aynı mesajın tanımı: kampanya + kişi + kanal
+## What counts as the same message: campaign + person + channel
 
-- **Seçim:** Bu üçlü veritabanında unique kısıttır ve idempotency key'in temelidir. İki kanala da izni olan kişi iki kanaldan da mesaj alır. Pazarlamacı onaydan önce bir kanalı kapatabilir; brief tek kanal istiyorsa yalnızca o önerilir.
-- **Alternatif:** Kişi başına tek mesaj ve kanal önceliği.
-- **Neden:** SMS ve e-posta ayrı içerik ve ayrı izinlerdir. Kısıt veritabanında olduğu için uygulama hatası bile ikinci kaydı oluşturamaz.
+- **Choice:** This triple is a unique constraint in the database and the basis of the idempotency key. A person who permits both channels gets a message on both. The marketer can turn a channel off before approval; if the brief asks for one channel, only that one is proposed.
+- **Alternative:** One message per person, with a channel priority.
+- **Why:** SMS and email have separate content and separate permissions. Because the constraint is in the database, even an application bug cannot create a second record.
 
-## Claude'a iki ayrı çağrı: önce segment, sonra içerik
+## Two separate calls to Claude: segment first, then content
 
-- **Seçim:** İlk çağrı segment kuralını üretir. Kural backend'de doğrulanırsa ikinci çağrı içeriği stream ederek üretir.
-- **Alternatif:** Hepsini tek çağrıda üretmek.
-- **Neden:** Sorumluluklar ayrı kalır; iki çıktı ayrı doğrulanır, hataları ayrı ele alınır ve izlenir. Bedeli kampanya başına bir çağrı fazlası.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: context ve sorumluluklar ayrı kalmalı; tek çağrı hata takibini ve iki çıktının ayrı doğrulanmasını zorlaştırır. Fazladan çağrının bedelini bilerek kabul etti.
+- **Choice:** The first call produces the segment rule. Once the backend has validated the rule, the second call produces the content as a stream.
+- **Alternative:** Producing everything in one call.
+- **Why:** Responsibilities stay separate; the two outputs are validated separately, and their errors are handled and traced separately. The cost is one extra call per campaign.
+- **User accepted with a reason:** Context and responsibilities should stay separate; a single call makes it harder to trace errors and to validate the two outputs separately. The user knowingly accepted the cost of the extra call.
 
-## Pazarlamacı yalnızca metinleri düzenler
+## The marketer edits only the texts
 
-- **Seçim:** Segment okunur koşullar ve kişi sayısıyla gösterilir. Değişmesi gerekiyorsa brief değiştirilir ve yeni kampanya üretilir.
-- **Alternatif:** Kural düzenleme ekranı.
-- **Neden:** Core akış için şart değil ve frontend'i ciddi büyütür. Gerçek kullanımda beklenebilir; bilinen sınırlama.
-- **Kullanıcı gerekçeyle kabul etti:** Gerçek kullanımda kural düzenlemenin de beklenebileceğini belirtip sınırlama olarak yazılmasını istedi.
+- **Choice:** The segment is shown as readable conditions with the number of people. If it has to change, the brief is changed and a new campaign is produced.
+- **Alternative:** A rule editor.
+- **Why:** The core flow does not need it and it would grow the frontend considerably. It could be expected in real use; a known limitation.
+- **User accepted with a reason:** The user noted that rule editing could be expected in real use and asked for it to be recorded as a limitation.
 
-## Alıcı listesi onayda sabitlenir, izin her gönderimden önce kontrol edilir
+## The recipient list is fixed at approval, permission is checked before every send
 
-- **Seçim:** Liste onay anında hesaplanır ve sabitlenir. Yine de her gönderim denemesinden hemen önce izin yeniden okunur; izin yoksa mesaj atlanır.
-- **Alternatifler:** Listeyi önizlemede sabitlemek; segmenti gönderim sırasında yeniden hesaplamak; izne yalnızca onayda bakmak.
-- **Neden:** Pazarlamacı belirli bir listeyi onaylar. İzni olmayan kişiye mesaj gitmesi ise büyük bir sorundur ve sabit listeden önceliklidir.
-- **Sonuçlar:** Onaydan sonra segmente giren kişi eklenmez. İzin kontrolü ile provider çağrısı arasındaki kısa aralıkta geri çekilen izin yakalanamaz ve provider'a iletilen mesaj geri alınamaz (best effort). İptal veya bekleme süresi sunan bir provider ile bu aralık daraltılabilir.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: izni olmayan kişiye mesaj gitmesi büyük bir sorundur, bu yüzden izin sabit listeden önceliklidir. Provider'ın iptal veya bekleme süresi sunması halinde değerlendirilmesini kullanıcı ekledi.
+- **Choice:** The list is computed and fixed at the moment of approval. Even so, the permission is read again right before every send attempt; without it the message is skipped.
+- **Alternatives:** Fixing the list at preview; recomputing the segment while sending; checking permission only at approval.
+- **Why:** The marketer approves a specific list. A message reaching someone without permission is a serious problem, though, and outranks the fixed list.
+- **Consequences:** People who enter the segment after approval are not added. A permission withdrawn in the short gap between the check and the provider call cannot be caught, and a message handed to the provider cannot be recalled (best effort). A provider that offers cancellation or a holding period could narrow this gap.
+- **User accepted with a reason:** A message reaching someone without permission is a serious problem, so permission outranks the fixed list. The user added that a provider's cancellation or holding period should be considered if one is offered.
 
-## İçerik sınırları
+## Content limits
 
-- **Seçim:** SMS en fazla 160, e-posta konusu en fazla 80, e-posta gövdesi en fazla 2.000 karakter. Sayım değişkenler alıcının gerçek değerleriyle dolduktan sonra yapılır; tek bir alıcıda bile aşım varsa onay engellenir. Gövde düz metindir. Değişkenler kapalı bir listedir ve değerleri de uzunluk ve karakter olarak sınırlıdır.
-- **Alternatifler:** Şablonun kendisini saymak; aşan metni kırpmak; HTML gövde.
-- **Neden:** Şablon uzunluğu gerçek mesajın uzunluğu değildir. Kırpmak onaylanan metni sessizce değiştirir. HTML, güvenlik ve önizleme yükü getirir. Gövde sınırı case'te yok, bizim kararımız.
-- **Sınırlama:** ş, ğ, ı gibi harfler standart GSM alfabesinde olmadığı için gerçek hayatta 160 karakterlik Türkçe bir SMS birden fazla parçaya bölünebilir. Case'teki düz 160 karakter kuralını uyguluyoruz.
-- **Kullanıcı yön verdi:** AI, sayımın gerçek değerlerle yapılmasını önerdi; kullanıcı kabul etti ve değişken değerlerinin de uzunluk ve karakter olarak sınırlanmasını istedi.
+- **Choice:** SMS at most 160 characters, email subject at most 80, email body at most 2,000. Length is counted after the variables are filled with the recipient's real values; if a single recipient exceeds a limit, approval is blocked. The body is plain text. The variables are a closed list and their values are limited in length and characters too.
+- **Alternatives:** Counting the template itself; truncating long text; an HTML body.
+- **Why:** The length of the template is not the length of the real message. Truncating silently changes the approved text. HTML brings security and preview work. The body limit is not in the case; it is our decision.
+- **Limitation:** Letters such as ş, ğ and ı are not in the standard GSM alphabet, so in real life a 160-character Turkish SMS may be split into several parts. We apply the plain 160-character rule of the case.
+- **User steered:** The AI proposed counting with real values; the user accepted and asked for the variable values to be limited in length and characters as well.
 
-## Login yok
+## No login
 
-- **Seçim:** Tek pazarlamacı varsayılır, giriş ve yetkilendirme yoktur.
-- **Neden:** Case istemiyor, gereksiz karmaşıklık olur. Gerçek kullanımda yetkilendirme şarttır; bilinen sınırlama.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: gerçek senaryoda yetkilendirme şart, ama bu kapsamda gereksiz karmaşıklık olur.
+- **Choice:** A single marketer is assumed; there is no login or authorization.
+- **Why:** The case does not ask for it and it would be needless complexity. Real use requires authorization; a known limitation.
+- **User accepted with a reason:** Authorization is a must in a real scenario, but needless complexity in this scope.
 
-## Bonuslar kapsam dışı
+## Bonus features are out of scope
 
-- **Seçim:** Zamanlanmış gönderim, A/B varyantları, dile göre içerik ve CI yapılmaz.
-- **Neden:** Öncelik core akışın eksiksiz ve güvenilir çalışması.
+- **Choice:** Scheduled sending, A/B variants, content by language and CI are not built.
+- **Why:** The priority is a complete and reliable core flow.
 
-## Claude niyet okumaz: belirsizse sorar, varsayılanı gösterir
+## Claude does not read minds: it asks when unsure and shows its defaults
 
-- **Seçim:** Brief birden çok anlama geliyorsa veya çelişkiliyse Claude segment üretmez, pazarlamacıya sorar. Risk yaratmadığı doğrulanabilen bir varsayılan kullanıldıysa bu ekranda "varsayılan kullanıldı" diye gösterilir.
-- **Ölçüt:** Cevap kimin mesaj alacağını veya ne vaat edildiğini değiştiriyorsa sorulur (belirsiz koşul, eksik zaman aralığı, çelişki). Değiştirmiyorsa backend'deki kapalı listeden varsayılan kullanılır: kanal (SMS + e-posta), üslup (nötr ve kısa), dil (Türkçe).
-- **Sınır:** Sorular tek seferde, seçenekler ve serbest metin alanıyla gelir; en fazla 2 tur. Hâlâ belirsizse brief'in yeniden yazılması istenir. Brief'te olmayan indirim kodu, son tarih veya link sorulmaz ve uydurulmaz.
-- **Alternatif:** En olası yorumu seçip devam etmek.
-- **Neden:** Case'in örnek brief'i bile belirsiz: "sepete ekleyip alışveriş yapmayan" ifadesi, 20 gün önce alışveriş yapıp 5 gün önce sepete ürün ekleyen kişiyi kapsar mı? Bunu yalnızca pazarlamacı bilir. Yanlış tahmin yanlış kitleye gönderim demektir.
-- **Kullanıcı AI önerisini reddetti:** AI, örnek brief'in "düz okunuşunu" seçip ilerlemeyi önerdi. Kullanıcı reddetti: ne pazarlamacı adına kendisi ne de Claude bunu bilebilir; Claude niyet okumamalı, belirsizlikte ve çelişkide sormalı, kullandığı varsayılanı göstermelidir. Soru ölçütünü AI önerdi, kullanıcı onayladı.
+- **Choice:** If the brief has several meanings or contradicts itself, Claude produces no segment and asks the marketer. If a default that can be shown to carry no risk was used, the screen says that a default was used.
+- **Criterion:** If the answer changes who gets the message or what is promised, ask (an ambiguous condition, a missing time range, a contradiction). If it does not, use a default from a closed list in the backend: channel (SMS + email), tone (neutral and short), language (Turkish).
+- **Limits:** Questions come all at once, with options and a free text field, for at most 2 rounds. If the brief is still ambiguous, the marketer is asked to rewrite it. A discount code, deadline or link missing from the brief is neither asked for nor invented.
+- **Alternative:** Picking the most likely reading and going on.
+- **Why:** Even the example brief of the case is ambiguous: does "added to the cart but did not shop" cover someone who bought 20 days ago and added a product 5 days ago? Only the marketer knows. A wrong guess means sending to the wrong audience.
+- **User rejected the AI's proposal:** The AI proposed taking the "plain reading" of the example brief and going on. The user rejected it: neither the AI nor Claude can know this on the marketer's behalf; Claude must not read minds, must ask about ambiguity and contradiction, and must show the defaults it used. The AI proposed the criterion for asking, the user approved it.
 
-## Desteklenmeyen koşulda durulur
+## An unsupported condition stops the flow
 
-- **Seçim:** Brief'te karşılanamayan bir koşul varsa (örneğin cinsiyet) akış durur ve neyin desteklenmediği gösterilir.
-- **Alternatif:** Kalan koşullarla devam edip uyarmak.
-- **Neden:** Uyarı gözden kaçarsa mesaj daha geniş ve yanlış bir kitleye gider. Burada varsayımla ilerlemek durmaktan pahalıdır.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: uyarı gözden kaçabilir; varsayımla ilerlemek burada durmaktan pahalı olabilir.
+- **Choice:** If the brief has a condition we cannot serve (gender, for example), the flow stops and shows what is not supported.
+- **Alternative:** Going on with the remaining conditions and a warning.
+- **Why:** If the warning is missed, the message goes to a wider, wrong audience. Going on with an assumption costs more here than stopping.
+- **User accepted with a reason:** A warning can be missed; going on with an assumption can cost more here than stopping.
 
 ## Segment kuralı: iç içe VE/VEYA, bağımsız domain
 
