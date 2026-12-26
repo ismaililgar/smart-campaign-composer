@@ -53,9 +53,15 @@
 | 12 | `SEED_PEOPLE` missing, empty, `false`; `true`; `1`, `yes`, `TRUE` | No seed; seed; startup stops with an error that names the setting | K3 |
 | 13 | `MIGRATION_DATABASE_URL` missing; `DATABASE_URL` missing or with another user | Startup stops; the error names the setting and contains no password | K1 |
 
+**The process put together (`cmd/api`)**, approved by the user on 2026-12-27 after the first review; a pinning test
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| 14 | The part of `main.go` that prepares the database and opens the pool of the server, with a real PostgreSQL, with and without `SEED_PEOPLE` | The pool it returns logs in as `campaign_app`, also as session user; no connection of the owner is left; 5,000 people and none | K1, K3, K4 |
+
 **Checked by running, in separate compose projects:** a volume made by the previous version (R1, tried); a new volume (R2); without the seed (R3, tried); `make audit` passes, and fails with a vulnerable Go package, a vulnerable npm package and without network (R4); the heavy rule at 5,000, 100,000 and 1,000,000 people (R5); `make test-mutation` still catches everything (R6); npm refuses a version younger than 7 days (R7).
 
-The login of tests 1, 2, 6 and 7 belongs to the whole server, and `make test-mutation` runs copies of the tests against one server at the same time. Those tests are therefore left out there, like the comparison test.
+The login of tests 1, 2, 6, 7, 8 and 14 belongs to the whole server, and `make test-mutation` runs copies of the tests against one server at the same time. Those tests are therefore left out there, like the comparison test.
 
 **Tried**
 
@@ -84,5 +90,5 @@ The login of tests 1, 2, 6 and 7 belongs to the whole server, and `make test-mut
   - One `Test-Change-Approved`: `32970cd`, the line of `fixture_test.go`. Test 11 is a pinning test.
   - R1-R3 and R7 as expected. R4: passes today; fails with `yaml.v2` 2.2.2 called from `api`, with `lodash` 4.17.15, and without network. R5: `DECISIONS.md`, "Scale of the recipient count".
   - All 183 npm packages are at least 7 days old. `vue-router` 5.7.6 brings 24 more packages than 5.7.7.
-  - Not covered by an automated test: that `main.go` hands the right pool to the server. It was seen by hand (requests run as `campaign_app`).
+  - Not covered by an automated test: that `main.go` hands the right pool to the server. It was seen by hand (requests run as `campaign_app`). The user asked why this was not automated; test 14 was added.
   - A `DATABASE_URL` without a password is accepted; the app then starts but `/readyz` stays at 503.

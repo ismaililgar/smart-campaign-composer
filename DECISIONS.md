@@ -313,6 +313,14 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** The hook cannot know whether the test really failed or the approval was really given. The main session runs the failing tests in a separate copy and lists every changed expectation to the user.
 - **History:** The rule was introduced in the middle of ticket 01. Commits up to and including `8888055` may contain tests and code together; they stay that way because history is not rewritten.
 
+## Tests and code by separate agents where a fault is expensive
+
+- **Choice:** In tickets 08, 10, 11 and 12 one subagent writes the tests and another the code, each with a clean context. In the other tickets one subagent writes both, as before.
+- **Why:** An agent that writes both can carry the same wrong assumption into both. In ticket 21 the tests covered the role, the settings and the seed one by one, but not that `main.go` puts them together correctly: the main session had left it out of the scope, and the subagent did not notice.
+- **Alternative:** Two agents in every ticket: more time and cost where a fault is cheap.
+- **Limitation:** The main session writes the scope both agents work from, so a case missing there is missed by both. The user's approval of the scope and the planted faults are the check on that.
+- **User steered:** The main session had checked the connection in `main.go` by hand and reported it as not covered. The user asked why it was not automated and whether the tests are written with a clean context. The AI proposed the missing test and this rule, the user approved both.
+
 ## Commit size: one behavior, about 200 lines
 
 - **Choice:** A commit contains one behavior and is split if it would exceed about 200 lines, not counting lock files, generated files and copied files. The full rule: `CLAUDE.md`, "Commits".
