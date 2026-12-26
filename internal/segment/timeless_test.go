@@ -34,3 +34,11 @@ func TestNewChecksTimelessCartConditions(t *testing.T) {
 		checkInvalid(t, cases)
 	}
 }
+
+// Test 47.
+func TestDescribeTimelessCartConditions(t *testing.T) {
+	checkSentences(t, []sentenceCase{
+		{cond(segment.CartAdded, segment.Ever, nil), "Daha önce sepete ürün ekledi"},
+		{cond(segment.CartAdded, segment.Never, nil), "Sepete hiç ürün eklemedi"},
+	})
+}
