@@ -20,7 +20,13 @@ type fakeStore struct {
 	hang bool
 }
 
-func (f fakeStore) CountPeople(context.Context) (int, error) { return f.count, f.err }
+func (f fakeStore) CountPeople(ctx context.Context) (int, error) {
+	if f.hang {
+		<-ctx.Done()
+		return 0, ctx.Err()
+	}
+	return f.count, f.err
+}
 
 func (f fakeStore) Ping(ctx context.Context) error {
 	if f.hang {
@@ -119,5 +125,13 @@ func TestStaticFilesAndSPAFallback(t *testing.T) {
 		if c.status != http.StatusOK && strings.Contains(body, "<title>") {
 			t.Errorf("%s %s returned the app page", c.method, c.path)
 		}
+	}
+}
+
+func TestPeopleCountGivesUpOnAHangingDatabase(t *testing.T) {
+	start := time.Now()
+	rec := get(fakeStore{hang: true}, "GET", "/api/people/count")
+	if rec.Code != 500 || time.Since(start) > 10*time.Second {
+		t.Fatalf("got %d after %v", rec.Code, time.Since(start))
 	}
 }

@@ -12,8 +12,11 @@ import (
 	"time"
 )
 
-// readyTimeout bounds the database check of /readyz.
-const readyTimeout = 2 * time.Second
+// Time limits for the database, so that no request waits forever on it.
+const (
+	readyTimeout = 2 * time.Second
+	queryTimeout = 5 * time.Second
+)
 
 // Store is the data the handlers need.
 type Store interface {
@@ -39,7 +42,9 @@ func New(store Store, static fs.FS) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /api/people/count", func(w http.ResponseWriter, r *http.Request) {
-		count, err := store.CountPeople(r.Context())
+		ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
+		defer cancel()
+		count, err := store.CountPeople(ctx)
 		if err != nil {
 			log.Printf("count people: %v", err)
 			writeError(w, http.StatusInternalServerError, "Kişi sayısı okunamadı.")
