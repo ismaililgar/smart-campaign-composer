@@ -121,9 +121,11 @@ func try(dir string, m mutant) string {
 }
 
 // goTest leaves the comparison test out: the list measures whether the scenario
-// tests are enough on their own.
+// tests are enough on their own. It also leaves out the TestLogin tests: they
+// set the password of a role that belongs to the whole server, against which
+// the copies run their tests at the same time.
 func goTest(dir, pkg string) (string, error) {
-	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^TestCompare", pkg)
+	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^(TestCompare|TestLogin)", pkg)
 }
 
 func run(dir string, args ...string) (string, error) {
