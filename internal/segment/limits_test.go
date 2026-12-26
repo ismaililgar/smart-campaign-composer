@@ -35,3 +35,8 @@ func checkLimits(t *testing.T, f segment.Field, limit segment.Number) {
 func TestNewLimitsTheLargestOrder(t *testing.T) {
 	checkLimits(t, segment.LargestOrder, 10_000_000_000)
 }
+
+// Test 59: the cart count has the limits of the order count.
+func TestNewLimitsTheCartCount(t *testing.T) {
+	checkLimits(t, segment.CartCount, 1_000_000)
+}
