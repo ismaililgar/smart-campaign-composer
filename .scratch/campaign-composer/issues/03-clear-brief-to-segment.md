@@ -40,6 +40,11 @@ Written while ticket 21 was in progress and updated with its findings. Not prese
 - `Violation.Path` counts children in the tree, while the LLM knows its own item identifiers; the connecting layer has to translate.
 - A one-day range reads "5 Kasım 2025 - 5 Kasım 2025 arasında" on screen (handoff of 02).
 
+**Decided by the user (2026-12-27), to go into the scope**
+
+- The first test closes the gap left by 21: it runs `run()` from end to end with a real PostgreSQL, sends a real HTTP request and checks that the request reaches the database as `campaign_app`. For that `run()` takes its settings and its address from outside. The browser test of 19 would not notice a wrong role.
+- The scope lists the expected commits, for the user's approval. Documents take two commits: scope approved, ticket closed.
+
 **Questions**
 
 | # | Question | Proposed answer |
