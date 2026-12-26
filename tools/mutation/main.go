@@ -120,8 +120,10 @@ func try(dir string, m mutant) string {
 	return "TESTS DID NOT RUN"
 }
 
+// goTest leaves the comparison test out: the list measures whether the scenario
+// tests are enough on their own.
 func goTest(dir, pkg string) (string, error) {
-	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", pkg)
+	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^TestCompare", pkg)
 }
 
 func run(dir string, args ...string) (string, error) {
