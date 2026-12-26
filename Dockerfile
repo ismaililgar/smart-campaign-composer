@@ -37,7 +37,7 @@ CMD ["govulncheck", "./..."]
 FROM go-deps AS go-build
 RUN go build -trimpath -o /out/api ./cmd/api
 
-FROM alpine:3.22.8 AS api
+FROM alpine:3.25.1 AS api
 COPY --from=go-build /out/api /app/api
 COPY --from=web-build /src/web/dist /app/web
 ENV STATIC_DIR=/app/web
