@@ -17,6 +17,7 @@ import (
 
 	"campaign-composer/internal/db"
 	"campaign-composer/internal/httpapi"
+	"campaign-composer/internal/mockllm"
 	"campaign-composer/internal/seed"
 )
 
@@ -36,6 +37,12 @@ func run(ctx context.Context, getenv func(string) string, listen func() (net.Lis
 	if err != nil {
 		return err
 	}
+	// The mock is the only model there is so far.
+	return serve(ctx, s, httpapi.LLM{Client: mockllm.New(), Mock: true, Examples: mockllm.Examples}, listen)
+}
+
+// serve is run with the settings read and the model chosen.
+func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (net.Listener, error)) error {
 	pool, err := openDatabase(ctx, s)
 	if err != nil {
 		return err

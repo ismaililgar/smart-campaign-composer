@@ -24,9 +24,13 @@ type Store interface {
 	Ping(ctx context.Context) error
 }
 
-// New returns the handler of the api process. static holds the built web app.
-func New(store Store, static fs.FS) http.Handler {
+// New returns the handler of the api process. static holds the built web app,
+// and each of routes adds endpoints.
+func New(store Store, static fs.FS, routes ...func(*http.ServeMux)) http.Handler {
 	mux := http.NewServeMux()
+	for _, add := range routes {
+		add(mux)
+	}
 	// Liveness: the process answers. It deliberately ignores the database.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
