@@ -3,7 +3,10 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"campaign-composer/internal/segment"
 )
@@ -45,24 +48,73 @@ var (
 	ErrDamagedRule = errors.New("the stored rule is damaged")
 )
 
-var errStub = errors.New("campaigns are not implemented")
+// campaignColumns are read by scanCampaign in this order.
+const campaignColumns = `id, brief, state, message, attempt, created_at,
+	state = 'preparing' AND attempt_ends_at <= now()`
+
+func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
+	var c Campaign
+	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted}
+	err := row.Scan(append(columns, more...)...)
+	return c, err
+}
 
 // CreateCampaign stores a brief and starts its first attempt.
 func (s *Store) CreateCampaign(ctx context.Context, brief string) (Campaign, error) {
-	return Campaign{}, errStub
+	c, err := scanCampaign(s.pool.QueryRow(ctx,
+		"INSERT INTO campaigns (brief) VALUES ($1) RETURNING "+campaignColumns, brief))
+	if err != nil {
+		return Campaign{}, fmt.Errorf("create campaign: %w", err)
+	}
+	return c, nil
 }
 
-// Campaign returns the campaign with id.
+// Campaign returns the campaign with id. With ErrDamagedRule it returns the
+// campaign without a rule.
 func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
-	return Campaign{}, errStub
+	var rule []byte
+	c, err := scanCampaign(s.pool.QueryRow(ctx,
+		"SELECT "+campaignColumns+", rule FROM campaigns WHERE id = $1", id), &rule)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Campaign{}, ErrNoCampaign
+	case err != nil:
+		return Campaign{}, fmt.Errorf("read campaign %d: %w", id, err)
+	case c.State != Ready:
+		return c, nil
+	}
+	if c.Rule, err = decodeRule(rule); err != nil {
+		return c, fmt.Errorf("campaign %d: %w: %v", id, ErrDamagedRule, err)
+	}
+	return c, nil
 }
 
 // Campaigns returns every campaign, the newest first, without rules.
 func (s *Store) Campaigns(ctx context.Context) ([]Campaign, error) {
-	return nil, errStub
+	rows, err := s.pool.Query(ctx, "SELECT "+campaignColumns+" FROM campaigns ORDER BY id DESC")
+	if err != nil {
+		return nil, fmt.Errorf("list campaigns: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Campaign, error) { return scanCampaign(row) })
+	if err != nil {
+		return nil, fmt.Errorf("list campaigns: %w", err)
+	}
+	return list, nil
 }
 
 // FinishAttempt stores what an attempt of a campaign ended with.
 func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outcome) error {
-	return errStub
+	var rule []byte
+	if o.State == Ready {
+		var err error
+		if rule, err = encodeRule(o.Rule); err != nil {
+			return fmt.Errorf("finish campaign %d: %w", id, err)
+		}
+	}
+	_, err := s.pool.Exec(ctx, "UPDATE campaigns SET state = $2, rule = $3, message = $4 WHERE id = $1",
+		id, o.State, rule, o.Message)
+	if err != nil {
+		return fmt.Errorf("finish campaign %d: %w", id, err)
+	}
+	return nil
 }
