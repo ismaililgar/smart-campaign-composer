@@ -52,6 +52,8 @@ const (
 	Equal         Operator = "eq"
 	OnOrAfter     Operator = "on_or_after"
 	OnOrBefore    Operator = "on_or_before"
+	Ever          Operator = "ever"
+	Never         Operator = "never"
 )
 
 // Value is what a condition compares with: Cities, Number, a calendar.Date or
