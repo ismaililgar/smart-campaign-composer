@@ -110,8 +110,8 @@ func validValue(c Condition) bool {
 		cities, ok := c.Value.(Cities)
 		return ok && validCities(cities)
 	case c.Operator == InDates || c.Operator == NotInDates:
-		_, ok := c.Value.(DateRange)
-		return ok
+		r, ok := c.Value.(DateRange)
+		return ok && validRange(r)
 	case c.Operator == OnOrAfter || c.Operator == OnOrBefore:
 		day, ok := c.Value.(calendar.Date)
 		return ok && validDate(day)
@@ -149,6 +149,20 @@ func validCities(cities Cities) bool {
 func validDate(d calendar.Date) bool {
 	// time.Date rolls 30 February over to March, so a real day survives the trip.
 	return d.Year >= minYear && d.Year <= maxYear && calendar.Today(d.Start()) == d
+}
+
+// validRange reports whether r has at least one end, only real ends and, with
+// both, a first day that is not after the last.
+func validRange(r DateRange) bool {
+	for _, end := range []*calendar.Date{r.From, r.To} {
+		if end != nil && !validDate(*end) {
+			return false
+		}
+	}
+	if r.From != nil && r.To != nil {
+		return !r.From.Start().After(r.To.Start())
+	}
+	return r.From != nil || r.To != nil
 }
 
 // hasPeriod reports whether the field can be limited to recent orders.
