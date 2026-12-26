@@ -110,6 +110,8 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return b.total(c, "count(*)")
 	case segment.TotalSpent:
 		return b.total(c, "coalesce(sum(o.total_kurus), 0)")
+	case segment.LargestOrder:
+		return b.total(c, "coalesce(max(o.total_kurus), 0)")
 	}
 	return "FALSE"
 }
