@@ -26,7 +26,9 @@ func TestSeedDataIsUnchanged(t *testing.T) {
   got  %s
   want %s
 If you did not mean to change it, revert the change to the generator.
-If you did, set wantFingerprint to the new value in the same commit; existing
-installations keep the old data until "docker compose down -v".`, got, wantFingerprint)
+If you did, do not edit the value along with the generator: with the user's
+approval, set wantFingerprint to the new value in a separate "test:" commit
+before the generator change (CLAUDE.md, "TDD"). Existing installations keep the
+old data until "docker compose down -v".`, got, wantFingerprint)
 	}
 }
