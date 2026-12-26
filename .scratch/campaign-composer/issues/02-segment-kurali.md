@@ -155,3 +155,4 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
   - 44: `Root()`'tan dönen ağacı değiştirmek kuralı değiştirmez (`69be919`).
 - **Tasarıma ek:** `Rule.Root() (Group, bool)`. `internal/db` kapalı ağacı bununla okur; kopya döner, `Rule{}` için `false` verir.
 - **Doğrulama:** 32 `Red-Test` commit'inin hepsi ayrı kopyada beklenen assertion ile kaldı, ardından gelen kodla geçti. `Test-Change-Approved` satırı yok. Altı kuralın sayıları 5.000 kişilik seed'de bağımsız bir Go hesabıyla aynı çıktı (geçici test, commit'lenmedi).
+- **Kullanıcının önceliği:** Kullanıcı 43 ve 44'ün kapsamının ayrıntılı açıklanmasını istedi ve doğrulanmış kuralın dışarıdan değiştirilememesinin çok önemli olduğunu belirtti. AI bunun üzerine sınırı açıkça yazdı: koruma bellekteki `Rule` içindir. Veritabanından veya başka bir kaynaktan okunan kural yeniden `segment.New`'dan geçmelidir; bunun 03'e kabul ölçütü olarak eklenmesini önerdi.
