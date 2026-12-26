@@ -18,8 +18,8 @@ Ana session yönetir, kodu alt agent yazar, her ticket'ı kullanıcı onaylar.
 
 1. **Seçim:** Ana session, `.scratch/campaign-composer/issues/` altında bağımlılıkları `done` olan en küçük numaralı ticket'ı tek bir alt agent'a verir. Ticket'lar paralel uygulanmaz.
 2. **Uygulama:** Alt agent ticket'ı, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan ve davranışı değiştiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
-3. **Doğrulama:** Ana session rapora güvenmez: diff'i kendisi okur, `make test`'i kendisi çalıştırır ve kabul ölçütlerini tek tek kontrol eder. Kullanıcıya kısa bir anlatım ile bakması gereken 2-3 yeri dosya ve satır numarasıyla gösterir.
-4. **Kullanıcı incelemesi:** Kullanıcı bulgularını yazıp onaylamadan ticket `done` olmaz ve sıradakine geçilmez. Düzeltmeler yeni commit olur.
+3. **Doğrulama:** Ana session rapora güvenmez: diff'i kendisi okur, `make test`'i kendisi çalıştırır ve kabul ölçütlerini tek tek kontrol eder. Kullanıcıya yalnızca şunları verir: ticket'ın commit aralığı, değişen dosyaların tam listesi, test çıktısı ve uygulamanın nasıl deneneceği. Nereye bakılacağını önermez, kendi bulgularını ve endişelerini bu aşamada yalnızca "bulgum var" veya "bulgum yok" diye belirtir.
+4. **Kullanıcı incelemesi:** Nereye bakacağına kullanıcı karar verir ve bulgularını önce o yazar. Ana session kendi bulgularını, alt agent'ın kararlarını ve emin olmadığı yerleri ancak bundan sonra, eksiksiz açıklar. Kullanıcı onaylamadan ticket `done` olmaz ve sıradakine geçilmez. Düzeltmeler yeni commit olur.
 
 İnceleme derinliği:
 
