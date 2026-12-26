@@ -1,0 +1,95 @@
+// Package httpapi serves the JSON API, the health checks and the built web app.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+)
+
+// readyTimeout bounds the database check of /readyz.
+const readyTimeout = 2 * time.Second
+
+// Store is the data the handlers need.
+type Store interface {
+	CountPeople(ctx context.Context) (int, error)
+	Ping(ctx context.Context) error
+}
+
+// New returns the handler of the api process. static holds the built web app.
+func New(store Store, static fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	// Liveness: the process answers. It deliberately ignores the database.
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
+		defer cancel()
+		if err := store.Ping(ctx); err != nil {
+			log.Printf("readyz: %v", err)
+			writeError(w, http.StatusServiceUnavailable, "Veritabanına ulaşılamıyor.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /api/people/count", func(w http.ResponseWriter, r *http.Request) {
+		count, err := store.CountPeople(r.Context())
+		if err != nil {
+			log.Printf("count people: %v", err)
+			writeError(w, http.StatusInternalServerError, "Kişi sayısı okunamadı.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]int{"count": count})
+	})
+	// Unknown API paths must not fall through to the web app.
+	notFound := func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "Böyle bir uç nokta yok.")
+	}
+	mux.HandleFunc("/api", notFound)
+	mux.HandleFunc("/api/", notFound)
+	mux.Handle("/", app(static))
+	return mux
+}
+
+// app serves the built files and answers every other path with index.html, so
+// that the router of the web app can handle it.
+func app(static fs.FS) http.HandlerFunc {
+	files := http.FileServerFS(static)
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if info, err := fs.Stat(static, name); err == nil && !info.IsDir() && name != "index.html" {
+			files.ServeHTTP(w, r)
+			return
+		}
+		// A missing asset is an error, not a page of the app.
+		if name == "assets" || strings.HasPrefix(name, "assets/") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, static, "index.html")
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		log.Printf("write response: %v", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
