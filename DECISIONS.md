@@ -274,7 +274,7 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Alternatif:** Tüm Unicode harfleri (`unicode.IsLetter` ve `[[:alpha:]]`).
 - **Neden:** PostgreSQL'in harf tanımı locale'e bağlıdır ve Go'nunkiyle aynı değildir; iki kontrolün aynı sonucu vermesi gerekiyor.
 - **Sınırlama:** Kiril, Arap vb. alfabelerle yazılmış adlar ve ayrık aksanlı (NFD) yazımlar reddedilir.
-- **Kullanıcı gerekçeyle kabul etti:** İki öneri de AI'dan geldi. En az bir harf zorunluluğunu, testlerde hata izlenimi yaratmaması için; Latin sınırını, gereksiz karmaşıklık yaratmamak için ve "şimdilik" kaydıyla kabul etti.
+- **Kullanıcı gerekçeyle kabul etti:** İki öneri de AI'dan geldi. En az bir harf zorunluluğunu, ad ve soyad boş olamayacağı için kabul etti; kural yalnızca seed için değil, her kişi için geçerlidir. (İlk gerekçesi testlerde hata izlenimi yaratmamasıydı; kaydı gözden geçirince zayıf bulup değiştirdi.) Latin sınırını, gereksiz karmaşıklık yaratmamak için ve "şimdilik" kaydıyla kabul etti.
 
 ## Seed: referans gün ve kurulum zamanı
 

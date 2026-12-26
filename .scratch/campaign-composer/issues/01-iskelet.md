@@ -47,7 +47,7 @@ Bilerek test edilmeyenler: `001`'den `002`'ye yükseltme (elle doğrulandı), `O
 
 **Kullanıcının gerekçeyle kabul ettiği AI önerileri**
 
-- Adda en az bir harf zorunlu (`8888055`): testlerde hata izlenimi yaratmaması için.
+- Adda en az bir harf zorunlu (`8888055`): ad ve soyad boş olamaz; yalnızca boşluk veya noktalama da boş sayılır.
 - Harf tanımı şimdilik Latin alfabesiyle sınırlı: gereksiz karmaşıklık yaratmamak için.
 - `npm audit` bulguları, uygulamanın çalışmasını engellemediği için sınırlama olarak bırakıldı (`22005d7`).
 
