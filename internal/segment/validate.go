@@ -126,7 +126,7 @@ func validValue(c Condition) bool {
 	switch {
 	case !ok:
 		return false
-	case c.Field == OrderCount:
+	case c.Field == OrderCount, c.Field == CartCount:
 		return n >= 0 && n <= maxOrders
 	case c.Field == TotalSpent, c.Field == LargestOrder:
 		return n >= 0 && n <= maxKurus
@@ -173,5 +173,5 @@ func validRange(r DateRange) bool {
 
 // hasPeriod reports whether the field can be limited to recent orders.
 func hasPeriod(f Field) bool {
-	return f == OrderCount || f == TotalSpent || f == LargestOrder
+	return f == OrderCount || f == TotalSpent || f == LargestOrder || f == CartCount
 }
