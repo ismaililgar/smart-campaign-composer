@@ -3,6 +3,7 @@ package db_test
 import (
 	"testing"
 
+	"campaign-composer/internal/db"
 	"campaign-composer/internal/segment"
 )
 
@@ -32,5 +33,18 @@ func TestCountFollowsTheNesting(t *testing.T) {
 	}
 	if got := f.count(t, rule).Selected.Total; got != 1 {
 		t.Errorf("(A and B) or C: %d, want 1", got)
+	}
+}
+
+// Test 35: an or group does not let someone in without a permission.
+func TestCountAppliesPermissionToOrRules(t *testing.T) {
+	f := newFixture(t, customer{city: "Van", noSMS: true, noEmail: true}, customer{city: "İzmir"})
+	rule, err := segment.New(group(segment.Or, cities("Van"), cities("İzmir")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := db.ChannelCounts{SMS: 1, Email: 1, Total: 1}
+	if got := f.count(t, rule).Selected; got != want {
+		t.Errorf("selected %+v, want %+v", got, want)
 	}
 }
