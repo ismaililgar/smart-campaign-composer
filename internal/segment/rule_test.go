@@ -52,3 +52,28 @@ func TestRuleDoesNotFollowLaterChangesToItsTree(t *testing.T) {
 		t.Errorf("the rule changed:\n got  %+v\n want %+v", got, want)
 	}
 }
+
+// Changing what Root returns must not reach the rule: it was validated as is.
+func TestRuleDoesNotFollowChangesToItsRoot(t *testing.T) {
+	rule, err := segment.New(and(
+		cond(segment.City, segment.In, segment.Cities{"İzmir"}),
+		period(segment.OrderCount, segment.AtLeast, segment.Number(3), 30),
+		valid,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := rule.Describe()
+
+	root, ok := rule.Root()
+	if !ok {
+		t.Fatal("the rule has no root")
+	}
+	root.Children[0].(segment.Condition).Value.(segment.Cities)[0] = "Londra"
+	*root.Children[1].(segment.Condition).LastDays = 0
+	root.Children[2] = or()
+
+	if got := rule.Describe(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the rule changed:\n got  %+v\n want %+v", got, want)
+	}
+}
