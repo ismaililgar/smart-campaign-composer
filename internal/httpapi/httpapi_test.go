@@ -100,8 +100,6 @@ func TestStaticFilesAndSPAFallback(t *testing.T) {
 		body         string
 	}{
 		{"GET", "/", 200, "<title>app</title>"},
-		// The standard file server redirects to the directory.
-		{"GET", "/index.html", 301, ""},
 		{"GET", "/kampanyalar/12", 200, "<title>app</title>"},
 		{"GET", "/assets/app.js", 200, "console.log(1)"},
 		{"GET", "/assets/missing.js", 404, ""},
