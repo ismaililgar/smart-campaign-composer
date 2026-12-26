@@ -108,11 +108,12 @@ func New(root Group) (Rule, error) {
 }
 
 // Everyone returns the rule without conditions.
+// It is the only way to get one: New rejects an empty group.
 func Everyone() Rule {
-	return Rule{}
+	return Rule{root: &Group{Connective: And}}
 }
 
 // IsEveryone reports whether the rule has no conditions.
 func (r Rule) IsEveryone() bool {
-	return false
+	return r.root != nil && len(r.root.Children) == 0
 }

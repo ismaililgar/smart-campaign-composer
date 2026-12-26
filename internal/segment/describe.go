@@ -19,6 +19,9 @@ func (r Rule) Describe() Description {
 	if r.root == nil {
 		return Description{}
 	}
+	if r.IsEveryone() {
+		return Description{Text: "Herkes"}
+	}
 	return describeGroup(*r.root)
 }
 
