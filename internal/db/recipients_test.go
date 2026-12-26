@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"context"
 	"testing"
 
 	"campaign-composer/internal/db"
@@ -18,5 +19,14 @@ func TestCountAppliesPermissionPerChannel(t *testing.T) {
 		if got := f.count(t, rule).Selected; got != want {
 			t.Errorf("%s: selected %+v, want %+v", name, got, want)
 		}
+	}
+}
+
+// Test 37: the zero Rule is not a rule for everyone.
+func TestCountRefusesTheZeroRule(t *testing.T) {
+	f := newFixture(t, customer{})
+	got, err := f.store.CountRecipients(context.Background(), segment.Rule{}, now)
+	if err == nil || got != (db.RecipientCounts{}) {
+		t.Errorf("CountRecipients = %+v, %v; want no counts and an error", got, err)
 	}
 }
