@@ -1,6 +1,7 @@
 package segment_test
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -103,4 +104,27 @@ func TestDescribeRegistration(t *testing.T) {
 		{cond(segment.Registered, segment.InLastDays, segment.Number(90)), "Son 90 günde kayıt oldu"},
 		{cond(segment.Registered, segment.NotInLastDays, segment.Number(90)), "Son 90 günde kayıt olmadı"},
 	})
+}
+
+// Test 21.
+func TestDescribeKeepsTheNesting(t *testing.T) {
+	cart := cond(segment.CartAdded, segment.InLastDays, segment.Number(30))
+	bought := cond(segment.Purchased, segment.InLastDays, segment.Number(30))
+	city := cond(segment.City, segment.In, segment.Cities{"İzmir"})
+	rule, err := segment.New(and(cart, or(bought, and(city)), bought))
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := func(text string) segment.Description { return segment.Description{Text: text} }
+	want := segment.Description{Text: "Tümü sağlanmalı", Children: []segment.Description{
+		leaf("Son 30 günde sepete ürün ekledi"),
+		{Text: "En az biri sağlanmalı", Children: []segment.Description{
+			leaf("Son 30 günde alışveriş yaptı"),
+			{Text: "Tümü sağlanmalı", Children: []segment.Description{leaf("Şehir: İzmir")}},
+		}},
+		leaf("Son 30 günde alışveriş yaptı"),
+	}}
+	if got := rule.Describe(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
 }
