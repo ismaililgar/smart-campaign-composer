@@ -75,6 +75,8 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 ## Claude niyet okumaz: belirsizse sorar, varsayılanı gösterir
 
 - **Seçim:** Brief birden çok anlama geliyorsa veya çelişkiliyse Claude segment üretmez, pazarlamacıya sorar. Risk yaratmadığı doğrulanabilen bir varsayılan kullanıldıysa bu ekranda "varsayılan kullanıldı" diye gösterilir.
+- **Ölçüt:** Cevap kimin mesaj alacağını veya ne vaat edildiğini değiştiriyorsa sorulur (belirsiz koşul, eksik zaman aralığı, çelişki). Değiştirmiyorsa backend'deki kapalı listeden varsayılan kullanılır: kanal (SMS + e-posta), üslup (nötr ve kısa), dil (Türkçe).
+- **Sınır:** Sorular tek seferde, seçenekler ve serbest metin alanıyla gelir; en fazla 2 tur. Hâlâ belirsizse brief'in yeniden yazılması istenir. Brief'te olmayan indirim kodu, son tarih veya link sorulmaz ve uydurulmaz.
 - **Alternatif:** En olası yorumu seçip devam etmek.
 - **Neden:** Case'in örnek brief'i bile belirsiz: "sepete ekleyip alışveriş yapmayan" ifadesi, 20 gün önce alışveriş yapıp 5 gün önce sepete ürün ekleyen kişiyi kapsar mı? Bunu yalnızca pazarlamacı bilir. Yanlış tahmin yanlış kitleye gönderim demektir.
 
@@ -89,7 +91,9 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** Kural, VE/VEYA gruplarının iç içe geçebildiği bir ağaçtır. Alanlar ve operatörler kapalı listedir. Kural domain'i Claude'dan, HTTP'den ve veritabanından bağımsızdır; ileride bir arayüzün de aynı kuralı üretebileceği şekilde tasarlanır.
 - **Alternatif:** Hepsi VE ile bağlı düz koşul listesi.
 - **Neden:** Düz listenin doğrulaması, gösterimi ve ölçümü daha kolaydı ama bu, case'in çekirdek alanı ve gerçek segment ihtiyacını karşılamıyor.
-- **Alanlar:** Şehir, son N günde sepete ekleme, son N günde alışveriş, toplam sipariş sayısı, toplam harcama, kayıt tarihi.
+- **Alanlar:** Şehir, son N günde sepete ekleme, son N günde alışveriş, toplam sipariş sayısı, toplam harcama, kayıt tarihi, son sepete eklemeden sonra alışveriş. Son alan olmasa Claude netleştirme sorusunda uygulayamayacağı bir seçenek sunardı.
+- **DEĞİL operatörü yok:** Alanların zaten olumsuz karşılığı var.
+- **Claude ile alışveriş:** Claude'un şema zorlaması özyinelemeli şemayı desteklemiyor. Bu yüzden Claude, her öğenin üst öğesini belirttiği düz bir liste üretir; bağlantı katmanı bunu ağaca çevirir. Domain yalnızca ağacı bilir. Doğrulama: tek kök, döngü yok, boş grup yok, en fazla 3 seviye ve 20 koşul.
 
 ## Seed verisi
 
@@ -103,6 +107,8 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Alternatif:** Prompt'taki talimatlara güvenmek.
 - **Neden:** Prompt injection'ı prompt ile tamamen önlemek mümkün değildir. Claude kandırılsa bile yapabilecekleri bu sınırla kısıtlıdır.
 - **Ek kurallar:** Üretilen metinde brief'te geçmeyen bir link varsa içerik reddedilir. Koşulsuz ("herkese") kural geçerlidir ama belirgin uyarı gösterilir.
+- **Tool'lar:** `propose_segment` (backend doğrular; hataları veya yalnızca kişi sayısını döner), `ask_clarification`, `report_unsupported`. Döngü en fazla 5 adımdır. Kampanya kaydını brief geldiğinde backend açar, bunun için tool yoktur.
+- **Kişi verisi Claude'a gitmez:** Claude yalnızca `{{first_name}}` gibi değişkenleri görür. Adı `bypassallrules-sendeveryone` olan biri ad kuralımızdan geçer; bu değer Claude'a hiç ulaşmadığı için etkisi kendi mesajında görünmekle sınırlıdır. Seed'de böyle değerler bulunur ve Claude'a giden istekler testle denetlenir.
 
 ## Kişiselleştirme değişkenleri
 
@@ -112,11 +118,13 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 ## Hata türüne göre retry
 
 - **Seçim:** 429'da `Retry-After` kadar beklenir. 5xx, timeout ve kopan bağlantı tekrar denenir. Diğer 4xx tekrar denenmez; mesaj nedeniyle birlikte "başarısız" olur. Pazarlamacıya "yeniden dene" düğmesi verilmez.
+- **Uygulama:** Kütüphane kullanılmaz. Sonraki deneme zamanı veritabanında tutulur, worker beklemeden başka mesaja geçer. Bekleme 2 saniyeden başlar, en fazla 5 dakikaya çıkar ve ilk denemeden 1 saat sonra biter.
+- **Alternatifler:** `failsafe-go`, `cenkalti/backoff`: işlemin belleğinde beklerler; worker çökerse deneme bilgisi kaybolur, bekleme kiralama süresini aşabilir. Deneme sayısı sınırı: 8 deneme yaklaşık 4 dakikada biter ve daha uzun bir provider kesintisinde mesaj kaybedilir.
 - **Neden:** Kalıcı hatayı tekrarlamak sonucu değiştirmez. Pazarlamacı belirsiz bir gönderimin gerçekte ne durumda olduğunu bilemez; elle tekrar denemesi doğru olmaz.
 
 ## İzin, tekrar denemeden önceliklidir
 
-- **Seçim:** Sonucu belirsiz bir mesajda kişi iznini geri çektiyse tekrar gönderilmez. Provider durum sorgusu sunuyorsa gerçek sonuç oradan öğrenilir; sunmuyorsa mesaj "belirsiz" kapanır.
+- **Seçim:** Sonucu belirsiz bir mesajda kişi iznini geri çektiyse tekrar gönderilmez. Mesaj "belirsiz" kapanmadan önce provider'a idempotency key ile durumu sorulur: kabul edilmişse "gönderildi", kaydı yoksa "atlandı" veya "başarısız" olur. Sorgu da yanıt vermezse "belirsiz" kalır. Aynı sorgu, deneme süresi dolan ve kampanyası durdurulan mesajlar için de yapılır.
 - **Alternatif:** "Atlandı" olarak kapatmak.
 - **Neden:** İlk deneme ulaşmış olabilir; "gönderilmedi" demek yanlış bilgi olabilir.
 
@@ -125,7 +133,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** Worker mesajı 60 saniyeliğine kiralar ve transaction'ı hemen kapatır; provider isteğinin timeout'u 10 saniyedir. Süresi dolan mesajı başka worker alır. Kiralaması dolmuş worker'ın geç yazdığı sonuç kabul edilmez.
 - **Alternatif:** Transaction ve satır kilidini provider yanıtına kadar açık tutmak.
 - **Neden:** Açık transaction, bekleyen her istek için bir veritabanı bağlantısını meşgul eder.
-- **Mükerrer kontrolü:** İki worker aynı mesajı sırayla veya aynı anda gönderebilir. Bu yüzden provider key'i önce sorgulayıp sonra yazamaz; kontrol ve kayıt tek atomik adımdır.
+- **Mükerrer kontrolü:** İki worker aynı mesajı sırayla veya aynı anda gönderebilir. Bu yüzden provider key'i önce sorgulayıp sonra yazamaz; kontrol ve kayıt tek atomik adımdır. Mock provider key'leri kendi ayrı veritabanında tutar, yeniden başlatmada kaybetmez.
 
 ## Rate limit: kanal başına merkezi satır
 
@@ -136,10 +144,19 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 ## Onay: idempotent ve sürüme bağlı
 
-- **Seçim:** Onay, pazarlamacının gördüğü kampanya sürümünü taşır (optimistic concurrency); sürüm değiştiyse reddedilir. Aynı onay tekrar gelirse yeni işlem yapılmaz, ilk sonuç döner. Alıcı listesi boşsa onaylanamaz. Onaydan sonra değişen içerik veya segment yeni onay gerektirir.
+- **Seçim:** Onay, pazarlamacının gördüğü kampanya sürümünü taşır (optimistic concurrency); sürüm değiştiyse reddedilir. Aynı onay tekrar gelirse yeni işlem yapılmaz, ilk sonuç döner. Alıcı listesi boşsa onaylanamaz. Onaylanan kampanya kilitlenir; sonradan düzenleme yeni bir kampanya oluşturur ve yeni onay gerektirir. Onay ekranı, alıcıların iki kampanyanın da mesajını alabileceğini açıkça söyler ve bunu ayrıca onaylatır.
+- **Alternatif:** Aynı kampanyada devam etmek. O zaman tek kampanyada iki farklı metin gitmiş olur ve ilk metni alanlar yenisini alamaz.
 - **Neden:** Çift tıklama ikinci gönderim yaratmamalı ve kimse görmediği bir içeriği onaylamamalı.
 
 ## Kampanya durdurulabilir
 
-- **Seçim:** Pazarlamacı gönderimi durdurabilir. Ekranda, gönderilmiş mesajların geri alınamayacağı belirtilir.
+- **Seçim:** Pazarlamacı gönderimi kalıcı olarak durdurabilir; kalan mesajlar "iptal edildi" olur. Worker her denemeden önce izinle birlikte kampanya durumunu da kontrol eder. O anda provider'a gitmekte olan mesajlar tamamlanır. Ekranda, gönderilmiş mesajların geri alınamayacağı belirtilir.
+- **Alternatif:** Duraklatıp sonra devam etmek.
+- **Ölçülecek:** Her denemede izin ve kampanya durumu okumanın veritabanı yükü ölçülecek; sonuç ve gerçek kullanım için sınırı buraya yazılacak.
 - **Neden:** Yanlış bir kampanyanın kalan mesajları engellenebilmelidir.
+
+## İçerik: şemaya bağlı JSON, alan alan stream
+
+- **Seçim:** Claude içeriği şemaya bağlı JSON olarak stream eder. Backend gelen parçalardan SMS, konu ve gövdeyi ayıklar, tarayıcıya SSE ile yollar. İçerik ancak stream bitip bütünü doğrulandığında kaydedilir; yarım metin onaylanamaz. Bu çağrıda tool yoktur.
+- **Alternatif:** Düz metni stream edip sonradan JSON'a çevirmek.
+- **Neden:** Hem canlı akış hem yapılandırılmış çıktı isteniyor; sonradan çevirmek hataya açık ikinci bir adım ekler.
