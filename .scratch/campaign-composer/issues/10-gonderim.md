@@ -15,3 +15,4 @@
 - [ ] Her deneme zamanı, sonucu ve nedeniyle kaydedilir
 - [ ] Kapanma sinyalinde worker yeni iş almaz, elindekini bitirir
 - [ ] Tüm mesajlar son duruma ulaşınca kampanya tamamlanır
+- [ ] Mutasyon listesi bu ticket'ın kurallarıyla genişletilir ve `make test-mutation` geçer

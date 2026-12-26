@@ -12,3 +12,4 @@
 - [ ] Dilimini kaçıran worker yeni dilim alır; biriken dilimler ani yüklenme yaratmaz
 - [ ] Test sırasında worker eklemek ve öldürmek sınırı bozmaz
 - [ ] Dilim aralığı ölçümle seçilir; değer, ölçüm ve ulaşılan hız `DECISIONS.md`'ye yazılır
+- [ ] Mutasyon listesi bu ticket'ın kurallarıyla genişletilir ve `make test-mutation` geçer

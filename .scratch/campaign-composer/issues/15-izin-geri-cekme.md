@@ -12,3 +12,4 @@
 - [ ] Bir kanalın iznini çekmek diğer kanalın mesajını etkilemez
 - [ ] Seçilecek kişi kalmadığında anlaşılır mesaj görünür
 - [ ] Kişi arama, düzenleme ve izni geri verme yoktur
+- [ ] Mutasyon listesi bu ticket'ın kurallarıyla genişletilir ve `make test-mutation` geçer

@@ -15,3 +15,4 @@
 - [ ] Kabul edilip bağlantısı kopan mesaj tekrar denenir ve provider tek iletim kaydeder
 - [ ] Sonucu bilinmeyen mesajda izin çekilirse tekrar gönderilmez; durum sorgulanır. Kabul edilmişse "gönderildi", kayıt yoksa "atlandı", yanıt yoksa "belirsiz" olur
 - [ ] Deneme süresi dolan sonucu bilinmeyen mesaj da kapanmadan önce sorgulanır
+- [ ] Mutasyon listesi bu ticket'ın kurallarıyla genişletilir ve `make test-mutation` geçer

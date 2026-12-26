@@ -91,6 +91,8 @@ Her session ve alt agent için, bütün geliştirme boyunca geçerlidir. İstisn
 
 `.githooks/commit-msg` 2-4'teki commit düzenini zorunlu kılar; `.claude/hooks/tdd-guard.sh` Claude'un bunu atlamasını engeller. Claude Code session'ı açılırken git hook'u kendisi etkinleşir; elle: `git config core.hooksPath .githooks`. Hook'un testi: `.githooks/test.sh`. Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez; bunları 6. adım denetler.
 
+**Kapsamın yeterliliği:** Test kapsamı tek bir örnek brief'e göre kurulmaz. Sonlu listeler (alanlar, operatörler, durumlar) örneklenmez, tamamı denenir. Segment kuralı kodunu değiştiren işlerde ve 08, 10, 11, 12, 15'te mutasyon listesi de genişletilir; ana session incelemede `make test-mutation`'ı çalıştırır, yakalanmayan hata kalmadan ticket kullanıcıya sunulmaz.
+
 ### Karar ve yön değişikliği kaydı
 
 - Kullanıcı bir AI önerisini reddettiğinde, gerekçesini söyleyerek kabul ettiğinde, incelemede hata bulduğunda veya kendi kararıyla yön değiştirdiğinde bu, ilgili kayda yazılır: teknik ve süreç kararları `DECISIONS.md`'ye, ticket'a özgü inceleme bulguları ticket'ın `## Comments` bölümüne.

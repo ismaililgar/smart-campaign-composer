@@ -241,10 +241,11 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Neden:** Davranış ekranda gösterilebilmeli, ama kişi yönetimi case kapsamında değil.
 - **Kullanıcı AI önerisini reddetti:** AI yalnızca bir API endpoint'i önerdi. Kullanıcı, iznin geri çekildiğinin ve kişinin gönderim almadığının ekranda doğrulanabilmesini istedi. İki senaryoya ayırmayı AI önerdi.
 
-## Test stratejisi: senaryo testleri ve kaos testi
+## Test stratejisi: senaryo, karşılaştırma ve kaos testi
 
-- **Seçim:** İki katman, hepsi Docker içinde.
-  - **Senaryo testleri:** Rastgelelik yoktur, her durum açıkça seçilir. Go birim testleri, gerçek PostgreSQL ile entegrasyon testleri, Vue bileşen testleri ve tek bir Playwright akışı.
+- **Seçim:** Üç katman, hepsi Docker içinde. Testlerin geçmesi kapsamın yeterli olduğunu göstermez; bunu `make test-mutation` ölçer (bkz. "Mutasyon testi").
+  - **Senaryo testleri:** Sonuç her çalıştırmada aynıdır. Beklenti gereksinimden gelir ve durumlar açıkça seçilir. Sonlu listeler (alanlar, operatörler, durumlar) örneklenmez, tamamı denenir. Go birim testleri, gerçek PostgreSQL ile entegrasyon testleri, Vue bileşen testleri ve tek bir Playwright akışı.
+  - **Karşılaştırma testi:** Birleşimleri elle sayılamayacak kadar çok olan saf hesaplarda (segment kuralı) girdiler sabit tohumla üretilir ve bağımsız bir hesapla karşılaştırılır. Bulduğu hata senaryo testine dönüşür.
   - **Kaos testi:** Birden fazla worker, rastgele provider hataları, öldürülen worker'lar ve geri çekilen izinler. `make test` sabit bir tohumla, `make test-chaos` farklı tohumlarla çok tur çalıştırır. Hata bulan tohum yazdırılır ve kalıcı teste eklenir.
 - **Alternatif:** Yalnızca senaryo testleri.
 - **Neden:** Elle yazılan senaryolar aklımıza gelen durumları dener; eşzamanlılık hataları çoğu zaman beklenmeyen birleşimlerde çıkar.
@@ -267,6 +268,8 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - Kalan test yeniden çalıştırılıp geçti sayılmaz; her kalış incelenir. Süreçlerin sırası tam tekrarlanamadığı için aynı tohum hatayı her zaman üretmeyebilir.
 - Eval, hız ve veritabanı yükü ölçümleri kaos testinden ayrı, rastgele hatalar kapalıyken yapılır.
 - **Kullanıcı AI önerisini reddetti:** AI testlerde rastgeleliğin tamamen kapalı olmasını önerdi. Kullanıcı bunun uç durumları kaçırabileceğini söyledi; kaos testi bunun üzerine eklendi. Rastgeleliğin ölçümü bozmamasını ve her koşulda geçerli kuralları da kullanıcı şart koştu.
+- **Ticket 02'de değişti:** Senaryo testleri için ilk karar "rastgelelik yoktur, her durum açıkça seçilir"di. Durumları seçen ve kodu yazan aynı varsayımlara sahip olduğu için onaylı testlerin hepsi geçerken 87 boşluk kaldı. Çoğunu rastgelelik değil, sonlu listelerin tamamını denemek kapatır.
+- **Kullanıcı yön verdi:** Testlerin tek bir brief'e uyarlandığını fark etti ve ilk karardan bir ders çıkıp çıkmadığını sordu. Yeni metni AI önerdi, kullanıcı onayladı.
 
 ## Ad ve soyadda "harf": Latin alfabesi
 
@@ -340,6 +343,7 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Seçim:** Koda bilerek hata ekleyen, listesi repoda duran ayrı bir komut. Testlerin yakalamadığı hata veya koda artık uymayan liste satırı komutu başarısız yapar.
 - **Neden:** Ticket 02'de bütün testler geçerken, alan ve operatörlere göre eklenen 161 hatadan yalnızca 73'ü yakalandı. Testler büyük ölçüde "son 30 gün" örneğine göre kurulmuştu.
 - **Alternatifler:** Tek seferlik deneme: boşluklar yeni alan eklendikçe geri gelir. Hazır araç: Go işleçlerini değiştirir, SQL metnindeki ve alan-operatör tablosundaki hataları üretmez.
+- **Genişleme:** Liste, hatanın pahalı olduğu ticket'larda büyür: 08, 10, 11, 12 ve 15. Ekran ve metin ticket'larında bedeli faydasını aşar.
 - **Bedel:** Kod değiştikçe liste de güncellenir. `make test`'i yavaşlatmamak için ayrı çalışır.
 - **Kullanıcı yön verdi:** Testlerin tek bir brief'e aşırı uyarlanmaması gerektiğini söyledi, alan ve operatörlere göre mutasyon testleri istedi ve kalıcı olmasına karar verdi. Ayrı komutu AI önerdi.
 

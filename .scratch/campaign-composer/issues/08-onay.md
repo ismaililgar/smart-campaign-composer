@@ -15,3 +15,4 @@
 - [ ] İzni olmayan kişi için o kanalda mesaj oluşmaz
 - [ ] Onaylanan kampanya değiştirilemez
 - [ ] Onay sonucunda kanal bazında alıcı sayısı gösterilir
+- [ ] Mutasyon listesi bu ticket'ın kurallarıyla genişletilir ve `make test-mutation` geçer
