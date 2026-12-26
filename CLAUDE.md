@@ -18,8 +18,10 @@ Uç noktalar: `/healthz`, `/readyz`, `/api/people/count`.
 ```
 cmd/api/            api süreci: migration + seed, HTTP sunucusu
 internal/person/    Kişi kuralları (ad, soyad, 81 il); persontest/ Go ve DB'nin ortak örnekleri
+internal/calendar/  Türkiye takvim günü
+internal/segment/   Segment kuralı: ağaç, doğrulama, Türkçe açıklama (Claude, HTTP ve DB bilmez)
 internal/seed/      referans günden 5.000 sahte Kişi üreten saf kod
-internal/db/        migrations/*.sql, kurulum (tek transaction), sorgular; dbtest/ test veritabanı
+internal/db/        migrations/*.sql, kurulum (tek transaction), sorgular, kuraldan SQL; dbtest/ test veritabanı
 internal/httpapi/   JSON uçları, health check'ler, derlenmiş Vue'nun sunumu
 web/                Vue 3 + TypeScript + Vite + Vue Router
 compose.yaml        geliştirme ortamı
