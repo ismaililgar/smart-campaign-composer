@@ -163,7 +163,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 ## Model ve mock LLM
 
-- **Seçim:** Varsayılan model Claude Sonnet 5.6 (`claude-sonnet-5-6`), `ANTHROPIC_MODEL` ile değiştirilebilir. API key yoksa mock LLM çalışır ve ekranda belirtilir. Key varken Claude hata verirse mock'a düşülmez; hata ve "tekrar dene" gösterilir.
+- **Seçim:** Varsayılan model Claude Sonnet 5.6 (`claude-sonnet-5-6`), `ANTHROPIC_MODEL` ile değiştirilebilir. API key yoksa mock LLM çalışır ve ekranda belirtilir. Mock yalnızca bilinen kalıpları (şehir, gün, sepet, alışveriş, sipariş, harcama, indirim oranı) tanır; tanımadığı brief için segment uydurmaz, örnekleri gösterir. Key varken Claude hata verirse mock'a düşülmez; hata ve "tekrar dene" gösterilir.
 - **Alternatif:** Claude Opus 5.6.
 - **Neden:** Sonnet'in token fiyatı Opus'un yarısı; gerçek API denemeleri için bütçe 15 $. Sessizce mock'a düşmek, sahte çıktıyı gerçekmiş gibi onaylatabilirdi.
 
