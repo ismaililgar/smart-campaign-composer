@@ -1,6 +1,9 @@
 package segment_test
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,4 +53,51 @@ func TestNewAcceptsEveryFieldAndOperator(t *testing.T) {
 			t.Errorf("%s %s %v (period %v): %v", c.Field, c.Operator, c.Value, c.LastDays != nil, err)
 		}
 	}
+}
+
+// violations returns the "path code" of every violation New reports.
+func violations(t *testing.T, root segment.Group) []string {
+	t.Helper()
+	_, err := segment.New(root)
+	if err == nil {
+		return nil
+	}
+	var all segment.Violations
+	if !errors.As(err, &all) {
+		t.Fatalf("got %T %v, want segment.Violations", err, err)
+	}
+	var got []string
+	for _, v := range all {
+		got = append(got, fmt.Sprint(v.Path, " ", v.Code))
+	}
+	return got
+}
+
+type invalidCase struct {
+	name string
+	root segment.Group
+	want []string // "[path] code"
+}
+
+func checkInvalid(t *testing.T, cases []invalidCase) {
+	t.Helper()
+	for _, c := range cases {
+		if got := violations(t, c.root); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+var valid = cond(segment.Purchased, segment.InLastDays, segment.Number(30))
+
+// Test 4.
+func TestNewRejectsBrokenStructure(t *testing.T) {
+	checkInvalid(t, []invalidCase{
+		{"empty root", and(), []string{"[] empty_group"}},
+		{"empty inner group", and(valid, or()), []string{"[1] empty_group"}},
+		{"unknown connective", and(segment.Group{Connective: "xor", Children: []segment.Node{valid}}), []string{"[0] unknown_connective"}},
+		{"no connective", segment.Group{Children: []segment.Node{valid}}, []string{"[] unknown_connective"}},
+		{"nil node", and(valid, nil), []string{"[1] invalid_node"}},
+		{"pointer node", and(&valid), []string{"[0] invalid_node"}},
+	})
 }
