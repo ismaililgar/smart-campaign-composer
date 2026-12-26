@@ -37,6 +37,18 @@ func (b *sqlBuilder) since(n int) string {
 	return b.arg(b.today.AddDays(-n).Start())
 }
 
+// during limits the column at to the days of r, both ends included.
+func (b *sqlBuilder) during(at string, r segment.DateRange) string {
+	var sql string
+	if r.From != nil {
+		sql += " AND " + at + " >= " + b.arg(r.From.Start())
+	}
+	if r.To != nil {
+		sql += " AND " + at + " < " + b.arg(r.To.AddDays(1).Start())
+	}
+	return sql
+}
+
 func (b *sqlBuilder) group(g segment.Group) string {
 	if len(g.Children) == 0 {
 		return "TRUE" // only the rule that targets everyone has an empty group
@@ -64,7 +76,9 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return negateIf(c.Operator == segment.NotIn, in)
 	case segment.CartAdded:
 		if c.Operator == segment.InDates || c.Operator == segment.NotInDates {
-			return "FALSE" // not counted yet
+			added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id" +
+				b.during("c.added_at", c.Value.(segment.DateRange)) + ")"
+			return negateIf(c.Operator == segment.NotInDates, added)
 		}
 		if c.Operator == segment.Ever || c.Operator == segment.Never {
 			added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id)"
@@ -73,7 +87,9 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return b.lastDays(c, "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id AND c.added_at >= %s)")
 	case segment.Purchased:
 		if c.Operator == segment.InDates || c.Operator == segment.NotInDates {
-			return "FALSE" // not counted yet
+			ordered := "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id" +
+				b.during("o.ordered_at", c.Value.(segment.DateRange)) + ")"
+			return negateIf(c.Operator == segment.NotInDates, ordered)
 		}
 		return b.lastDays(c, "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s)")
 	case segment.Registered:
