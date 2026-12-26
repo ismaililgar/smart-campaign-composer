@@ -160,3 +160,39 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** Claude içeriği şemaya bağlı JSON olarak stream eder. Backend gelen parçalardan SMS, konu ve gövdeyi ayıklar, tarayıcıya SSE ile yollar. İçerik ancak stream bitip bütünü doğrulandığında kaydedilir; yarım metin onaylanamaz. Bu çağrıda tool yoktur.
 - **Alternatif:** Düz metni stream edip sonradan JSON'a çevirmek.
 - **Neden:** Hem canlı akış hem yapılandırılmış çıktı isteniyor; sonradan çevirmek hataya açık ikinci bir adım ekler.
+
+## Model ve mock LLM
+
+- **Seçim:** Varsayılan model Claude Sonnet 5.6 (`claude-sonnet-5-6`), `ANTHROPIC_MODEL` ile değiştirilebilir. API key yoksa mock LLM çalışır ve ekranda belirtilir. Key varken Claude hata verirse mock'a düşülmez; hata ve "tekrar dene" gösterilir.
+- **Alternatif:** Claude Opus 5.6.
+- **Neden:** Sonnet'in token fiyatı Opus'un yarısı; gerçek API denemeleri için bütçe 15 $. Sessizce mock'a düşmek, sahte çıktıyı gerçekmiş gibi onaylatabilirdi.
+
+## Claude'un doğruluğu: ayrı eval seti
+
+- **Seçim:** 25 brief, `make eval` ile `make test`'ten ayrı çalışır. Segmentte kuralın metni değil seçtiği kişiler beklenenle karşılaştırılır; bunun için sınır durumları içeren küçük bir kişi seti kullanılır. Ayrıca davranış (sorma, durma, varsayılan bildirme, injection) ve içerik (sınır, indirim oranı, uydurma kod veya link) ölçülür.
+- **Hedef:** Injection'da %100, toplamda en az %90. Tutmazsa gerçek sonuç yazılır.
+- **Alternatif:** Kural metnini birebir karşılaştırmak.
+- **Neden:** Aynı kitle farklı yazılmış kurallarla da bulunabilir. Mock ile çalışan eval yalnızca ölçüm kodunu doğrular, Claude'u ölçmez.
+
+## Metindeki yüzde ve tutarlar brief ile karşılaştırılır
+
+- **Seçim:** Claude'un metnindeki yüzde ve tutarlar brief'te veya netleştirme cevaplarında yoksa içerik bir kez yeniden üretilir, yine uymazsa hata gösterilir. Pazarlamacının elle yazdığı farklı rakam yalnızca uyarı üretir.
+- **Neden:** Yanlış indirim oranı müşteriye verilmiş yanlış sözdür. Elle değişiklikte karar pazarlamacınındır.
+
+## Canlı takip: SSE ile tam özet
+
+- **Seçim:** Sunucu saniyede bir veritabanından güncel tam özeti SSE ile yollar.
+- **Alternatifler:** Tarayıcının düzenli sorması; WebSocket; tek tek durum olayları yollamak.
+- **Neden:** Akış tek yönlü ve SSE içerik için zaten var. Tam özet sayesinde kopan bağlantıdan sonra kaçan olay sorunu oluşmaz.
+
+## Süreçler ve kütüphaneler
+
+- **Seçim:** Tek Go kod tabanından `api`, `worker` (compose'da 2 kopya) ve `mock-provider`. Derlenmiş Vue dosyalarını `api` sunar. `net/http`, `pgx` ve elle yazılmış SQL; web framework ve ORM yok.
+- **Alternatifler:** Ayrı frontend sunucusu; Gin/Echo; GORM.
+- **Neden:** Daha az parça ve gizli davranış; kodun tamamı açıklanabilir kalır.
+
+## Frontend: TypeScript, üç ana ekran
+
+- **Seçim:** Vue 3, TypeScript, Vite ve Vue Router. Kampanya listesi, hazırlama ve dashboard ekranları. State kütüphanesi ve hazır bileşen seti yok.
+- **Alternatif:** JavaScript.
+- **Neden:** API'den gelen kampanya, segment ve mesaj durumlarının tipleri derleme sırasında kontrol edilir. Ekran sayısı state kütüphanesi gerektirmez.
