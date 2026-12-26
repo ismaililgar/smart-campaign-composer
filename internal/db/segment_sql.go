@@ -65,7 +65,11 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 	case segment.Registered:
 		return b.lastDays(c, "p.registered_at >= %s")
 	case segment.PurchasedAfterLastCart:
-		return "NOT " + orderedAfterLastCart
+		if c.Operator == segment.Yes {
+			return orderedAfterLastCart // false without a cart: max is NULL
+		}
+		// Someone who never filled a cart is neither yes nor no.
+		return "(EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id) AND NOT " + orderedAfterLastCart + ")"
 	}
 	return "FALSE"
 }
