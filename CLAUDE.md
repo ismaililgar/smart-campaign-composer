@@ -10,7 +10,7 @@ Host'ta yalnızca Docker ve `make` gerekir; Go ve Node container içinde çalı�
 | `docker compose down` | Durdurur; veri `pgdata` volume'unda kalır. |
 | `docker compose down -v` | Veriyi de siler; sonraki başlatmada seed o güne göre yeniden üretilir. |
 | `make test` | Vue tip kontrolü ve testleri, `go vet`, Go testleri (gerçek PostgreSQL ile). Kendi container, network ve image'larını sonunda siler; geliştirme veritabanına dokunmaz. |
-| `make test-mutation` | Koda bilerek tek tek hata ekler; Segment kuralı testleri birini yakalamazsa veya listedeki satır koda uymuyorsa kalır. `make test` ile aynı anda çalışabilir. |
+| `make test-mutation` | Koda bilerek tek tek hata ekler; Segment kuralı senaryo testleri (karşılaştırma testi hariç) birini yakalamazsa veya listedeki satır koda uymuyorsa kalır. `make test` ile aynı anda çalışabilir. |
 
 Uç noktalar: `/healthz`, `/readyz`, `/api/people/count`.
 
