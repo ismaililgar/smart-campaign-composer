@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Segment rule)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] The connection that serves requests uses a role that is not a superuser and cannot change the schema; a test shows that it is refused
 - [x] Migrations still run on startup with a single `docker compose up`, without `.env`. What an existing `pgdata` volume needs is tried and written in the README
@@ -92,3 +92,14 @@ The login of tests 1, 2, 6, 7, 8 and 14 belongs to the whole server, and `make t
   - All 183 npm packages are at least 7 days old. `vue-router` 5.7.6 brings 24 more packages than 5.7.7.
   - Not covered by an automated test: that `main.go` hands the right pool to the server. It was seen by hand (requests run as `campaign_app`). The user asked why this was not automated; test 14 was added.
   - A `DATABASE_URL` without a password is accepted; the app then starts but `/readyz` stays at 503.
+- **2026-12-27, test 14 reviewed** (`e079eb4`, `546af23`): `run()` opens its database through one function, and the test goes through the same one. Four faults were planted again by the main session (the owner's configuration for the server, the owner's pool left open, the seed swapped, no password set); all are caught. `make test` and `make test-mutation` (281 of 281) pass. The lock between the login tests is a precaution: without it 20 of 20 runs passed as well. What stays untested is that `run()` calls that function and hands its pool to the server. The user approved closing the ticket once test 14 was in.
+
+## Handoff
+
+- **Next is 03.** It needs a design note and the user's approval of it before any code. Its `## Draft` holds the gaps and questions; nothing in it was tried or shown to the user.
+- **New tables:** a migration has to grant `campaign_app` its rights, and `appRights` in `internal/db/role_test.go` needs an entry for every table. The app has only `SELECT` so far; 03 is the first ticket that writes.
+- **Fixtures:** the counting tests read through `asApp`, which uses the `role` setting and needs no password. Only a test that really logs in is named `TestLogin...`; it calls `dbtest.LockAppRole` first.
+- **Versions waiting for their 7 days:** `vue-router` 5.7.7 from 2026-12-31 (24 packages fewer than 5.7.6), `pgx` 5.14.1 from 2027-01-02.
+- **Commits:** 8-15 per ticket. Give the subagent the expected steps in its prompt; it kept to them.
+- **Review method that worked:** each `test:` commit in its own copy with its own PostgreSQL container, four at a time; the same script plants faults in the finished code.
+- **When a subagent reports the state of the user's containers, check it:** it said `insider` was running, and it was not.
