@@ -17,3 +17,6 @@
 - [ ] A rule that covers everyone (without conditions, or with the `Everyone` mark of 02) shows a prominent "everyone" warning; the numbers of selected and reachable people are shown together
 - [ ] A stored rule is validated again every time it is read; an invalid record gives an error, selects nobody and does not become "everyone"
 - [ ] Campaigns appear in the list and reopen where they left off when the page is refreshed
+- [ ] A request that changes data and comes from another website is rejected; since there is no login, any page open in the browser could otherwise send one. Requests from the app itself work
+- [ ] The size of a request body and the length of a brief are limited; above the limit nothing is stored, the LLM is not called and the screen shows an understandable error
+- [ ] Counting people has a time limit; when it is exceeded, the query is cancelled in the database too and the screen shows an understandable error instead of a number
