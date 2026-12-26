@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"campaign-composer/internal/calendar"
@@ -19,7 +20,7 @@ type ChannelCounts struct {
 // RecipientCounts says how many people a segment rule reaches.
 type RecipientCounts struct {
 	Selected  ChannelCounts // people matching the rule
-	Reachable ChannelCounts // all people
+	Reachable ChannelCounts // all people with a permission
 	Everyone  bool          // the rule targets everyone who can be reached
 }
 
@@ -35,13 +36,22 @@ func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time
 
 	var c RecipientCounts
 	err := s.pool.QueryRow(ctx, `
-		SELECT count(*) FILTER (WHERE sms),
+		SELECT count(*) FILTER (WHERE matched AND sms),
+		       count(*) FILTER (WHERE matched AND email),
+		       count(*) FILTER (WHERE matched),
+		       count(*) FILTER (WHERE sms),
 		       count(*) FILTER (WHERE email),
 		       count(*)
 		FROM (SELECT `+smsAllowed+` AS sms, `+emailAllowed+` AS email, `+matched+` AS matched
 		      FROM people p
-		      WHERE `+smsAllowed+` OR `+emailAllowed+`) AS reachable
-		WHERE matched`, b.args...).
-		Scan(&c.Selected.SMS, &c.Selected.Email, &c.Selected.Total)
-	return c, err
+		      WHERE `+smsAllowed+` OR `+emailAllowed+`) AS reachable`, b.args...).
+		Scan(&c.Selected.SMS, &c.Selected.Email, &c.Selected.Total,
+			&c.Reachable.SMS, &c.Reachable.Email, &c.Reachable.Total)
+	if err != nil {
+		return RecipientCounts{}, fmt.Errorf("count recipients: %w", err)
+	}
+	// Judged by the result, so that no wording of a rule that covers all of
+	// them goes unnoticed.
+	c.Everyone = rule.IsEveryone() || c.Reachable.Total > 0 && c.Selected.Total == c.Reachable.Total
+	return c, nil
 }
