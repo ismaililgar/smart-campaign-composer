@@ -18,7 +18,7 @@
 
 ## Test kapsamı
 
-**Durum:** kullanıcı onayı bekleniyor. İlk uygulamanın testleri bu kuraldan önce yazıldı; bu liste inceleme turunu kapsar.
+**Durum:** 1-7 ve 9 kullanıcı tarafından onaylandı (2026-12-26); 8 karar bekliyor. İlk uygulamanın testleri bu kuraldan önce yazıldı; bu liste inceleme turunu kapsar.
 
 | # | Durum | Beklenen | Dayanak | Tür |
 |---|---|---|---|---|
