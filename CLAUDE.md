@@ -98,6 +98,7 @@ Her session ve alt agent için, bütün geliştirme boyunca geçerlidir. İstisn
 ### Commit düzeni
 
 - Küçük ve anlamlı commit'ler at; her anlamlı adımdan sonra commit'le.
+- Bir commit tek davranış içerir. Lock ve üretilmiş dosyalar hariç yaklaşık 200 satırı aşacaksa bölünür; bağımlılık kurulumu ayrı commit olur. Olduğu gibi kopyalanan dosyalar (skill'ler, `ai-sessions/`) bu sınıra girmez.
 - Geçmişe dokunma: squash, rebase, amend ve force push yok. Hata yeni bir commit ile düzeltilir.
 
 ### ai-sessions/

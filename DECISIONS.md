@@ -301,3 +301,10 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Alternatifler:** Yalnızca `CLAUDE.md` kuralı: aynı sorun yazılı talimata rağmen yaşandı. Yalnızca Claude hook'u: `git add` ve `git commit` tek komutta gelince commit'in içeriğini göremez.
 - **Sınırlama:** Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez. Ana session kalan testleri ayrı bir kopyada çalıştırır ve değişen beklentilerin hepsini kullanıcıya listeler.
 - **Geçmiş:** Kural ticket 01'in ortasında kondu. `8888055` dahil önceki commit'lerde test ve kod bir arada olabilir; geçmiş yeniden yazılmadığı için öyle kalır.
+
+## Commit boyutu: tek davranış, yaklaşık 200 satır
+
+- **Seçim:** Bir commit tek davranış içerir ve lock, üretilmiş ve kopyalanan dosyalar hariç yaklaşık 200 satırı aşacaksa bölünür. Kuralın tamamı: `CLAUDE.md`, "Commit düzeni".
+- **Neden:** Ticket 01'de `316b4c4` şemayı, kurulumu ve sorguyu tek commit'te topladı (+578 satır); `597d883` de sınırdaydı (+388).
+- **Sınırlama:** Hook bunu denetlemez; ana session incelemede bakar. Eski commit'ler bölünmedi, çünkü geçmiş yeniden yazılmaz.
+- **Kullanıcı yön verdi:** Commit'lerin gidişatının kontrol edilmesini kullanıcı istedi; case'in beklentisine dayanarak çok büyük, tek seferde yapılan commit istemediğini söyledi. Büyük commit'leri AI bu kontrolde buldu, kuralı ve sınırı AI önerdi, kullanıcı kabul etti.
