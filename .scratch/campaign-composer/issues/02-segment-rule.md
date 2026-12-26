@@ -242,3 +242,10 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **The question:** The user asked what `clone` is for. While explaining, the AI pointed out that `New` validates first and copies afterwards, so another goroutine could change the tree in between, and proposed copying first. In a trial that version crashed on a group that contains itself (stack overflow), so the AI withdrew it and proposed validating the copy a second time, with a test.
 - **The user's steering:** The user asked which other scenarios might be needed; 65-67 come from that. The user then asked what a comment on `New` would help if Go does not guarantee consistent reads of memory that is being written, and whether another ticket takes a measure. No ticket did.
 - **Result:** The AI dropped the second validation and its test: it would reject an invalid rule but not a wrong one that looks valid (30 days changed to 300). The measure is at the source, as a criterion in 03: the tree stays inside the function that builds it. The comment on `New` only informs its callers. The user approved.
+
+**Agent review of tests 65-67 (`9b3e9a2..4f116be`, 2026-12-27)**
+
+- The production code gained one comment line; no behavior changed. All three tests pass against the code as it was, as pinning tests should.
+- The subagent broke the code on purpose for each test, and every fault made its test fail. The main session repeated four of them in a separate copy (`LastDays`, `Dates`, `Root()` without a copy, a new slice in `Condition`) with the same result, and ran the tests 30 times in a row without a failure.
+- `make test` passed; `make test-mutation` caught 281 of 281 faults, 5 of them new.
+- **Known weakness:** If the level limit is ever removed, 65 fails by using up memory instead of with a clear message.
