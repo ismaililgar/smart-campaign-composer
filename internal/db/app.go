@@ -57,5 +57,8 @@ func AppConfig(url string) (*pgxpool.Config, error) {
 	}
 	// Compiling a heavy rule just in time takes longer than it saves.
 	config.ConnConfig.RuntimeParams["jit"] = "off"
+	// The server ends a statement itself if the limit of the app, 5 s for a
+	// count, is not enough.
+	config.ConnConfig.RuntimeParams["statement_timeout"] = "6s"
 	return config, nil
 }

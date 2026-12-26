@@ -69,7 +69,17 @@ func New(store Store, static fs.FS, routes ...func(*http.ServeMux)) http.Handler
 	mux.HandleFunc("/api", apiFallback)
 	mux.HandleFunc("/api/", apiFallback)
 	mux.Handle("/", app(static))
-	return mux
+	return sameSiteOnly(mux)
+}
+
+// sameSiteOnly refuses requests that change data and come from another website:
+// there is no login, so any page open in the browser could send one.
+func sameSiteOnly(next http.Handler) http.Handler {
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "Bu istek başka bir siteden geldiği için reddedildi.")
+	}))
+	return protection.Handler(next)
 }
 
 // allowedMethods lists the methods the path of r has a route for, or returns ""

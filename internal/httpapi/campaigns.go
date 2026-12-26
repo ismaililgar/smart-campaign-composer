@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"campaign-composer/internal/db"
 	"campaign-composer/internal/llm"
@@ -33,6 +36,12 @@ type LLM struct {
 }
 
 const noCampaign = "Böyle bir kampanya yok."
+
+// Limits of what a marketer may send.
+const (
+	maxBody  = 16 << 10 // bytes
+	maxBrief = 2000     // characters
+)
 
 // stateTexts is what the screen calls each state.
 var stateTexts = map[string]string{
@@ -113,17 +122,48 @@ func detached(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(r.Context()), queryTimeout)
 }
 
-func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
+// readBrief reads and checks the brief of a request. If it cannot be taken, it
+// returns the status and what the screen says.
+func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int, message string) {
 	var body struct {
 		Brief string `json:"brief"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "İstek okunamadı.")
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	d.DisallowUnknownFields()
+	err := d.Decode(&body)
+	if err == nil {
+		// Read to the end, so that a longer body is seen.
+		if _, err = d.Token(); err == io.EOF {
+			err = nil
+		} else if err == nil {
+			err = errors.New("something follows the body")
+		}
+	}
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge):
+		return "", http.StatusRequestEntityTooLarge, "İstek çok büyük."
+	case err != nil:
+		return "", http.StatusBadRequest, "İstek okunamadı."
+	case strings.TrimSpace(body.Brief) == "":
+		return "", http.StatusBadRequest, "Brief boş olamaz."
+	case strings.ContainsRune(body.Brief, 0):
+		return "", http.StatusBadRequest, "Brief geçersiz bir karakter içeriyor."
+	case utf8.RuneCountInString(body.Brief) > maxBrief:
+		return "", http.StatusBadRequest, "Brief en fazla 2.000 karakter olabilir."
+	}
+	return body.Brief, 0, ""
+}
+
+func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
+	brief, status, message := readBrief(w, r)
+	if message != "" {
+		writeError(w, status, message)
 		return
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, err := c.store.CreateCampaign(ctx, body.Brief)
+	campaign, err := c.store.CreateCampaign(ctx, brief)
 	if err != nil {
 		log.Print(err)
 		writeError(w, http.StatusInternalServerError, "Kampanya kaydedilemedi.")
@@ -228,7 +268,9 @@ func (c *Campaigns) recipients(w http.ResponseWriter, r *http.Request, campaign 
 		writeError(w, http.StatusConflict, "Kampanyanın segmenti henüz hazır değil.")
 		return
 	}
-	counts, err := c.store.CountRecipients(r.Context(), campaign.Rule, time.Now())
+	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
+	defer cancel()
+	counts, err := c.store.CountRecipients(ctx, campaign.Rule, time.Now())
 	if err != nil {
 		log.Print(err)
 		writeError(w, http.StatusInternalServerError, "Kişi sayısı hesaplanamadı.")
