@@ -255,4 +255,5 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** `api` açılışta migration ve seed'i tek transaction'da, advisory lock altında uygular; kişi varsa seed atlanır. Referans gün, kurulum anının Türkiye saatine (UTC+3) göre tarihidir. Tüm olaylar bu günün başlangıcından öncedir.
 - **Alternatifler:** Ayrı bir migration servisi; referans günün içinde de olay üretmek.
 - **Neden:** Tek pazarlamacılı bu kurulumda ayrı servis fazladan parça olur. Kurulum günün erken saatinde yapılırsa o güne ait olaylar gelecekte kalırdı.
+- **Tutarlılık:** Sabit bir referans gün için üretilen verinin tüm alanlarının SHA-256'sı testte sabittir; üretici yanlışlıkla değişirse test kalır. Bilerek yapılan değişiklikte değer aynı commit'te güncellenir ve mevcut kurulumlar `docker compose down -v` ile yenilenir.
 - **Sınırlama:** Kurulum günü hiçbir olay yoktur. Veri yeniden başlatmada yenilenmez; tarihler ilk kuruluma göre kalır.
