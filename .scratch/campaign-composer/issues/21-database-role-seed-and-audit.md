@@ -108,3 +108,7 @@ The login of tests 1, 2, 6 and 7 belongs to the whole server, and `make test-mut
 | Q4 | Trivy as the image scanner, although its releases were compromised in March 2026 (GHSA-69fq-xp46-6x23)? | Yes: 0.77.0 pinned by digest (images named by digest were not affected), without the Docker socket, seeing only the lock file and the saved images, never the source or `.env` |
 | Q5 | Accept the findings of the two build images? | Yes, for each image separately. Nothing of them reaches the `api` image, they run only our commands, and npm unpacks only packages whose hash is in the lock file |
 | Q6 | Fail at every severity, or only from high up? | Every severity. The two images that run have 0 findings, so the threshold hides nothing and costs only the list |
+
+## Comments
+
+- **2026-12-27, number of commits:** The user saw more than 230 commits after two tickets, said that this many is not reasonable and asked for the cause. The AI counted 235: 80 `test`, 70 `docs`, 56 `feat`, 29 others; 29 of the `feat` commits change 10 lines or fewer. Cause: the TDD rule asks for a test and a code commit for every behavior, and it was applied to every small part of a field; documents were committed after every step. The AI proposed larger steps from here on without touching the history; the user has not decided yet.
