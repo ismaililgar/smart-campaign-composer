@@ -187,6 +187,14 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 62 | Two people who both have a history, `purchased_after_last_cart`. (a) A: cart 10 days ago, no order; B: cart 8, order 5 days ago. (b) the same, with A's cart 1 day ago | In both, `yes` only B, `no` only A | 61 (two gaps found by the mutation run) |
 | 63 | Changing the ends of `DateRange` and `Dates` afterwards, in the tree given to `New` or returned by `Root()` | The rule does not change | 12 and 44 applied to the new values |
 
+**Protection of the validated rule** (approved by the user, 2026-12-26; all three are pinning tests)
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| 65 | A group that contains itself, given to `New` | Rejected with `too_deep`; no crash | K3 |
+| 66 | For every allowed field-operator pair, with every kind of period: the tree given to `New`, the tree inside the rule and the trees returned by `Root()` are compared in memory | No slice or pointer is shared. A slice or pointer added to a condition later and forgotten in `clone` makes the test fail | 12, 44 and 63 for every value |
+| 67 | Many goroutines read the same rule at the same time (`Root()`, `Describe()`, `IsEveryone()`), and each changes its own `Root()` copy | No goroutine sees the change of another; the rule does not change | 44 |
+
 **Calendar (`internal/calendar`):** the moved code is protected by the seed's existing tests; those tests and the fingerprint do not change.
 
 **Deliberately not tested:** the full text of error messages (`Code` and `Path` are tested), query speed, the JSON form of the rule.
@@ -228,3 +236,9 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **What the AI found:** No finding that keeps this ticket open. Missing: a README, a rule for packages, a scan of Go packages and images, limits on requests, a database user with fewer rights, a seed that can be turned off, and any measurement of scale. Until then only npm packages had been checked, at the user's request.
 - **Result:** The user approved the AI's proposal: a README, the decisions "Third-party packages and images" and "Scale of the recipient count", three criteria in 03 and the new ticket 21.
 - **Language:** The user found the mixture of Turkish and English in the documents and comments strange and asked for all of it to be in English. The documents, tickets, comments and hook messages were translated; no expected result in a test changed.
+
+**Changing the tree while `New` runs (2026-12-26)**
+
+- **The question:** The user asked what `clone` is for. While explaining, the AI pointed out that `New` validates first and copies afterwards, so another goroutine could change the tree in between, and proposed copying first. In a trial that version crashed on a group that contains itself (stack overflow), so the AI withdrew it and proposed validating the copy a second time, with a test.
+- **The user's steering:** The user asked which other scenarios might be needed; 65-67 come from that. The user then asked what a comment on `New` would help if Go does not guarantee consistent reads of memory that is being written, and whether another ticket takes a measure. No ticket did.
+- **Result:** The AI dropped the second validation and its test: it would reject an invalid rule but not a wrong one that looks valid (30 days changed to 300). The measure is at the source, as a criterion in 03: the tree stays inside the function that builds it. The comment on `New` only informs its callers. The user approved.
