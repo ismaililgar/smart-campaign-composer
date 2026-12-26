@@ -36,9 +36,13 @@ var everyOperator = []segment.Operator{
 	segment.Equal,
 	segment.OnOrAfter,
 	segment.OnOrBefore,
+	segment.InDates,
+	segment.NotInDates,
 }
 
 var newYear = calendar.Date{Year: 2026, Month: time.January, Day: 1}
+
+var sinceNewYear = segment.DateRange{From: &newYear}
 
 // allowedPairs is the table of fields of the design, with a valid value each.
 var allowedPairs = []segment.Condition{
@@ -66,6 +70,10 @@ var allowedPairs = []segment.Condition{
 	cond(segment.Registered, segment.NotInLastDays, segment.Number(30)),
 	cond(segment.Registered, segment.OnOrAfter, newYear),
 	cond(segment.Registered, segment.OnOrBefore, newYear),
+	cond(segment.CartAdded, segment.InDates, sinceNewYear),
+	cond(segment.CartAdded, segment.NotInDates, sinceNewYear),
+	cond(segment.Purchased, segment.InDates, sinceNewYear),
+	cond(segment.Purchased, segment.NotInDates, sinceNewYear),
 }
 
 // Test 49: a field takes the operators of its table and no other.
