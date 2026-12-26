@@ -49,7 +49,7 @@ func sentence(c Condition) string {
 	case CartAdded:
 		switch c.Operator {
 		case InDates, NotInDates:
-			return "" // not described yet
+			return inDates(c, "sepete ürün ekledi", "sepete ürün eklemedi")
 		case Ever:
 			return "Daha önce sepete ürün ekledi"
 		case Never:
@@ -58,7 +58,7 @@ func sentence(c Condition) string {
 		return lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")
 	case Purchased:
 		if c.Operator == InDates || c.Operator == NotInDates {
-			return "" // not described yet
+			return inDates(c, "alışveriş yaptı", "alışveriş yapmadı")
 		}
 		return lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")
 	case PurchasedAfterLastCart:
@@ -99,8 +99,11 @@ func lastDays(c Condition, did, didNot string) string {
 // the unit after the amount, ablative the same unit before "fazla" and "az".
 func totalSentence(c Condition, name, amount, counted, ablative string) string {
 	period := "Tüm zamanlarda"
-	if c.LastDays != nil {
+	switch {
+	case c.LastDays != nil:
 		period = fmt.Sprintf("Son %d günde", *c.LastDays)
+	case c.Dates != nil:
+		period = rangePhrase(*c.Dates)
 	}
 	var comparison string
 	switch c.Operator {
@@ -144,5 +147,29 @@ func registrationSentence(c Condition) string {
 	if c.Operator == OnOrBefore {
 		side = "öncesi"
 	}
-	return fmt.Sprintf("Kayıt tarihi: %d %s %d veya %s", day.Day, months[day.Month-1], day.Year, side)
+	return fmt.Sprintf("Kayıt tarihi: %s veya %s", dayName(day), side)
+}
+
+// dayName writes a day as in "1 Kasım 2025".
+func dayName(d calendar.Date) string {
+	return fmt.Sprintf("%d %s %d", d.Day, months[d.Month-1], d.Year)
+}
+
+// rangePhrase says when something happened within a date range.
+func rangePhrase(r DateRange) string {
+	switch {
+	case r.To == nil:
+		return dayName(*r.From) + " veya sonrasında"
+	case r.From == nil:
+		return dayName(*r.To) + " veya öncesinde"
+	}
+	return dayName(*r.From) + " - " + dayName(*r.To) + " arasında"
+}
+
+// inDates describes a "did or did not in a date range" condition.
+func inDates(c Condition, did, didNot string) string {
+	if c.Operator == NotInDates {
+		did = didNot
+	}
+	return rangePhrase(c.Value.(DateRange)) + " " + did
 }
