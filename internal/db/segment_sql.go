@@ -63,6 +63,9 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 	case segment.Purchased:
 		return b.lastDays(c, "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s)")
 	case segment.Registered:
+		if _, exact := c.Value.(calendar.Date); exact {
+			return "FALSE" // not counted yet
+		}
 		return b.lastDays(c, "p.registered_at >= %s")
 	case segment.PurchasedAfterLastCart:
 		if c.Operator == segment.Yes {
