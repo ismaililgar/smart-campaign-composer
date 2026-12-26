@@ -200,3 +200,30 @@ func TestNewEnforcesNumberLimits(t *testing.T) {
 		}
 	}
 }
+
+// Test 9.
+func TestNewAcceptsOnlyRealDatesInRange(t *testing.T) {
+	for _, c := range []struct {
+		day calendar.Date
+		ok  bool
+	}{
+		{calendar.Date{Year: 2026, Month: time.February, Day: 30}, false},
+		{calendar.Date{Year: 2028, Month: time.February, Day: 29}, true},
+		{calendar.Date{Year: 2026, Month: 13, Day: 1}, false},
+		{calendar.Date{}, false},
+		{calendar.Date{Year: 1999, Month: time.December, Day: 31}, false},
+		{calendar.Date{Year: 2000, Month: time.January, Day: 1}, true},
+		{calendar.Date{Year: 2100, Month: time.December, Day: 31}, true},
+		{calendar.Date{Year: 2101, Month: time.January, Day: 1}, false},
+	} {
+		for _, op := range []segment.Operator{segment.OnOrAfter, segment.OnOrBefore} {
+			var want []string
+			if !c.ok {
+				want = []string{"[0] invalid_value"}
+			}
+			if got := violations(t, and(cond(segment.Registered, op, c.day))); !slices.Equal(got, want) {
+				t.Errorf("%s %v: got %q, want %q", op, c.day, got, want)
+			}
+		}
+	}
+}
