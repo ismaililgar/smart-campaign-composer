@@ -36,8 +36,8 @@ var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
 // operators is the closed list of fields and what each of them allows.
 var operators = map[Field][]Operator{
 	City:                   {In, NotIn},
-	CartAdded:              {InLastDays, NotInLastDays, Ever, Never},
-	Purchased:              {InLastDays, NotInLastDays},
+	CartAdded:              {InLastDays, NotInLastDays, Ever, Never, InDates, NotInDates},
+	Purchased:              {InLastDays, NotInLastDays, InDates, NotInDates},
 	PurchasedAfterLastCart: {Yes, No},
 	OrderCount:             comparisons,
 	TotalSpent:             comparisons,
@@ -109,6 +109,9 @@ func validValue(c Condition) bool {
 	case c.Field == City:
 		cities, ok := c.Value.(Cities)
 		return ok && validCities(cities)
+	case c.Operator == InDates || c.Operator == NotInDates:
+		_, ok := c.Value.(DateRange)
+		return ok
 	case c.Operator == OnOrAfter || c.Operator == OnOrBefore:
 		day, ok := c.Value.(calendar.Date)
 		return ok && validDate(day)
