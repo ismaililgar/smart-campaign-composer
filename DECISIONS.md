@@ -137,7 +137,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 ## Rate limit: kanal başına merkezi satır
 
-- **Seçim:** Her kanal için PostgreSQL'de tek satır vardır. Her gönderim denemesi sıradaki 10 milisaniyelik dilimi bu satırdan alır. 429'un bekleme süresi de buraya yazılır ve o kanaldaki tüm worker'ları durdurur.
+- **Seçim:** Her kanal için PostgreSQL'de tek satır vardır. Her gönderim denemesi sıradaki zaman dilimini bu satırdan alır. Dilim 10 milisaniyeden biraz uzundur, çünkü tam 10 milisaniyede ağ gecikmesindeki küçük oynamalar provider tarafında 100'ün aşılmasına yol açabilir. Kesin değer ölçümle belirlenip buraya yazılacak. Dilimini kaçıran worker yeni dilim alır. 429'un bekleme süresi de buraya yazılır ve o kanaldaki tüm worker'ları durdurur.
 - **Alternatif:** 100 mesaj/sn sınırını worker sayısına bölmek.
 - **Neden:** Bölme, worker eklendiğinde veya çöktüğünde bozulur ve tekrar denemelerin takibini zorlaştırır.
 - **Sınırlama:** Tek satır bir darboğazdır; çok daha yüksek hızlarda dilimleri toplu almak veya ayrı bir sayaç kullanmak gerekir.
@@ -196,3 +196,49 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 - **Seçim:** Vue 3, TypeScript, Vite ve Vue Router. Kampanya listesi, hazırlama ve dashboard ekranları. State kütüphanesi ve hazır bileşen seti yok.
 - **Alternatif:** JavaScript.
 - **Neden:** API'den gelen kampanya, segment ve mesaj durumlarının tipleri derleme sırasında kontrol edilir. Ekran sayısı state kütüphanesi gerektirmez.
+
+## Metrics: Prometheus formatında endpoint, Prometheus ve Grafana yok
+
+- **Seçim:** `/metrics`, `/healthz` (süreç ayakta mı) ve `/readyz` (veritabanına ulaşılıyor mu). `api`, mesaj, retry ve 429 toplamlarını veritabanındaki deneme kayıtlarından okur; böylece birden fazla worker'ın toplamı tek yerde görünür.
+- **Alternatif:** Compose'a Prometheus ve Grafana eklemek.
+- **Neden:** Case yalnızca endpoint istiyor; iki container, ayarları ve panelleri bakım yükü getirir.
+- **Kaybettiğimiz:** Geçmişe dönük grafik ve alarm. Format uyumlu olduğu için Prometheus sonradan bağlanabilir.
+
+## Mock provider davranışı
+
+- **Seçim:** Varsayılan oranlar: %5 geçici hata, %3 gecikme, %1 kalıcı hata, %1 "kabul etti ama bağlantı koptu", %0,2 rastgele 429. Ortam değişkeniyle değişir. Provider kanal başına 100/sn sınırını kendisi de uygular ve aşımda 429 döner. `Retry-After` dönüşümlü olarak saniye ve HTTP tarihi formatındadır.
+- **Neden:** 429 tüm kanalı durdurduğu için oranı düşüktür; %2 olsaydı ve her biri 1 saniye bekletseydi hız yaklaşık 33/sn'ye düşerdi.
+
+## İzin geri çekme: iki senaryoluk test ekranı
+
+- **Seçim:** Kampanya ve kanal seçilir, rastgele bir kişinin izni geri çekilir ve sonuç aynı ekranda doğrulanır.
+  - Onaydan önce: kişi sayısı bir azalır, onaydan sonra kişi alıcı listesinde yer almaz.
+  - Gönderim sürerken: mesajı bekleyen biri seçilir; kişi listede kalır, mesajı "atlandı: izin yok" olur ve provider'a deneme yapılmaz.
+- **Alternatifler:** Yalnızca API endpoint'i; tam kişi yönetimi ekranı.
+- **Neden:** Davranış ekranda gösterilebilmeli, ama kişi yönetimi case kapsamında değil.
+
+## Test stratejisi: senaryo testleri ve kaos testi
+
+- **Seçim:** İki katman, hepsi Docker içinde.
+  - **Senaryo testleri:** Rastgelelik yoktur, her durum açıkça seçilir. Go birim testleri, gerçek PostgreSQL ile entegrasyon testleri, Vue bileşen testleri ve tek bir Playwright akışı.
+  - **Kaos testi:** Birden fazla worker, rastgele provider hataları, öldürülen worker'lar ve geri çekilen izinler. `make test` sabit bir tohumla, `make test-chaos` farklı tohumlarla çok tur çalıştırır. Hata bulan tohum yazdırılır ve kalıcı teste eklenir.
+- **Alternatif:** Yalnızca senaryo testleri.
+- **Neden:** Elle yazılan senaryolar aklımıza gelen durumları dener; eşzamanlılık hataları çoğu zaman beklenmeyen birleşimlerde çıkar.
+
+**Her koşulda doğru kalması gereken kurallar:**
+
+1. Provider aynı idempotency key'i birden fazla kez iletmez; kampanya + kişi + kanal için tek mesaj vardır.
+2. İzin geri çekildikten sonra yapılan hiçbir kontrol gönderimle sonuçlanmaz.
+3. Durdurma kaydedildikten sonra yapılan hiçbir kontrol gönderimle sonuçlanmaz.
+4. Provider bir kanalda herhangi bir 1 saniyelik aralıkta 100'den fazla istek almaz.
+5. Her mesaj kesin bir son duruma ulaşır; kaybolan veya askıda kalan mesaj yoktur.
+6. "Gönderildi" durumundaki her mesajın provider'da kabul kaydı vardır; provider'da kabul kaydı olan hiçbir mesaj "başarısız", "atlandı" veya "iptal edildi" görünmez.
+
+**Rastgelelik ölçümü bozmasın diye:**
+
+- Kurallar rastgele üretilen olaylara göre değişmez ve toleranssız uygulanır. Rastgele olan yalnızca hatalardır, beklenti değildir.
+- Sonuç worker'ın kendi sayaçlarından değil, provider'ın kayıtları ile veritabanı karşılaştırılarak doğrulanır.
+- Test, her hata türünün gerçekten yaşandığını sayar. Yaşanmayan tür varsa test geçmiş sayılmaz.
+- Denetimin kendisi de sınanır: korumalar bilerek kapatıldığında (örneğin provider'ın mükerrer kontrolü) kaos testi kalmalıdır.
+- Kalan test yeniden çalıştırılıp geçti sayılmaz; her kalış incelenir. Süreçlerin sırası tam tekrarlanamadığı için aynı tohum hatayı her zaman üretmeyebilir.
+- Eval, hız ve veritabanı yükü ölçümleri kaos testinden ayrı, rastgele hatalar kapalıyken yapılır.
