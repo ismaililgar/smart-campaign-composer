@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"campaign-composer/internal/calendar"
+	"campaign-composer/internal/person"
 )
 
 const (
@@ -80,12 +81,25 @@ func validValue(c Condition) bool {
 	case c.Field == PurchasedAfterLastCart:
 		return c.Value == nil
 	case c.Field == City:
-		_, ok := c.Value.(Cities)
-		return ok
+		cities, ok := c.Value.(Cities)
+		return ok && validCities(cities)
 	case c.Operator == OnOrAfter || c.Operator == OnOrBefore:
 		_, ok := c.Value.(calendar.Date)
 		return ok
 	}
 	_, ok := c.Value.(Number)
 	return ok
+}
+
+// validCities reports whether cities names at least one province, each once and
+// spelled as in the list.
+func validCities(cities Cities) bool {
+	seen := map[string]bool{}
+	for _, city := range cities {
+		if seen[city] || !slices.Contains(person.Provinces, city) {
+			return false
+		}
+		seen[city] = true
+	}
+	return len(cities) > 0
 }
