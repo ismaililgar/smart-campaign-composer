@@ -2,7 +2,9 @@ package segment_test
 
 import (
 	"testing"
+	"time"
 
+	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/segment"
 )
 
@@ -88,5 +90,17 @@ func TestDescribeTotalSpent(t *testing.T) {
 		{cond(segment.TotalSpent, segment.AtMost, amount), "Tüm zamanlarda harcama: en fazla 1.234,56 TL"},
 		{cond(segment.TotalSpent, segment.Equal, segment.Number(5)), "Tüm zamanlarda harcama: tam 0,05 TL"},
 		{period(segment.TotalSpent, segment.AtLeast, amount, 30), "Son 30 günde harcama: en az 1.234,56 TL"},
+	})
+}
+
+// Test 20.
+func TestDescribeRegistration(t *testing.T) {
+	day := calendar.Date{Year: 2026, Month: time.January, Day: 1}
+	checkSentences(t, []sentenceCase{
+		{cond(segment.Registered, segment.OnOrAfter, day), "Kayıt tarihi: 1 Ocak 2026 veya sonrası"},
+		{cond(segment.Registered, segment.OnOrBefore, day), "Kayıt tarihi: 1 Ocak 2026 veya öncesi"},
+		{cond(segment.Registered, segment.OnOrBefore, calendar.Date{Year: 2028, Month: time.February, Day: 29}), "Kayıt tarihi: 29 Şubat 2028 veya öncesi"},
+		{cond(segment.Registered, segment.InLastDays, segment.Number(90)), "Son 90 günde kayıt oldu"},
+		{cond(segment.Registered, segment.NotInLastDays, segment.Number(90)), "Son 90 günde kayıt olmadı"},
 	})
 }
