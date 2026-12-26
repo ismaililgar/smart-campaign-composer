@@ -2,7 +2,7 @@
 
 **What to build:** A separate service that imitates the SMS and email service, deduplicates and produces realistic errors comes with `docker compose up`.
 
-**Blocked by:** 01 (Skeleton)
+**Blocked by:** 01 (Skeleton), 21 (Database role, seed switch and audit)
 
 **Status:** ready-for-agent
 

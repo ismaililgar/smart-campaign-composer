@@ -2,7 +2,7 @@
 
 **What to build:** The marketer writes a clear brief; the mock LLM proposes a segment with tools; the screen shows readable conditions and the number of people.
 
-**Blocked by:** 02 (Segment rule)
+**Blocked by:** 02 (Segment rule), 21 (Database role, seed switch and audit)
 
 **Status:** ready-for-agent
 
