@@ -1,16 +1,16 @@
 # 09: Mock provider
 
-**What to build:** SMS ve e-posta servisini taklit eden, mükerrer kontrolü yapan ve gerçekçi hatalar üreten ayrı bir servis `docker compose up` ile gelir.
+**What to build:** A separate service that imitates the SMS and email service, deduplicates and produces realistic errors comes with `docker compose up`.
 
-**Blocked by:** 01 (İskelet)
+**Blocked by:** 01 (Skeleton)
 
 **Status:** ready-for-agent
 
-- [ ] Idempotency key zorunludur; kontrol ve kayıt tek atomik adımdır. Aynı key eşzamanlı gelse de tek mesaj iletilir ve ilk sonuç döner
-- [ ] Aynı key farklı içerikle gelirse reddedilir
-- [ ] Key kayıtları kendi ayrı veritabanındadır ve yeniden başlatmada kaybolmaz
-- [ ] Key ile durum sorgulanabilir
-- [ ] Kanal başına 100/sn sınırı uygulanır, aşımda 429 döner; alınan her istek zamanıyla kaydedilir
-- [ ] `Retry-After` hem saniye hem HTTP tarihi formatında gelir
-- [ ] Geçici hata, kalıcı hata, gecikme, rastgele 429 ve "kabul etti ama bağlantı koptu" oranları ortam değişkeniyle ayarlanır; varsayılanlar `DECISIONS.md` ile aynıdır
-- [ ] Testler rastgelelik olmadan istenen hatayı seçebilir
+- [ ] The idempotency key is required; check and record are one atomic step. Even if the same key arrives concurrently, a single message is delivered and the first result is returned
+- [ ] The same key with different content is rejected
+- [ ] The key records are in their own separate database and are not lost on restart
+- [ ] The state can be queried by key
+- [ ] The limit of 100/s per channel is applied, with 429 above it; every request received is recorded with its time
+- [ ] `Retry-After` comes both in seconds and as an HTTP date
+- [ ] The rates of temporary error, permanent error, delay, random 429 and "accepted but the connection dropped" are set with environment variables; the defaults are the same as in `DECISIONS.md`
+- [ ] Tests can choose the error they want, without randomness
