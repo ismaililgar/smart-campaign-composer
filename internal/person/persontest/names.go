@@ -26,8 +26,16 @@ var NameCases = []NameCase{
 	{"SQL words only", "Robert' DROP TABLE people", true},
 	{"one character", "A", true},
 	{"one multibyte character", "Ö", true},
-	// DECISIONS.md allows spaces and does not require a letter.
-	{"only spaces", "   ", true},
+	// At least one letter is required.
+	{"only spaces", "   ", false},
+	{"only a period", ".", false},
+	{"only a hyphen", "-", false},
+	{"only an apostrophe", "'", false},
+	{"only punctuation", " .-' ", false},
+	{"50 punctuation marks", strings.Repeat("-", 50), false},
+	{"letter with a period", "A.", true},
+	{"one letter among punctuation", " .-ş-. ", true},
+	{"51 characters with one letter", "A" + strings.Repeat(".", 50), false},
 	{"50 characters", strings.Repeat("a", 50), true},
 	{"50 multibyte characters", strings.Repeat("ğ", 50), true},
 	{"51 characters", strings.Repeat("a", 51), false},

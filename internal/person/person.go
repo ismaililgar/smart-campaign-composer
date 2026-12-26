@@ -32,26 +32,31 @@ func Validate(firstName, lastName, city string) error {
 }
 
 // ValidName reports whether s is an acceptable first or last name: 1 to 50
-// characters, each a Latin letter, space, hyphen, apostrophe or period.
+// characters, each a Latin letter, space, hyphen, apostrophe or period, at
+// least one of them a letter.
 func ValidName(s string) bool {
 	if !utf8.ValidString(s) {
 		return false
 	}
-	if n := utf8.RuneCountInString(s); n < 1 || n > MaxNameLength {
+	if utf8.RuneCountInString(s) > MaxNameLength {
 		return false
 	}
+	hasLetter := false
 	for _, r := range s {
-		if !nameRune(r) {
+		switch {
+		case isLetter(r):
+			hasLetter = true
+		case r != ' ' && r != '-' && r != '\'' && r != '.':
 			return false
 		}
 	}
-	return true
+	return hasLetter
 }
 
-// nameRune lists letters as fixed code point ranges instead of using
+// isLetter lists letters as fixed code point ranges instead of using
 // unicode.IsLetter: PostgreSQL's idea of a letter depends on its locale and
 // would not match Go's.
-func nameRune(r rune) bool {
+func isLetter(r rune) bool {
 	switch {
 	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
 		return true
@@ -59,5 +64,5 @@ func nameRune(r rune) bool {
 	case r >= 0x00C0 && r <= 0x017F:
 		return r != 0x00D7 && r != 0x00F7
 	}
-	return r == ' ' || r == '-' || r == '\'' || r == '.'
+	return false
 }

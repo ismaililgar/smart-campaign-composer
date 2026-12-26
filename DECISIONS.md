@@ -112,7 +112,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 ## Kişiselleştirme değişkenleri
 
-- **Seçim:** `first_name`, `last_name`, `city`. Ad ve soyad 1-50 karakter; yalnızca harf, boşluk, tire, kesme işareti ve nokta. Şehir 81 illik kapalı liste. Sınırlar hem veritabanı kısıtı hem backend kontrolüdür. Bilinmeyen değişken içeriği geçersiz kılar.
+- **Seçim:** `first_name`, `last_name`, `city`. Ad ve soyad 1-50 karakter; yalnızca harf, boşluk, tire, kesme işareti ve nokta; en az biri harf. Şehir 81 illik kapalı liste. Sınırlar hem veritabanı kısıtı hem backend kontrolüdür. Bilinmeyen değişken içeriği geçersiz kılar.
 - **Neden:** Mesaj uzunluğu öngörülebilir kalır. Uzunluk kontrolü teorik en uzun değerle değil, alıcıların gerçek değerleriyle yapılır.
 
 ## Hata türüne göre retry
@@ -245,7 +245,7 @@ Projenin ana karar belgesi: ne seçtik, hangi alternatifleri değerlendirdik, ne
 
 ## Ad ve soyadda "harf": Latin alfabesi
 
-- **Seçim:** Harf, A-Z, a-z ve U+00C0-U+017F aralığındaki Latin harfleridir (× ve ÷ hariç); Türkçe harflerin tümü buradadır. Aralık hem Go'da hem PostgreSQL kısıtında kod noktası olarak yazılır. Boşluk yalnızca U+0020, kesme işareti yalnızca `'` karakteridir.
+- **Seçim:** Harf, A-Z, a-z ve U+00C0-U+017F aralığındaki Latin harfleridir (× ve ÷ hariç); Türkçe harflerin tümü buradadır. Aralık hem Go'da hem PostgreSQL kısıtında kod noktası olarak yazılır. Boşluk yalnızca U+0020, kesme işareti yalnızca `'` karakteridir. Ad ve soyadda en az bir harf zorunludur: yalnızca boşluk veya noktalamadan oluşan değer reddedilir.
 - **Alternatif:** Tüm Unicode harfleri (`unicode.IsLetter` ve `[[:alpha:]]`).
 - **Neden:** PostgreSQL'in harf tanımı locale'e bağlıdır ve Go'nunkiyle aynı değildir; iki kontrolün aynı sonucu vermesi gerekiyor.
 - **Sınırlama:** Kiril, Arap vb. alfabelerle yazılmış adlar ve ayrık aksanlı (NFD) yazımlar reddedilir.

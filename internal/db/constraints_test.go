@@ -54,34 +54,37 @@ func TestDatabaseEnforcesNameRule(t *testing.T) {
 }
 
 // The Go check and the database constraint must agree on every character, also
-// when the database uses the C locale.
+// when the database uses the C locale. Each character is tried alone and next to
+// a letter: alone, anything that is not a letter is rejected for lack of one.
 func TestGoAndDatabaseAgreeOnEveryCharacter(t *testing.T) {
 	pool := dbtest.New(t)
 	setup(t, pool)
 	cLocale := newCLocaleDatabase(t, pool)
 	setup(t, cLocale)
 
-	for _, p := range []*pgxpool.Pool{pool, cLocale} {
-		// Every code point except NUL (not storable) and the surrogates.
-		rows, err := p.Query(context.Background(), `
-			SELECT code FROM generate_series(1, 1114111) AS code
-			WHERE code NOT BETWEEN 55296 AND 57343 AND is_valid_name(chr(code))
-			ORDER BY code`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		accepted, err := pgx.CollectRows(rows, pgx.RowTo[int32])
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, prefix := range []string{"", "A"} {
 		var want []int32
 		for r := rune(1); r <= utf8.MaxRune; r++ {
-			if utf8.ValidRune(r) && person.ValidName(string(r)) {
+			if utf8.ValidRune(r) && person.ValidName(prefix+string(r)) {
 				want = append(want, r)
 			}
 		}
-		if !slices.Equal(accepted, want) {
-			t.Errorf("database accepts %d characters, Go %d: %U vs %U", len(accepted), len(want), accepted, want)
+		for _, p := range []*pgxpool.Pool{pool, cLocale} {
+			// Every code point except NUL (not storable) and the surrogates.
+			rows, err := p.Query(context.Background(), `
+				SELECT code FROM generate_series(1, 1114111) AS code
+				WHERE code NOT BETWEEN 55296 AND 57343 AND is_valid_name($1 || chr(code))
+				ORDER BY code`, prefix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			accepted, err := pgx.CollectRows(rows, pgx.RowTo[int32])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(accepted, want) {
+				t.Errorf("after %q the database accepts %d characters, Go %d", prefix, len(accepted), len(want))
+			}
 		}
 	}
 }
