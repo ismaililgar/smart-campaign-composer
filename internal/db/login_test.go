@@ -53,6 +53,7 @@ func loggedIn(t *testing.T, pool *pgxpool.Pool) *pgx.Conn {
 
 // Test 1.
 func TestLoginOfTheAppHasNoServerRights(t *testing.T) {
+	dbtest.LockAppRole(t)
 	conn := loggedIn(t, dbtest.New(t))
 
 	var user, session string
@@ -76,6 +77,7 @@ func TestLoginOfTheAppHasNoServerRights(t *testing.T) {
 
 // Test 2.
 func TestLoginOfTheAppCannotChangeTheDatabase(t *testing.T) {
+	dbtest.LockAppRole(t)
 	owner := dbtest.New(t)
 	conn := loggedIn(t, owner)
 
@@ -112,6 +114,7 @@ func TestLoginOfTheAppCannotChangeTheDatabase(t *testing.T) {
 
 // Test 6: the lock of Setup holds for one database, the password for the server.
 func TestLoginPasswordCanBeSetFromManyDatabasesAtOnce(t *testing.T) {
+	dbtest.LockAppRole(t)
 	var pools []*pgxpool.Pool
 	for range 8 {
 		pools = append(pools, dbtest.New(t))
@@ -139,6 +142,7 @@ func TestLoginPasswordCanBeSetFromManyDatabasesAtOnce(t *testing.T) {
 
 // Test 7.
 func TestLoginPasswordFollowsTheSetting(t *testing.T) {
+	dbtest.LockAppRole(t)
 	pool := dbtest.New(t)
 	loggedIn(t, pool)
 

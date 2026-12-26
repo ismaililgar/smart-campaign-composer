@@ -15,6 +15,7 @@ import (
 
 // Test 8.
 func TestLoginOfTheAppHasJITOff(t *testing.T) {
+	dbtest.LockAppRole(t)
 	owner := dbtest.New(t)
 	setup(t, owner)
 	setAppPassword(t, owner, appPassword)
