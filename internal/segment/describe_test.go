@@ -62,3 +62,17 @@ func TestDescribePurchaseAfterLastCart(t *testing.T) {
 		{cond(segment.PurchasedAfterLastCart, segment.No, nil), "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı"},
 	})
 }
+
+// Test 18.
+func TestDescribeOrderCount(t *testing.T) {
+	three := segment.Number(3)
+	checkSentences(t, []sentenceCase{
+		{cond(segment.OrderCount, segment.Greater, three), "Tüm zamanlarda sipariş sayısı: 3 adetten fazla"},
+		{cond(segment.OrderCount, segment.AtLeast, three), "Tüm zamanlarda sipariş sayısı: en az 3 adet"},
+		{cond(segment.OrderCount, segment.Less, three), "Tüm zamanlarda sipariş sayısı: 3 adetten az"},
+		{cond(segment.OrderCount, segment.AtMost, three), "Tüm zamanlarda sipariş sayısı: en fazla 3 adet"},
+		{cond(segment.OrderCount, segment.Equal, three), "Tüm zamanlarda sipariş sayısı: tam 3 adet"},
+		{period(segment.OrderCount, segment.AtLeast, three, 30), "Son 30 günde sipariş sayısı: en az 3 adet"},
+		{cond(segment.OrderCount, segment.AtMost, segment.Number(1_000_000)), "Tüm zamanlarda sipariş sayısı: en fazla 1.000.000 adet"},
+	})
+}
