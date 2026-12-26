@@ -70,8 +70,26 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		}
 		// Someone who never filled a cart is neither yes nor no.
 		return "(EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id) AND NOT " + orderedAfterLastCart + ")"
+	case segment.OrderCount:
+		return b.total(c, "count(*)")
 	}
 	return "FALSE"
+}
+
+// comparisons is the SQL of each comparison operator.
+var comparisons = map[segment.Operator]string{
+	segment.Greater: ">",
+	segment.AtLeast: ">=",
+	segment.Less:    "<",
+	segment.AtMost:  "<=",
+	segment.Equal:   "=",
+}
+
+// total compares an aggregate over the person's orders. It is a subquery, not a
+// join, so that other conditions cannot multiply the rows it sums.
+func (b *sqlBuilder) total(c segment.Condition, aggregate string) string {
+	sql := "(SELECT " + aggregate + " FROM orders o WHERE o.person_id = p.id)"
+	return sql + " " + comparisons[c.Operator] + " " + b.arg(int64(c.Value.(segment.Number)))
 }
 
 // orderedAfterLastCart is true only for an order strictly later than the last
