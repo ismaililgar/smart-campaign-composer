@@ -72,6 +72,8 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return "(EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id) AND NOT " + orderedAfterLastCart + ")"
 	case segment.OrderCount:
 		return b.total(c, "count(*)")
+	case segment.TotalSpent:
+		return b.total(c, "sum(o.total_kurus)")
 	}
 	return "FALSE"
 }
