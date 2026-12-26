@@ -28,13 +28,13 @@ var listed = []mutant{
 	{"recent purchase reads carts", sqlFile, "FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s", "FROM cart_additions o WHERE o.person_id = p.id AND o.added_at >= %s"},
 	{"recent cart of any person", sqlFile, "FROM cart_additions c WHERE c.person_id = p.id AND c.added_at", "FROM cart_additions c WHERE c.added_at"},
 	{"recent purchase of any person", sqlFile, "FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s", "FROM orders o WHERE o.ordered_at >= %s"},
-	{"totals over everyone's orders", sqlFile, `FROM orders o WHERE o.person_id = p.id"`, `FROM orders o WHERE true"`},
+	{"totals over everyone's orders", sqlFile, `" FROM " + table + " WHERE o.person_id = p.id"`, `" FROM " + table + " WHERE true"`},
 
 	// Ever and never.
 	{"never counts as ever", sqlFile, "negateIf(c.Operator == segment.Never, added)", "negateIf(false, added)"},
 	{"ever and never swapped", sqlFile, "negateIf(c.Operator == segment.Never, added)", "negateIf(c.Operator == segment.Ever, added)"},
 	{"ever looks at anyone's cart", sqlFile, `added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id)"`, `added := "EXISTS (SELECT FROM cart_additions c)"`},
-	{"ever reads orders", sqlFile, `added := "EXISTS (SELECT FROM cart_additions c WHERE`, `added := "EXISTS (SELECT FROM orders c WHERE`},
+	{"ever reads orders", sqlFile, `added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id)"`, `added := "EXISTS (SELECT FROM orders c WHERE c.person_id = p.id)"`},
 	{"ever and never accept a value", validateFile, ", c.Operator == Ever, c.Operator == Never:", ":"},
 	{"ever described as never", describeFile, `"Daha önce sepete ürün ekledi"`, `"Sepete hiç ürün eklemedi"`},
 	{"never described as ever", describeFile, `"Sepete hiç ürün eklemedi"`, `"Daha önce sepete ürün ekledi"`},
@@ -56,7 +56,7 @@ var listed = []mutant{
 
 	// Totals and comparisons. Summing in whole lira is left out: it was judged
 	// equivalent to the real code.
-	{"orders at the same instant count once", sqlFile, `"count(*)"`, `"count(DISTINCT o.ordered_at)"`},
+	{"orders at the same instant count once", sqlFile, `"count(*)", "orders o"`, `"count(DISTINCT o.ordered_at)", "orders o"`},
 	{"spending is the largest order", sqlFile, "sum(o.total_kurus)", "max(o.total_kurus)"},
 	{"equal amounts are summed once", sqlFile, "sum(o.total_kurus)", "sum(DISTINCT o.total_kurus)"},
 	{"no orders is not zero spending", sqlFile, "coalesce(sum(o.total_kurus), 0)", "sum(o.total_kurus)"},
@@ -86,7 +86,7 @@ var listed = []mutant{
 	{"0 days allowed", validateFile, "n >= 1 && n", "n >= 0 && n"},
 	{"a repeated city allowed", validateFile, "seen[city] || ", ""},
 	{"an empty city list allowed", validateFile, "len(cities) > 0", "true"},
-	{"every field has a period", validateFile, "return f == OrderCount || f == TotalSpent", "return true"},
+	{"every field has a period", validateFile, "return f == OrderCount || f == TotalSpent || f == LargestOrder || f == CartCount", "return true"},
 	{"total spending has no period", validateFile, "return f == OrderCount || f == TotalSpent", "return f == OrderCount"},
 	{"unreal dates allowed", validateFile, " && calendar.Today(d.Start()) == d", ""},
 	{"periods are not range checked", validateFile, " || c.LastDays != nil && !validDays(Number(*c.LastDays))", ""},
@@ -100,7 +100,7 @@ var listed = []mutant{
 	{"before described as after", describeFile, "if c.Operator == OnOrBefore {", "if c.Operator == OnOrAfter {"},
 	{"or described as and", describeFile, "g.Connective == Or", "g.Connective == And"},
 	{"kuruş written wrong", describeFile, "kurus%100", "kurus%10"},
-	{"cart described as purchase", describeFile, `"sepete ürün ekledi", "sepete ürün eklemedi"`, `"alışveriş yaptı", "alışveriş yapmadı"`},
+	{"cart described as purchase", describeFile, `lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")`, `lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")`},
 }
 
 // mutants returns every fault to plant.
@@ -109,5 +109,5 @@ func mutants() ([]mutant, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(listed, monthMutants(), generated), nil
+	return slices.Concat(listed, listedDates, monthMutants(), generated), nil
 }
