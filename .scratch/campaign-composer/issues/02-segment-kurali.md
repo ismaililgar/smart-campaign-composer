@@ -144,6 +144,15 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 43 | Yalnızca SMS izni olan 1, yalnızca e-posta izni olan 2 kişi; hem koşullu kural hem `Everyone()` | `Selected` ve `Reachable`: SMS 1, e-posta 2, toplam 3 | K5, K6 (sabitleme) |
 | 44 | `Root()`'tan dönen ağaçta şehri, dönemi ve bir koşulu değiştirmek | Kural değişmez | Tasarım (sabitleme) |
 
+**Zamansız sepet koşulu** (öneri, kullanıcı onayı bekliyor): `cart_added` alanına değersiz `ever` ve `never` operatörleri eklenir.
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 45 | `cart_added` `in_last_days` ve `not_in_last_days`, gün verilmemiş | Ret, doğru `Path`; sessizce tüm zamanlara dönüşmez | K3 (sabitleme) |
+| 46 | `cart_added` `ever` / `never`: değersiz; değerle; dönemle; başka bir alanda | Kabul; diğer üçü ret | Kullanıcının inceleme bulgusu, K3 |
+| 47 | Açıklama | "Daha önce sepete ürün ekledi" / "Sepete hiç ürün eklemedi" | K2 |
+| 48 | Sayım: 400 gün önce sepete ekleyen; hiç eklemeyen kişi | `ever` yalnızca ilkine, `never` yalnızca ikincisine uyar; ilki "son 30 günde sepete ekledi"ye uymaz | Kullanıcının inceleme bulgusu |
+
 **Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
 
 **Bilerek test edilmeyenler:** hata mesajlarının tam metni (`Code` ve `Path` test edilir), sorgu hızı, kuralın JSON hali.
@@ -163,3 +172,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **Tasarıma ek:** `Rule.Root() (Group, bool)`. `internal/db` kapalı ağacı bununla okur; kopya döner, `Rule{}` için `false` verir.
 - **Doğrulama:** 32 `Red-Test` commit'inin hepsi ayrı kopyada beklenen assertion ile kaldı, ardından gelen kodla geçti. `Test-Change-Approved` satırı yok. Altı kuralın sayıları 5.000 kişilik seed'de bağımsız bir Go hesabıyla aynı çıktı (geçici test, commit'lenmedi).
 - **Kullanıcının önceliği:** Kullanıcı 43 ve 44'ün kapsamının ayrıntılı açıklanmasını istedi ve doğrulanmış kuralın dışarıdan değiştirilememesinin çok önemli olduğunu belirtti. AI bunun üzerine sınırı açıkça yazdı: koruma bellekteki `Rule` içindir. Veritabanından veya başka bir kaynaktan okunan kural yeniden `segment.New`'dan geçmelidir; bunun 03'e kabul ölçütü olarak eklenmesini önerdi. Kullanıcı onayladı, ölçüt 03'e eklendi.
+
+**Kullanıcı incelemesi (2026-12-26)**
+
+- **Zamansız sepet koşulu:** Kullanıcı `cart_added` için yalnızca `in_last_days` kontrolleri gördüğünü söyledi ve koşul zamansız gelirse ne olacağını sordu. Zamansız sepet koşulunun reddedildiği, "daha önce" veya "hiç" sepete ekleme için de doğrudan bir ifade olmadığı ortaya çıktı; AI tasarımda bunu atlamıştı. AI `ever` ve `never` operatörlerini ve 45-48. testleri önerdi.
