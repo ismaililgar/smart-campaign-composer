@@ -5,7 +5,8 @@ import { RouterView } from 'vue-router'
 <template>
   <main>
     <h1>Smart Campaign Composer</h1>
-    <RouterView />
+    <!-- A page per address: the router would keep the page of one campaign for another. -->
+    <RouterView :key="$route.path" />
   </main>
 </template>
 
