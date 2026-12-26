@@ -55,11 +55,13 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | Alan | Operatörler | Değer |
 |---|---|---|
 | `city` | `in`, `not_in` | 1-81 il; listedeki yazımla, tekrarsız |
-| `cart_added` | `in_last_days`, `not_in_last_days`; `ever`, `never` | 1-3650 gün; yok |
-| `purchased` | `in_last_days`, `not_in_last_days` | 1-3650 gün |
+| `cart_added` | `in_last_days`, `not_in_last_days`; `in_dates`, `not_in_dates`; `ever`, `never` | 1-3650 gün; `DateRange`; yok |
+| `purchased` | `in_last_days`, `not_in_last_days`; `in_dates`, `not_in_dates` | 1-3650 gün; `DateRange` |
 | `purchased_after_last_cart` | `yes`, `no` | yok |
-| `order_count` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-1.000.000; isteğe bağlı dönem: son 1-3650 gün |
-| `total_spent` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-10.000.000.000 kuruş (100 milyon TL); isteğe bağlı dönem: son 1-3650 gün |
+| `order_count` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-1.000.000; isteğe bağlı dönem: son 1-3650 gün veya `DateRange` |
+| `cart_count` | `order_count` ile aynı | `order_count` ile aynı |
+| `total_spent` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-10.000.000.000 kuruş (100 milyon TL); isteğe bağlı dönem: son 1-3650 gün veya `DateRange` |
+| `largest_order` | `total_spent` ile aynı | `total_spent` ile aynı |
 | `registered` | `on_or_after`, `on_or_before`, `in_last_days`, `not_in_last_days` | 2000-2100 arası gerçek tarih veya 1-3650 gün |
 
 **Anlamlar**
@@ -213,3 +215,9 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **Tarih aralığı ve tek sipariş tutarı:** AI bu ikisini ve sepete ekleme sayısını, gereksinimde geçmediği için eklememeyi önerdi. Kullanıcı kabul etmedi: bir gereksinim dokümanı ancak birkaç brief örnekleyebilir; satın alma ve tarihi verimizde olduğu için iki tarih arası alışveriş veya sepet ile tek sipariş tutarı karşılanacak. Sepete ekleme sayısının birlikte düşünülmesini istedi.
 - **Test ve mutasyon:** Kullanıcı önerilen testlerin uygulanmasını ve mutasyon denemesinin kalıcı olmasını istedi; 54'ün "senaryo testlerinde rastgelelik yok" kararıyla çelişmesini tartışmak istedi.
 - **Kalıcı mutasyon komutunun ilk çalışması (`87b25d8`):** 187 hatadan 185'i yakalandı. Yakalanmayan iki hatayı (son sepetten sonra alışverişte başkasının siparişi veya sepeti) alt agent buldu ve onaysız test eklemeden durdu; 62 bunun için eklendi.
+
+**Agent incelemesi, son bölüm (`67f64e6..0e9a861`)**
+
+- `make test` geçti; `make test-mutation` 276 hatanın 276'sını yakaladı (2 dk 45 sn). Ticket'taki 50 `Red-Test` commit'inin hepsi ayrı kopyada beklenen assertion ile kaldı.
+- Karşılaştırma testi SQL ile bağımsız Go hesabı arasında uyuşmazlık bulmadı; 200 kuralın 138'i kişilerin bir kısmını seçiyor.
+- **Geçmişteki kusur:** `7aee14d` (kırmızı test) ile onu geçiren `6507069` arasında `largest_order` commit'leri var; bu ara commit'lerde `internal/db` testleri kalıyor. Alt agent bildirdi, geçmiş değiştirilmedi.
