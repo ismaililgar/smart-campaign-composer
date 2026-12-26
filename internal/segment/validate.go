@@ -113,7 +113,7 @@ func accepted(c Condition) string {
 	dates := fmt.Sprintf("%d-%d yıllarında gerçek bir gün, ilk gün son günden sonra olamaz", minYear, maxYear)
 	var value string
 	switch {
-	case c.Field == PurchasedAfterLastCart, c.Operator == Ever, c.Operator == Never:
+	case c.Operator == Never, c.Operator == Ever, c.Field == PurchasedAfterLastCart:
 		value = "değer verilmez"
 	case c.Field == City:
 		value = fmt.Sprintf("%d il adından en az biri, her biri bir kez", len(person.Provinces))
@@ -123,7 +123,7 @@ func accepted(c Condition) string {
 		value = "0-" + thousands(maxOrders) + " adet"
 	case c.Field == CartCount:
 		value = "0-" + thousands(maxOrders) + " kez"
-	case c.Field == TotalSpent, c.Field == LargestOrder:
+	case c.Field == LargestOrder, c.Field == TotalSpent:
 		value = "0-" + thousands(maxKurus/100) + " TL"
 	default:
 		value = days

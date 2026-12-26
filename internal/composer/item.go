@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,7 +30,7 @@ var valueKeys = []string{"cities", "number", "amount_tl", "date", "from", "to", 
 func readList(input json.RawMessage, found *problems) (everyone bool, items []listItem) {
 	var list map[string]json.RawMessage
 	var raw []map[string]json.RawMessage
-	err := oneValue(input)
+	err := noRepeatedKey(input)
 	if err == nil {
 		err = json.Unmarshal(input, &list)
 	}
@@ -64,9 +63,10 @@ func readList(input json.RawMessage, found *problems) (everyone bool, items []li
 	return everyone, items
 }
 
-// oneValue reports an error unless input is one JSON value in which no object
-// repeats a key: the decoder would keep only the last one.
-func oneValue(input []byte) error {
+// noRepeatedKey reports an error if an object in input repeats a key: the
+// decoder would keep only the last one. What follows the value is left to the
+// decoder, which refuses it.
+func noRepeatedKey(input []byte) error {
 	d := json.NewDecoder(bytes.NewReader(input))
 	d.UseNumber()
 	var walk func() error
@@ -97,13 +97,7 @@ func oneValue(input []byte) error {
 		_, err = d.Token()
 		return err
 	}
-	if err := walk(); err != nil {
-		return err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return errors.New("something follows the value")
-	}
-	return nil
+	return walk()
 }
 
 // readItem reads one item. A key that is null is the same as one left out.

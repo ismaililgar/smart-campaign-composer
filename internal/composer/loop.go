@@ -117,7 +117,7 @@ func run(call llm.ToolCall) (result Result, wrong string) {
 // textResult reads the input of a tool that takes one non-empty text.
 func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
 	var values map[string]string
-	err := oneValue(input)
+	err := noRepeatedKey(input)
 	if err == nil {
 		err = json.Unmarshal(input, &values)
 	}
