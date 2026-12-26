@@ -99,7 +99,7 @@ var listed = []mutant{
 	{"city in described as not_in", describeFile, "if op == NotIn {", "if op == In {"},
 	{"before described as after", describeFile, "if c.Operator == OnOrBefore {", "if c.Operator == OnOrAfter {"},
 	{"or described as and", describeFile, "g.Connective == Or", "g.Connective == And"},
-	{"kuruş written wrong", describeFile, "kurus%100", "kurus%10"},
+	{"cents written wrong", describeFile, "kurus%100", "kurus%10"},
 	{"cart described as purchase", describeFile, `lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")`, `lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")`},
 }
 

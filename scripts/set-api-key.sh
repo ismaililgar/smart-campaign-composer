@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Anthropic API key'ini repo kökündeki .env dosyasına yazar.
-# Key ekranda görünmez, komut geçmişine ve süreç listesine düşmez.
+# Writes the Anthropic API key to .env at the root of the repository.
+# The key is not shown on screen and does not reach the shell history or the process list.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 if ! git check-ignore -q .env; then
-  echo "Hata: .env, .gitignore kapsamında değil. Key yazılmadı." >&2
+  echo "Error: .env is not covered by .gitignore. The key was not written." >&2
   exit 1
 fi
 
@@ -14,7 +14,7 @@ read -rsp "Anthropic API key: " key
 echo
 
 if [[ ! "$key" =~ ^sk-ant-[A-Za-z0-9_-]+$ ]]; then
-  echo "Hata: key 'sk-ant-' ile başlamalı ve boşluk içermemeli. Key yazılmadı." >&2
+  echo "Error: the key must start with 'sk-ant-' and contain no spaces. The key was not written." >&2
   exit 1
 fi
 
@@ -28,4 +28,4 @@ printf 'ANTHROPIC_API_KEY=%s\n' "$key" >> "$tmp"
 mv "$tmp" .env
 chmod 600 .env
 
-echo "Key .env dosyasına yazıldı."
+echo "The key was written to .env."

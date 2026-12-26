@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# PreToolUse (Bash): git hook'larının atlanmasını engeller. Alt agent'larda da çalışır.
-# Komutun tamamına bakar; bu ifadeleri yalnızca metin olarak içeren bir git komutu da engellenebilir.
+# PreToolUse (Bash): blocks bypassing the git hooks. It also runs for subagents.
+# It looks at the whole command, so a git command that only mentions these words as text may be blocked too.
 input="$(cat)"
 if grep -qE 'git[^;&|]*(commit|merge|cherry-pick|revert)[^;&|]*(--no-verify|[[:space:]]-[a-zA-Z]*n[a-zA-Z]*[[:space:]"])|git.*core\.hooksPath' <<<"$input"; then
-  echo 'TDD hook'"'"'u atlanamaz veya değiştirilemez (CLAUDE.md, "TDD"). Commit reddedildiyse nedenini gider ya da durup sor.' >&2
+  echo 'The TDD hook cannot be bypassed or changed (CLAUDE.md, "TDD"). If a commit was rejected, fix the cause or stop and ask.' >&2
   exit 2
 fi

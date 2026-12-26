@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# TDD sırasını denetler (bkz. CLAUDE.md, "TDD"). Kurulum: git config core.hooksPath .githooks
-# Testlerin gerçekten kaldığını kanıtlamaz; sırayı ve beklenti değişikliklerini geçmişte görünür kılar.
+# Checks the TDD order (see CLAUDE.md, "TDD"). Setup: git config core.hooksPath .githooks
+# It cannot prove that a test really failed; it makes the order and changed expectations visible in the history.
 set -uo pipefail
 
 message="$1"
 subject="$(grep -v '^#' "$message" | head -n 1)"
 type="$(sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p' <<<"$subject")"
 
-reject() { printf 'TDD: %s\nBkz. CLAUDE.md, "TDD".\n' "$1" >&2; exit 1; }
+reject() { printf 'TDD: %s\nSee CLAUDE.md, "TDD".\n' "$1" >&2; exit 1; }
 trailer() { git interpret-trailers --parse "$message" | sed -nE "s/^$1:[[:space:]]*(.*[^[:space:]]).*$/\1/p" | tail -n 1; }
 
 is_test='(_test\.go|\.(test|spec)\.ts)$|/(persontest|dbtest|testdata)/|^e2e/|^\.githooks/test\.sh$'
 is_code='^(cmd|internal|web/src)/'
 
-# --no-renames: taşınan test, silinmiş ve eklenmiş görünür.
+# --no-renames: a moved test shows up as deleted and added.
 changed="$(git -c core.quotePath=false diff --cached --no-renames --name-only)"
 tests="$(grep -E "$is_test" <<<"$changed")"
 code="$(grep -E "$is_code" <<<"$changed" | grep -vE "$is_test")"
 
 if [[ -n "$tests" ]]; then
-  [[ -z "$code" ]] || reject "test ve üretim kodu aynı commit'te olamaz; önce testi commit'le."
-  [[ "$type" == test ]] || reject "test dosyaları yalnızca 'test:' commit'iyle değişir."
+  [[ -z "$code" ]] || reject "tests and production code cannot share a commit; commit the test first."
+  [[ "$type" == test ]] || reject "test files change only in a 'test:' commit."
   removed=0
   while IFS=$'\t' read -r _ minus path; do
     if grep -qE "$is_test" <<<"$path" && [[ "$minus" != 0 ]]; then removed=1; fi
   done < <(git -c core.quotePath=false diff --cached --no-renames --numstat)
   if [[ $removed == 1 && -z "$(trailer Test-Change-Approved)" ]]; then
-    reject "var olan test satırı değişti veya silindi. Dur ve onay iste; onaylanırsa 'Test-Change-Approved: <gerekçe>' satırını ekle."
+    reject "an existing test line was changed or deleted. Stop and ask for approval; once approved, add the line 'Test-Change-Approved: <reason>'."
   fi
 fi
 
@@ -34,12 +34,12 @@ if [[ -n "$code" ]]; then
   case "$type" in
     feat | fix)
       red="$(trailer Red-Test)"
-      [[ -n "$red" ]] || reject "'$type:' commit'i, önce kalan testin commit'ini göstermeli: 'Red-Test: <hash>'."
-      git merge-base --is-ancestor "$red^{commit}" HEAD 2>/dev/null || reject "Red-Test '$red' bu dalın geçmişinde yok."
-      git log -1 --format=%s "$red" | grep -qE '^test(\([^)]*\))?: ' || reject "Red-Test '$red' bir 'test:' commit'i değil."
+      [[ -n "$red" ]] || reject "a '$type:' commit must name the commit of the test that failed first: 'Red-Test: <hash>'."
+      git merge-base --is-ancestor "$red^{commit}" HEAD 2>/dev/null || reject "Red-Test '$red' is not in the history of this branch."
+      git log -1 --format=%s "$red" | grep -qE '^test(\([^)]*\))?: ' || reject "Red-Test '$red' is not a 'test:' commit."
       ;;
-    refactor | chore | build) ;; # Davranış değiştirmez.
-    *) reject "üretim kodu yalnızca feat, fix, refactor, chore veya build commit'iyle değişir." ;;
+    refactor | chore | build) ;; # These do not change behavior.
+    *) reject "production code changes only in a feat, fix, refactor, chore or build commit." ;;
   esac
 fi
 exit 0
