@@ -16,10 +16,12 @@ const (
 	CodeInvalidOperator   Code = "invalid_operator"
 	CodeInvalidValue      Code = "invalid_value"
 	CodeUnexpectedPeriod  Code = "unexpected_period"
+	CodeTooDeep           Code = "too_deep"
 )
 
 // Limits of the values a rule may hold.
 const (
+	maxLevels = 3 // nested groups, the root being the first
 	maxDays   = 3650
 	maxOrders = 1_000_000
 	maxKurus  = 10_000_000_000 // 100 million TL
@@ -50,6 +52,10 @@ func (v *validator) add(path []int, code Code, message string) {
 }
 
 func (v *validator) group(g Group, path []int) {
+	if len(path) >= maxLevels {
+		v.add(path, CodeTooDeep, fmt.Sprintf("En fazla %d grup iç içe olabilir.", maxLevels))
+		return
+	}
 	if g.Connective != And && g.Connective != Or {
 		v.add(path, CodeUnknownConnective, fmt.Sprintf("Bilinmeyen bağlaç: %q.", g.Connective))
 	}
