@@ -1,13 +1,13 @@
-# At-least-once gönderim, mükerrer kontrolü provider'da
+# At-least-once delivery, with deduplication at the provider
 
-Provider mesajı kabul edip yanıt veremeden bağlantı koparsa mesajın gidip gitmediğini bilemeyiz; bu noktada kaybı ve çift gönderimi tek başımıza aynı anda önleyemeyiz. Mesajın hiç gitmemesini ve durumunun kaybolmasını kabul edilemez saydığımız için at-least-once seçtik: aynı mesaj her denemede aynı idempotency key (kampanya + kişi + kanal) ile gönderilir ve provider bu key ile mükerrer kontrolü yapmak zorundadır.
+If the connection drops after the provider has accepted a message but before it could answer, we cannot know whether the message was sent; at that point we cannot prevent both loss and double sending on our own. We chose at-least-once because we consider it unacceptable for a message never to be sent and its state to be lost: every attempt for the same message carries the same idempotency key (campaign + person + channel), and the provider must deduplicate by this key.
 
-## Değerlendirilen seçenekler
+## Options considered
 
-- **At-most-once:** Belirsiz durumda tekrar denememek. Çift gönderim olmaz ama mesaj kaybolabilir.
-- **Mükerrer kontrolü olmadan at-least-once:** Her kopan bağlantı olası bir çift gönderim olur.
+- **At-most-once:** Not retrying when the result is uncertain. There is no double sending, but a message can be lost.
+- **At-least-once without deduplication:** Every dropped connection is a possible double send.
 
-## Sonuçlar
+## Consequences
 
-- "Aynı kişiye aynı mesaj iki kez gitmez" garantisi provider'ın sözleşmesine dayanır. Mock provider'ı biz yazdığımız için bu bir tasarım kararıdır; idempotency key desteklemeyen gerçek bir provider'da garanti geçerli olmaz.
-- Denemeler tükendiğinde sonuç hâlâ bilinmiyorsa mesaj "başarısız" değil "belirsiz" olarak işaretlenir.
+- The guarantee that "the same person does not get the same message twice" rests on the provider's contract. Since we write the mock provider ourselves, this is a design decision; with a real provider that does not support idempotency keys, the guarantee does not hold.
+- If the result is still unknown when the attempts run out, the message is marked "uncertain", not "failed".
