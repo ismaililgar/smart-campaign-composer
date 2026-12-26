@@ -124,3 +124,26 @@ func TestNewReportsEveryViolation(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// Test 6.
+func TestNewRejectsValuesOfTheWrongKind(t *testing.T) {
+	day := calendar.Date{Year: 2026, Month: time.January, Day: 1}
+	bad := []segment.Condition{
+		cond(segment.City, segment.In, segment.Number(34)),
+		cond(segment.City, segment.In, nil),
+		cond(segment.CartAdded, segment.InLastDays, segment.Cities{"İzmir"}),
+		cond(segment.Purchased, segment.NotInLastDays, nil),
+		cond(segment.OrderCount, segment.Equal, day),
+		cond(segment.TotalSpent, segment.AtLeast, nil),
+		cond(segment.Registered, segment.OnOrAfter, segment.Number(30)),
+		cond(segment.Registered, segment.InLastDays, day),
+		cond(segment.PurchasedAfterLastCart, segment.Yes, segment.Number(1)),
+		cond(segment.PurchasedAfterLastCart, segment.No, segment.Cities{}),
+	}
+	for _, c := range bad {
+		got := violations(t, and(valid, c))
+		if want := []string{"[1] invalid_value"}; !slices.Equal(got, want) {
+			t.Errorf("%s %s %#v: got %q, want %q", c.Field, c.Operator, c.Value, got, want)
+		}
+	}
+}
