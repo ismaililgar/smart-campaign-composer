@@ -106,7 +106,8 @@ func (s *Store) Campaigns(ctx context.Context) ([]Campaign, error) {
 	return list, nil
 }
 
-// FinishAttempt stores what an attempt of a campaign ended with.
+// FinishAttempt stores what an attempt of a campaign ended with, unless the
+// attempt is over: its end has passed or another one has started.
 func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outcome) error {
 	var rule []byte
 	if o.State == Ready {
@@ -115,21 +116,47 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 			return fmt.Errorf("finish campaign %d: %w", id, err)
 		}
 	}
-	_, err := s.pool.Exec(ctx, "UPDATE campaigns SET state = $2, rule = $3, message = $4 WHERE id = $1",
-		id, o.State, rule, o.Message)
+	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5
+		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`,
+		id, attempt, o.State, rule, o.Message)
 	if err != nil {
 		return fmt.Errorf("finish campaign %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAttemptOver
 	}
 	return nil
 }
 
-// ClaimAttempt starts a new attempt of a campaign that may be tried again.
+// ClaimAttempt starts a new attempt of a campaign that may be tried again: of
+// any that is neither ready nor still being prepared.
 func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
-	return Campaign{}, errors.New("claiming is not implemented")
+	// The conditions are checked again on the row as another claim left it, so
+	// only one of several claims wins. The end is set by the clock of the database.
+	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
+		SET state = 'preparing', rule = NULL, message = '', attempt = attempt + 1,
+		    attempt_ends_at = now() + interval '70 seconds'
+		WHERE id = $1 AND state <> 'ready' AND (state <> 'preparing' OR attempt_ends_at <= now())
+		RETURNING `+campaignColumns, id))
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if _, err := s.Campaign(ctx, id); errors.Is(err, ErrNoCampaign) {
+			return Campaign{}, ErrNoCampaign
+		}
+		return Campaign{}, ErrNotRetryable
+	case err != nil:
+		return Campaign{}, fmt.Errorf("claim campaign %d: %w", id, err)
+	}
+	return c, nil
 }
 
 // EndAttempt ends a running attempt without a result, so that the campaign can
 // be tried again at once.
 func (s *Store) EndAttempt(ctx context.Context, id int64, attempt int) error {
-	return errors.New("ending is not implemented")
+	_, err := s.pool.Exec(ctx, `UPDATE campaigns SET attempt_ends_at = now()
+		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`, id, attempt)
+	if err != nil {
+		return fmt.Errorf("end the attempt of campaign %d: %w", id, err)
+	}
+	return nil
 }
