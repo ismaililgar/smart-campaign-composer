@@ -15,3 +15,21 @@
 - [ ] `/healthz` süreç ayaktaysa, `/readyz` yalnızca veritabanına ulaşılıyorsa başarılı döner
 - [ ] `make test`, Docker dışında bağımlılık ve API key olmadan Go (gerçek PostgreSQL dahil) ve Vue testlerini çalıştırır
 - [ ] `CLAUDE.md` gerçek komutları ve klasör yapısını anlatır
+
+## Test kapsamı
+
+**Durum:** kullanıcı onayı bekleniyor. İlk uygulamanın testleri bu kuraldan önce yazıldı; bu liste inceleme turunu kapsar.
+
+| # | Durum | Beklenen | Dayanak | Tür |
+|---|---|---|---|---|
+| 1 | Harf içermeyen ad veya soyad: yalnızca boşluk, `.`, `-`, `'`, bunların karışımı, 50 tire | Go ve veritabanı reddeder | Kullanıcı kararı | Yeni davranış |
+| 2 | `A`, `A.`, noktalama arasında tek harf | Kabul edilir | Kullanıcı kararı | Yeni davranış |
+| 3 | Her Unicode karakteri, tek başına ve `A` harfinin yanında | Go ve veritabanı aynı sonucu verir | Kabul ölçütü 3 | Sabitleme |
+| 4 | `/healthz`, `/readyz`, `/api/people/count` için POST, PUT, PATCH, DELETE | 405 ve `Allow: GET, HEAD` | HTTP'nin 405 tanımı | Yeni davranış |
+| 5 | Bilinmeyen `/api/...` yolu, her metot | 404 | HTTP'nin 404 tanımı | Sabitleme |
+| 6 | Sabit gün için üretilen seed'in tamamı | SHA-256 değeri değişmez | Kullanıcı isteği | Sabitleme |
+| 7 | Kurulumdan sonra veritabanındaki kişi, sepet ve siparişler | Üretilen veriyle alan alan aynı | İnceleme bulgusu | Sabitleme |
+| 8 | `GET /index.html` | 301, `/` adresine | Gereksinim yok; Go'nun standart davranışı | Karar bekliyor |
+| 9 | 6. testin hata mesajı | "Aynı commit" yerine TDD sırasını anlatır | TDD kuralı | Metin düzeltmesi |
+
+Bilerek test edilmeyenler: `001`'den `002`'ye yükseltme (elle doğrulandı), `OPTIONS` metodu, 405 yanıtının gövdesi.

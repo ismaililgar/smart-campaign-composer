@@ -33,7 +33,7 @@ compose.test.yaml   yalnızca `make test`
 - Ad/soyad kuralı ve il listesi hem Go'da (`internal/person`) hem migration'da durur; biri değişirse diğeri de değişir, testler ayrışmayı yakalar.
 - Uygulanmış migration dosyası değiştirilmez; yeni numaralı dosya eklenir.
 - Para `bigint` kuruş olarak tutulur.
-- Seed çıktısının parmak izi `internal/seed/fingerprint_test.go`'da sabittir: değeri yalnızca veriyi bilerek değiştirdiysen, üretici değişikliğiyle aynı commit'te güncelle.
+- Seed çıktısının parmak izi `internal/seed/fingerprint_test.go`'da sabittir: değer yalnızca veri bilerek değiştirilecekse, kullanıcı onayıyla ve üreticiden önceki `test:` commit'inde güncellenir (bkz. TDD).
 - Veritabanı testleri `dbtest.New` ile kendi boş veritabanını açar; sunucu yoksa atlanmaz, kalır.
 
 ## Agent skills
