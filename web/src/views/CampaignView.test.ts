@@ -256,3 +256,55 @@ describe('a campaign opened while it is prepared', () => {
     expect(reads(fetch)).toBe(after)
   })
 })
+
+// Test 36: the router goes from one campaign to another, as with the history of
+// the browser.
+describe('going from one campaign page to another', () => {
+  const other = campaign('ready', {
+    id: 4,
+    brief: 'Ankara brief',
+    conditions: { text: 'Tümü sağlanmalı', children: [{ text: 'Şehir: Ankara' }] },
+  })
+  const answers = {
+    'GET /api/campaigns/4': json(other),
+    'GET /api/campaigns/4/recipients': json(counts(269, 4418)),
+  }
+
+  async function open() {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    router.push('/campaigns/3')
+    await router.isReady()
+    const app = mount(App, { global: { plugins: [router] } })
+    await settle()
+    return { app, router }
+  }
+
+  it('shows the other campaign and nothing of the first', async () => {
+    stub(answers)
+    const { app, router } = await open()
+    expect(app.text()).toContain('1.087')
+
+    await router.push('/campaigns/4')
+    await settle()
+    expect(app.text()).toContain('Ankara brief')
+    expect(app.get('[data-test="conditions"]').text()).toContain('Şehir: Ankara')
+    expect(app.text()).toContain('269')
+    expect(app.text()).not.toContain('İzmir')
+    expect(app.text()).not.toContain('1.087')
+  })
+
+  it('stops asking for the first, which was still being prepared', async () => {
+    vi.useFakeTimers()
+    const { fetch } = stub({ ...answers, 'GET /api/campaigns/3': json(campaign('preparing')) })
+    const { app, router } = await open()
+    const reads = () => fetch.mock.calls.filter(([url]) => url === '/api/campaigns/3').length
+
+    await router.push('/campaigns/4')
+    await settle()
+    const after = reads()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(reads()).toBe(after)
+    expect(app.text()).toContain('Ankara brief')
+    app.unmount()
+  })
+})
