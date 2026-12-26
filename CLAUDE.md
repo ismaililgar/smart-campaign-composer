@@ -84,7 +84,9 @@ The main session manages, a subagent writes the code, the user approves every ti
 
 - The draft holds only the list of gaps and the questions with their proposed answers. No code and no tests.
 - It is not presented to the user before the review of N is closed.
-- Once N is closed, the draft is updated with the findings of N and then presented.
+- The session of N writes it in the file of ticket N+1 under `## Draft` and tells the user only that a draft exists. Reviewing N and answering the user come first; the draft may stay unfinished.
+- Once N is closed, the session of N writes the handoff, updates the draft with the findings of N and commits it.
+- The session of N+1 reads the handoff and the draft, checks the draft against the code, completes it and presents it to the user. Once the user has decided, the approved scope (and design, if the ticket has one) replaces `## Draft`.
 
 **README:** Every ticket updates `README.md` in the same work: what works now, how to try it, and the known limitations it adds or removes.
 
