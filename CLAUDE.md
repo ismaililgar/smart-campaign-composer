@@ -16,11 +16,19 @@ Single-context: kökte `GLOSSARY.md`, `DECISIONS.md` ve `docs/adr/`. Bkz. `docs/
 
 Ana session yönetir, kodu alt agent yazar, her ticket'ı kullanıcı onaylar.
 
+- **Ana session (Opus 5.6):** tasarım notu, inceleme, sunum.
+- **Alt agent (Sonnet 5.6, `model: sonnet` ile başlatılır):** test ve kod.
+
 1. **Seçim:** Ana session, `.scratch/campaign-composer/issues/` altında bağımlılıkları `done` olan en küçük numaralı ticket'ı tek bir alt agent'a verir. Ticket'lar paralel uygulanmaz.
-2. **Uygulama:** Alt agent ticket'ı, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan ve davranışı değiştiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
-3. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır ve kabul ölçütlerini tek tek kontrol eder. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
-4. **Sunum:** Ana session sonucu açıkça paylaşır: ne yapıldı, commit aralığı, değişen dosyalar, test çıktısı, nasıl deneneceği, incelemede bulunup düzeltilenler, alınan kararlar ve kalan şüpheler.
-5. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur ve sıradakine geçilir.
+2. **Tasarım notu (yalnızca 02, 03, 08, 10):** Ana session koddan önce en fazla bir sayfalık teknik tasarımı ticket dosyasına `## Tasarım` başlığıyla ekler. Kullanıcı onaylamadan uygulamaya geçilmez. Diğer ticket'lar doğrudan uygulanır.
+   - 02: kural ağacının yapısı ve domain'in sınırları.
+   - 03: mock ve gerçek Claude'un ortak LLM arayüzü ve tool döngüsü.
+   - 08: kampanya ve mesaj tabloları, durum geçişleri; 10-15'i taşıyacak şekilde.
+   - 10: kiralama, deneme kaydı ve rate limit satırının birlikte işleyişi; 11 ve 12'yi de kapsar.
+3. **Uygulama:** Alt agent ticket'ı, varsa tasarım notunu, `DECISIONS.md`'yi, `GLOSSARY.md`'yi ve ilgili ADR'leri okur; `tdd` skill'i ile çalışır ve küçük commit'ler atar. Dokümanlarda cevabı olmayan, davranışı değiştiren veya tasarım notundan sapmayı gerektiren bir konuda tahmin yürütmez, durup sorar. Sonunda verdiği kararları, emin olmadığı yerleri ve test çıktısını raporlar.
+4. **Agent incelemesi:** Ana session rapora güvenmez: diff'in tamamını kendisi okur, `make test`'i kendisi çalıştırır ve kabul ölçütlerini tek tek kontrol eder. Bulduğu sorunları kullanıcıya getirmeden önce düzelttirir. Kapsamı karşılamayan ticket kullanıcıya sunulmaz.
+5. **Sunum:** Ana session sonucu açıkça paylaşır: ne yapıldı, commit aralığı, değişen dosyalar, test çıktısı, nasıl deneneceği, incelemede bulunup düzeltilenler, alınan kararlar ve kalan şüpheler.
+6. **Kullanıcı incelemesi ve kapanış:** Kullanıcı kendi incelemesini bağımsız yapar; neye bakacağına kendisi karar verir. İki tarafın bulguları birleştirilir, gereken düzeltmeler yeni commit olur. Kullanıcı onaylayınca ticket `done` olur ve sıradakine geçilir.
 
 Agent incelemesi her ticket'ta tamdır. Kullanıcı incelemesi için başlangıç önerisi (bağlayıcı değil):
 
