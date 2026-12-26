@@ -26,3 +26,29 @@ func TestCountTwoReadingsOfAnAbandonedCart(t *testing.T) {
 		t.Errorf("no order since the last cart: %d, want 1", got)
 	}
 }
+
+// Test 30.
+func TestCountPurchaseAfterLastCart(t *testing.T) {
+	cart, later := daysAgo(10, 12, 0, 0), daysAgo(5, 12, 0, 0)
+	bought := func(at time.Time) []order { return []order{{at, 100}} }
+	f := newFixture(t)
+	for _, c := range []struct {
+		name    string
+		person  customer
+		yes, no int
+	}{
+		{"order after the cart", customer{carts: []time.Time{cart}, orders: bought(later)}, 1, 0},
+		{"order at the same instant", customer{carts: []time.Time{cart}, orders: bought(cart)}, 0, 1},
+		{"order between two carts", customer{carts: []time.Time{daysAgo(20, 0, 0, 0), later}, orders: bought(cart)}, 0, 1},
+		{"order but no cart", customer{orders: bought(later)}, 0, 0},
+		{"neither", customer{}, 0, 0},
+	} {
+		f.only(t, c.person)
+		for op, want := range map[segment.Operator]int{segment.Yes: c.yes, segment.No: c.no} {
+			got := f.count(t, allOf(t, cond(segment.PurchasedAfterLastCart, op, nil))).Selected.Total
+			if got != want {
+				t.Errorf("%s, %s: %d, want %d", c.name, op, got, want)
+			}
+		}
+	}
+}
