@@ -13,7 +13,7 @@ func inLast(days int, f segment.Field, op segment.Operator, n int) segment.Condi
 
 // Test 38: 300.000 TL this month and 300.000 TL two months ago.
 func TestCountSpendingInAPeriod(t *testing.T) {
-	const tl = 100 // kuruş
+	const tl = 100 // cents
 	f := newFixture(t, customer{orders: []order{
 		{daysAgo(10, 12, 0, 0), 300_000 * tl},
 		{daysAgo(60, 12, 0, 0), 300_000 * tl},

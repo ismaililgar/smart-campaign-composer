@@ -8,7 +8,7 @@ import (
 
 // Test 58: one order of the threshold is not the same as orders adding up to it.
 func TestCountLargestOrder(t *testing.T) {
-	const threshold = 100_000 // kuruş
+	const threshold = 100_000 // cents
 	at := daysAgo(100, 12, 0, 0)
 	f := newFixture(t, customer{orders: []order{{at, 60_000}, {at, 50_000}}})
 	for field, want := range map[segment.Field]int{segment.TotalSpent: 1, segment.LargestOrder: 0} {
@@ -23,7 +23,7 @@ func TestCountLargestOrder(t *testing.T) {
 		for op, want := range operatorCases {
 			got := f.count(t, allOf(t, cond(segment.LargestOrder, op, segment.Number(threshold)))).Selected.Total
 			if got != want[i] {
-				t.Errorf("largest %d kuruş, %s %d: %d, want %d", kurus, op, threshold, got, want[i])
+				t.Errorf("largest %d cents, %s %d: %d, want %d", kurus, op, threshold, got, want[i])
 			}
 		}
 	}

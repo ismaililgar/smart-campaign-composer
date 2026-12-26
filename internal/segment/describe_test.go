@@ -82,7 +82,7 @@ func TestDescribeOrderCount(t *testing.T) {
 
 // Test 19.
 func TestDescribeTotalSpent(t *testing.T) {
-	amount := segment.Number(123_456) // kuruş
+	amount := segment.Number(123_456) // cents
 	checkSentences(t, []sentenceCase{
 		{cond(segment.TotalSpent, segment.AtLeast, amount), "Tüm zamanlarda harcama: en az 1.234,56 TL"},
 		{cond(segment.TotalSpent, segment.AtLeast, segment.Number(500_000)), "Tüm zamanlarda harcama: en az 5.000,00 TL"},

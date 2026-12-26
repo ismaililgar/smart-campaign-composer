@@ -80,7 +80,7 @@ func TestEventsFallBetweenRegistrationAndReferenceDay(t *testing.T) {
 		for _, o := range p.Orders {
 			events = append(events, o.OrderedAt)
 			if o.TotalKurus <= 0 {
-				t.Fatalf("person %d has an order of %d kuruş", p.ID, o.TotalKurus)
+				t.Fatalf("person %d has an order of %d cents", p.ID, o.TotalKurus)
 			}
 		}
 		for _, at := range events {

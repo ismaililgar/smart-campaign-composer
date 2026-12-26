@@ -18,7 +18,7 @@ var operatorCases = map[segment.Operator][3]int{
 	segment.Equal:   {0, 1, 0},
 }
 
-// ordering returns a customer with one order of 100 kuruş per n.
+// ordering returns a customer with one order of 100 cents per n.
 func ordering(n int) customer {
 	var c customer
 	for range n {
@@ -41,7 +41,7 @@ func TestCountOrderCountThreshold(t *testing.T) {
 	}
 }
 
-// Test 25: amounts are compared to the kuruş.
+// Test 25: amounts are compared to the cent.
 func TestCountTotalSpentThreshold(t *testing.T) {
 	const threshold = 500_000
 	f := newFixture(t)
@@ -50,7 +50,7 @@ func TestCountTotalSpentThreshold(t *testing.T) {
 		for op, want := range operatorCases {
 			got := f.count(t, allOf(t, cond(segment.TotalSpent, op, segment.Number(threshold)))).Selected.Total
 			if got != want[i] {
-				t.Errorf("%d kuruş, %s %d: %d, want %d", kurus, op, threshold, got, want[i])
+				t.Errorf("%d cents, %s %d: %d, want %d", kurus, op, threshold, got, want[i])
 			}
 		}
 	}
@@ -72,7 +72,7 @@ func TestCountPersonWithoutOrders(t *testing.T) {
 	}{
 		"ordered 0 times":            {noCount, 1},
 		"ordered 0 times in 30 days": {within(noCount), 1},
-		"spent under 1 kuruş":        {lessThanAKurus, 1},
+		"spent under 1 cent":         {lessThanAKurus, 1},
 		"spent under 1 in 30 days":   {within(lessThanAKurus), 1},
 		"no purchase in 30 days":     {cond(segment.Purchased, segment.NotInLastDays, segment.Number(30)), 1},
 		"purchase in 30 days":        {cond(segment.Purchased, segment.InLastDays, segment.Number(30)), 0},
@@ -97,6 +97,6 @@ func TestCountDoesNotMultiplyOrdersByCartAdditions(t *testing.T) {
 		cond(segment.OrderCount, segment.Equal, segment.Number(2)),
 	)
 	if got := f.count(t, rule).Selected; got != (db.ChannelCounts{SMS: 1, Email: 1, Total: 1}) {
-		t.Errorf("selected %+v, want one person with two orders of 500 kuruş in all", got)
+		t.Errorf("selected %+v, want one person with two orders of 500 cents in all", got)
 	}
 }

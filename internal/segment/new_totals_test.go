@@ -8,7 +8,7 @@ import (
 
 // Test 60.
 func TestDescribeLargestOrder(t *testing.T) {
-	thousandTL := segment.Number(100_000) // kuruş
+	thousandTL := segment.Number(100_000) // cents
 	checkSentences(t, []sentenceCase{
 		{cond(segment.LargestOrder, segment.AtLeast, thousandTL), "Tüm zamanlarda en yüksek tek sipariş: en az 1.000,00 TL"},
 		{cond(segment.LargestOrder, segment.Greater, thousandTL), "Tüm zamanlarda en yüksek tek sipariş: 1.000,00 TL'den fazla"},
