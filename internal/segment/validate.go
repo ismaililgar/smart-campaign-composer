@@ -43,6 +43,7 @@ var operators = map[Field][]Operator{
 	OrderCount:             comparisons,
 	TotalSpent:             comparisons,
 	LargestOrder:           comparisons,
+	CartCount:              comparisons,
 	Registered:             {OnOrAfter, OnOrBefore, InLastDays, NotInLastDays},
 }
 
