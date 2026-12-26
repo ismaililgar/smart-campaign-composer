@@ -255,3 +255,27 @@ func TestNewLimitsNesting(t *testing.T) {
 		{"five groups", and(valid, or(and(or(and())))), []string{"[1 0 0] too_deep"}},
 	})
 }
+
+// Test 3.
+func TestNewLimitsConditions(t *testing.T) {
+	// n conditions spread over two groups.
+	rule := func(n int) segment.Group {
+		var first, second []segment.Node
+		for i := range n {
+			if i < 12 {
+				first = append(first, valid)
+			} else {
+				second = append(second, valid)
+			}
+		}
+		return and(or(first...), or(second...))
+	}
+	if _, err := segment.New(rule(20)); err != nil {
+		t.Errorf("20 conditions: %v", err)
+	}
+	// The violation points at the first condition over the limit, once.
+	checkInvalid(t, []invalidCase{
+		{"21 conditions", rule(21), []string{"[1 8] too_many_conditions"}},
+		{"25 conditions", rule(25), []string{"[1 8] too_many_conditions"}},
+	})
+}
