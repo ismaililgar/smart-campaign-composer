@@ -4,17 +4,17 @@
 
 **Blocked by:** 01 (Skeleton)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The rule domain does not depend on Claude, HTTP or database code
-- [ ] Nine fields are supported: city, cart addition and purchase (in the last N days or between two dates), purchase after the last cart addition, number of cart additions, total number of orders, total spending, largest single order, registration date
-- [ ] At most 3 levels and 20 conditions; an empty group, an unknown field, and an operator or value that does not suit the field are rejected. The error says where the faulty condition is
-- [ ] The query is built with parameters; no value of the rule is added to the SQL text, and this is tested
-- [ ] The permission filter is applied by the backend for each channel, independently of the rule
-- [ ] The number of people is returned per channel and as a total of distinct people
-- [ ] Boundary cases are tested: the exact 30th day, the exact threshold amount, someone without orders
-- [ ] Someone who bought 20 days ago and added to the cart 5 days ago gives different results under two different readings
-- [ ] A rule without conditions is valid and is marked "everyone"
+- [x] The rule domain does not depend on Claude, HTTP or database code
+- [x] Nine fields are supported: city, cart addition and purchase (in the last N days or between two dates), purchase after the last cart addition, number of cart additions, total number of orders, total spending, largest single order, registration date
+- [x] At most 3 levels and 20 conditions; an empty group, an unknown field, and an operator or value that does not suit the field are rejected. The error says where the faulty condition is
+- [x] The query is built with parameters; no value of the rule is added to the SQL text, and this is tested
+- [x] The permission filter is applied by the backend for each channel, independently of the rule
+- [x] The number of people is returned per channel and as a total of distinct people
+- [x] Boundary cases are tested: the exact 30th day, the exact threshold amount, someone without orders
+- [x] Someone who bought 20 days ago and added to the cart 5 days ago gives different results under two different readings
+- [x] A rule without conditions is valid and is marked "everyone"
 
 ## Design
 
@@ -249,3 +249,14 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - The subagent broke the code on purpose for each test, and every fault made its test fail. The main session repeated four of them in a separate copy (`LastDays`, `Dates`, `Root()` without a copy, a new slice in `Condition`) with the same result, and ran the tests 30 times in a row without a failure.
 - `make test` passed; `make test-mutation` caught 281 of 281 faults, 5 of them new.
 - **Known weakness:** If the level limit is ever removed, 65 fails by using up memory instead of with a clear message.
+
+## Handoff
+
+- **Next is 21**, then 03. 21 needs no design note, but its test scope must be approved before any code.
+- **Database role (21):** The `postgres` image makes `POSTGRES_USER` a superuser and runs its init scripts only on an empty volume, so an existing `pgdata` volume will not get a new role by itself. The user has such a volume in the `insider` project; do not delete it without asking.
+- **Seed switch (21):** `db.Setup` applies migrations and seed in one transaction under one lock, and tests rely on it.
+- **Measuring JIT again (21):** The heavy rule was an OR of 20 `total_spent gt` conditions with thresholds around 9,000,000,000 and periods of 3000-3019 days, run through `CountRecipients` in a temporary test.
+- **Audit (21):** The checks behind the table in `DECISIONS.md` were `govulncheck` in the Go image, `npm audit` in the Node image and `aquasec/trivy` for the base images. `npm audit` already exits with an error because of the 5 accepted findings.
+- **Open for 03:** Violation messages do not state the accepted range, although Claude will correct its rule from them; the AI proposed adding it, the user has not decided. A one-day range reads "5 Kasım 2025 - 5 Kasım 2025 arasında" on screen.
+- **Commit commands:** `tdd-guard.sh` scans the whole shell command. A `git commit` together with a later `-n` flag, or with text about the hook setting, is blocked; run them separately.
+- **Review method that worked:** Run `make test`, `make test-mutation` and your own deliberate faults at the same time in a separate clone.
