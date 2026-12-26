@@ -49,6 +49,8 @@ func sentence(c Condition) string {
 		return "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı"
 	case OrderCount:
 		return totalSentence(c, "sipariş sayısı", thousands(c.Value.(Number)), "adet", "adetten")
+	case TotalSpent:
+		return totalSentence(c, "harcama", lira(c.Value.(Number)), "TL", "TL'den")
 	}
 	return ""
 }
@@ -102,4 +104,9 @@ func thousands(n Number) string {
 		s = s[:i] + "." + s[i:]
 	}
 	return s
+}
+
+// lira writes an amount given in kuruş.
+func lira(kurus Number) string {
+	return fmt.Sprintf("%s,%02d", thousands(kurus/100), kurus%100)
 }
