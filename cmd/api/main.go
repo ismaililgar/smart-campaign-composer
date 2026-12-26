@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -22,13 +23,16 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx); err != nil {
+	listen := func() (net.Listener, error) { return net.Listen("tcp", ":8080") }
+	if err := run(ctx, os.Getenv, listen); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context) error {
-	s, err := readSettings(os.Getenv)
+// run serves until ctx ends. It reads its settings with getenv and opens its
+// listener only after the database is prepared.
+func run(ctx context.Context, getenv func(string) string, listen func() (net.Listener, error)) error {
+	s, err := readSettings(getenv)
 	if err != nil {
 		return err
 	}
@@ -38,14 +42,17 @@ func run(ctx context.Context) error {
 	}
 	defer pool.Close()
 
+	listener, err := listen()
+	if err != nil {
+		return err
+	}
 	server := &http.Server{
-		Addr:              ":8080",
 		Handler:           httpapi.New(db.NewStore(pool), os.DirFS(s.staticDir)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	failed := make(chan error, 1)
-	go func() { failed <- server.ListenAndServe() }()
-	log.Printf("listening on %s", server.Addr)
+	go func() { failed <- server.Serve(listener) }()
+	log.Printf("listening on %s", listener.Addr())
 
 	select {
 	case err := <-failed:
