@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -34,7 +35,27 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 	return nil
 }
 
-// AppConfig returns the configuration of the pool that serves requests.
+// ParseURL returns the configuration of a pool for url. Its error leaves out
+// what pgx says, which can quote the URL with the password in it.
+func ParseURL(url string) (*pgxpool.Config, error) {
+	config, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, errors.New("not a valid PostgreSQL connection URL")
+	}
+	return config, nil
+}
+
+// AppConfig returns the configuration of the pool that serves requests. url must
+// name the role of the app, which has only the rights the app needs.
 func AppConfig(url string) (*pgxpool.Config, error) {
-	return pgxpool.ParseConfig(url)
+	config, err := ParseURL(url)
+	if err != nil {
+		return nil, err
+	}
+	if config.ConnConfig.User != "campaign_app" {
+		return nil, errors.New("the user must be campaign_app")
+	}
+	// Compiling a heavy rule just in time takes longer than it saves.
+	config.ConnConfig.RuntimeParams["jit"] = "off"
+	return config, nil
 }
