@@ -30,3 +30,15 @@ func TestCountRefusesTheZeroRule(t *testing.T) {
 		t.Errorf("CountRecipients = %+v, %v; want no counts and an error", got, err)
 	}
 }
+
+// Test 31.
+func TestCountByCity(t *testing.T) {
+	f := newFixture(t, customer{city: "İzmir"}, customer{city: "Ankara"}, customer{city: "Van"}, customer{city: "Van"})
+	cities := segment.Cities{"İzmir", "Ankara"}
+	if got := f.count(t, allOf(t, cond(segment.City, segment.In, cities))).Selected.Total; got != 2 {
+		t.Errorf("in: %d, want 2", got)
+	}
+	if got := f.count(t, allOf(t, cond(segment.City, segment.NotIn, segment.Cities{"İzmir"}))).Selected.Total; got != 3 {
+		t.Errorf("not in: %d, want 3", got)
+	}
+}
