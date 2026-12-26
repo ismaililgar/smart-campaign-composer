@@ -41,6 +41,11 @@ func sentence(c Condition) string {
 		return lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")
 	case Purchased:
 		return lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")
+	case PurchasedAfterLastCart:
+		if c.Operator == Yes {
+			return "Son sepete eklemesinden sonra alışveriş yaptı"
+		}
+		return "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı"
 	}
 	return ""
 }
