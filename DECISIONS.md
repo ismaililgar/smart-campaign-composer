@@ -312,6 +312,19 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** The hook does not check this; the main session looks at it in review. Old commits were not split, because history is not rewritten.
 - **User steered:** The user asked for the state of the commits to be checked and, based on what the case expects, did not want very large, all-at-once commits. The AI found the large commits in this check and proposed the rule and the limit; the user accepted.
 
+## Number of commits: one per meaningful step, history left as it is
+
+- **State on 2026-12-27:** 235 commits after two tickets and the start of a third: 80 `test`, 70 `docs`, 56 `feat`, 29 others. 29 of the `feat` commits change 10 lines or fewer.
+- **Why it happened:**
+  - The TDD rule asks for a test commit and a code commit per behavior, and the AI took "behavior" too narrowly. The number of cart additions, a single field, became four pairs: accepting it, its limits, its description and its count.
+  - Documents were committed after every step, and every recorded decision and rule change was a commit of its own. The translation to English was split by file and even by part of a file.
+  - Some commits only correct the one before them (`a3383a1` changes one number).
+- **Choice:** A behavior is what a user or a caller would name; its tests are one commit and its code another. The document changes of one turn are one commit. As a guide, a ticket takes about 15-20 commits. The full rule: `CLAUDE.md`, "Commits" and "TDD".
+- **What stays:** The test is still committed before the code, and the limit of about 200 lines still holds.
+- **The history is not changed:** The old commits were not squashed or rebased after the rule was corrected. The case forbids rewriting the history, `Red-Test` lines and these documents refer to the old hashes, and the history should show how the work really went. The new rule holds from the commit that adds this decision.
+- **Alternative:** Squashing the old commits into larger ones: a tidier list, at the price of all three reasons above.
+- **User steered:** The user saw the number, said that this many commits for two tickets is far too many, and asked for the cause. The AI counted, named the causes and proposed the larger step. The user asked for a rule of small but meaningful steps, and for the cause and the unchanged history to be documented.
+
 ## Steering is recorded in the same turn and reported in the reply
 
 - **Choice:** An objection or change of direction from the user is recorded in the turn it arrives, and the reply ends with a line that says so. The full rule: `CLAUDE.md`, "Recording decisions and changes of direction".

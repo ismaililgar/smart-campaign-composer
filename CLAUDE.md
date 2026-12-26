@@ -66,7 +66,7 @@ The main session manages, a subagent writes the code, the user approves every ti
    - 03: the LLM interface shared by the mock and the real Claude, and the tool loop.
    - 08: campaign and message tables, state transitions; able to carry 10-15.
    - 10: how leases, attempt records and the rate limit row work together; also covers 11 and 12.
-3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and makes small commits. When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of and the test output.
+3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and commits as described under "Commits". When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of and the test output.
 4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
 5. **Presentation:** The main session shares the result openly: what was done, the commit range, the changed files, the test output, how to try it, what was found and fixed in review, the decisions made and the remaining doubts.
 6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`.
@@ -102,8 +102,8 @@ The agent review is complete for every ticket. A starting suggestion for the use
 It holds for every session and subagent throughout development. Only the user decides on exceptions.
 
 1. **Scope first:** Before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code.
-2. **Red:** For every behavior the test is written first, run, and seen to fail for the expected reason (an assertion, not a compile error). The test is a `test:` commit of its own. A stub without behavior that it needs to compile goes in before it with `chore:`.
-3. **Green:** Just enough code is written to pass the test. The `feat:` or `fix:` commit names the failing test: `Red-Test: <hash>`. Then comes the next behavior.
+2. **Red:** For every behavior (see "Commits") the tests are written first, run, and each is seen to fail for the expected reason (an assertion, not a compile error). The tests of one behavior are one `test:` commit. A stub without behavior that it needs to compile goes in before it with `chore:`.
+3. **Green:** Just enough code is written to pass these tests, in one `feat:` or `fix:` commit that names the commit of the failing tests: `Red-Test: <hash>`. Then comes the next behavior.
 4. **Expectations are locked:** If the code does not pass the test, the code is fixed. If the test is thought to be wrong, it is not changed; work stops and the requirement, the expected and the actual result are shown to the user. If the user approves, the test changes in a separate commit with the line `Test-Change-Approved: <reason>`.
 5. **Pinning test:** A test that protects existing correct behavior passes from the start. The report says so, and shows that the test fails when the code is broken on purpose.
 6. **Verification:** The main session runs the `Red-Test` commits in a separate copy to see that the tests really fail, and lists every `Test-Change-Approved` line in the presentation.
@@ -117,12 +117,15 @@ It holds for every session and subagent throughout development. Only the user de
 - When the user rejects an AI proposal, accepts one with a reason, finds an error in review or changes direction, it is written to the right record: technical and process decisions to `DECISIONS.md`, review findings specific to a ticket to the ticket's `## Comments` section.
 - The record says what the AI proposed or did, what the user rejected, changed or accepted and for what reason, and what came of it (with the commit, if any). In `DECISIONS.md` this is the "User ..." line at the end of the decision.
 - Who did what is written as it happened: an error found by the AI is not credited to the user, nor the other way round; an accepted proposal is not shown as an objection. No reason is added that the user did not give; if the user only said "fine", no line is written.
-- The record is written and committed in the turn the steering arrives. If the final form of the decision awaits approval, it goes to the ticket's `## Comments` first and to `DECISIONS.md` once approved. Before writing, the user's message is read again and the record is checked for the reason they gave. The reply ends with a line `Recorded: <what was written, where, commit>`, in the language of the conversation; if there is nothing to record, there is no line.
+- The record is written and committed in the turn the steering arrives, in one commit with the other document changes of that turn. If the final form of the decision awaits approval, it goes to the ticket's `## Comments` first and to `DECISIONS.md` once approved. Before writing, the user's message is read again and the record is checked for the reason they gave. The reply ends with a line `Recorded: <what was written, where, commit>`, in the language of the conversation; if there is nothing to record, there is no line.
 
 ### Commits
 
-- Make small, meaningful commits; commit after every meaningful step.
-- A commit contains one behavior. It is split if it would exceed about 200 lines, not counting lock and generated files; installing a dependency is a separate commit. Files copied as they are (skills, `ai-sessions/`) do not count towards this limit.
+- Make small, meaningful commits. Meaningful: the subject makes sense on its own to someone reading the history, and the commit is a step of the ticket, not a step of the typing. A commit of a few lines is fine only if it is such a step.
+- A behavior is what a user or a caller of the code would name: "count cart additions", not its acceptance, limits, description and query one by one. Rows of the test scope that belong to the same behavior share one `test:` commit and one `feat:` commit.
+- A commit is split if it would exceed about 200 lines, not counting lock and generated files, along the behavior and never into fragments. Installing a dependency is a separate commit.
+- Documents: the changes of one turn are one commit. README, decisions and ticket updates that belong to finished work go in together at the end of the ticket. Numbers and facts are checked before the commit, not corrected by the next one.
+- As a guide, a ticket takes about 15-20 commits. The main session checks the number in review; a ticket that needs clearly more says why in its presentation. Files copied as they are (skills, `ai-sessions/`) do not count towards this limit.
 - Do not touch history: no squash, rebase, amend or force push. A mistake is fixed with a new commit.
 
 ### ai-sessions/
