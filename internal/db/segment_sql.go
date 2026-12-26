@@ -90,7 +90,11 @@ var comparisons = map[segment.Operator]string{
 // total compares an aggregate over the person's orders. It is a subquery, not a
 // join, so that other conditions cannot multiply the rows it sums.
 func (b *sqlBuilder) total(c segment.Condition, aggregate string) string {
-	sql := "(SELECT " + aggregate + " FROM orders o WHERE o.person_id = p.id)"
+	sql := "(SELECT " + aggregate + " FROM orders o WHERE o.person_id = p.id"
+	if c.LastDays != nil {
+		sql += " AND o.ordered_at >= " + b.since(*c.LastDays)
+	}
+	sql += ")"
 	return sql + " " + comparisons[c.Operator] + " " + b.arg(int64(c.Value.(segment.Number)))
 }
 
