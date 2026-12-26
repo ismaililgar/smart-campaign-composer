@@ -17,7 +17,7 @@ var listedRules = []mutant{
 	{"the cart count has the limit of days", validateFile, ", c.Field == CartCount:", ":"},
 
 	// Copying.
-	{"the city list is shared", ruleFile, "n.Value = slices.Clone(value)", "n.Value = value"},
+	{"the city list is shared", ruleFile, "n.Value = slices.Clone(value)", "n.Value = slices.Clip(value)"},
 	{"the date range value is shared", ruleFile, "n.Value = cloneRange(value)", "n.Value = value"},
 	{"the number of days is shared", ruleFile, "n.LastDays = &days", "_ = days"},
 	{"the date period is shared", ruleFile, "n.Dates = &dates", "_ = dates"},
