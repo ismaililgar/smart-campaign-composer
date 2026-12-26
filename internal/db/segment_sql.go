@@ -132,6 +132,9 @@ func (b *sqlBuilder) total(c segment.Condition, aggregate string) string {
 	if c.LastDays != nil {
 		sql += " AND o.ordered_at >= " + b.since(*c.LastDays)
 	}
+	if c.Dates != nil {
+		sql += b.during("o.ordered_at", *c.Dates)
+	}
 	sql += ")"
 	return sql + " " + comparisons[c.Operator] + " " + b.arg(int64(c.Value.(segment.Number)))
 }
