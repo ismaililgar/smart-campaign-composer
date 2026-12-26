@@ -154,6 +154,17 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 47 | Açıklama | "Daha önce sepete ürün ekledi" / "Sepete hiç ürün eklemedi" | K2 |
 | 48 | Sayım: 400 gün önce sepete ekleyen; hiç eklemeyen kişi | `ever` yalnızca ilkine, `never` yalnızca ikincisine uyar; ilki "son 30 günde sepete ekledi"ye uymaz | Kullanıcının inceleme bulgusu |
 
+**Mutasyon denemesinin gösterdiği eksikler** (öneri, kullanıcı onayı bekliyor)
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 49 | 7 alanın her biri, bütün operatörlerle (`ever`, `never` dahil) | Yalnızca Alanlar tablosundaki çiftler kabul; diğer hepsi ret, doğru `Path` | K2, K3 |
+| 50 | `cart_added`, `purchased`, `registered`: son 1, 7, 45, 400 ve 3650 gün; sınırın iki yanı, iki operatör | Sınır her N için 1. karardaki gibi | K2, T1 |
+| 51 | Dönemli sipariş sayısı ve harcama: 1, 7, 90 ve 400 gün; sınırın iki yanı | 50 ile aynı sınır | T4 |
+| 52 | Biri alışveriş ve sepet geçmişi olan, diğeri olmayan iki kişi; sepet, alışveriş, sipariş sayısı ve harcama alanlarının her operatörü. Kişiler farklı kanallara izinli, böylece kimin seçildiği sayıdan anlaşılır | Her kişi yalnızca kendi geçmişiyle değerlendirilir | K2 |
+| 53 | Açıklamada 30 dışında dönemler (7, 365) ve on iki ayın adı | Doğru sayı ve ay | K2 |
+| 54 | Bütün alan ve operatörlerden sabit tohumla üretilen iç içe 200 kural; seed'deki kişilerle | SQL'in seçimi, test içindeki bağımsız Go hesabıyla aynı | K2, K5, K6 |
+
 **Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
 
 **Bilerek test edilmeyenler:** hata mesajlarının tam metni (`Code` ve `Path` test edilir), sorgu hızı, kuralın JSON hali.
@@ -178,3 +189,4 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 - **Zamansız sepet koşulu:** Kullanıcı `cart_added` için yalnızca `in_last_days` kontrolleri gördüğünü söyledi ve koşul zamansız gelirse ne olacağını sordu. Zamansız sepet koşulunun reddedildiği, "daha önce" veya "hiç" sepete ekleme için de doğrudan bir ifade olmadığı ortaya çıktı; AI tasarımda bunu atlamıştı. AI `ever` ve `never` operatörlerini ve 45-48. testleri önerdi, kullanıcı onayladı.
 - **Testler tek brief'e göre kurulmamalı:** Kullanıcı, testlerin "son 30 gün" brief'ine aşırı uyarlanmaması, alan ve operatörlerin gereksinimleri karşılayıp karşılamadığının gözden kaçmaması gerektiğini söyledi ve alanlarla operatörlere göre mutasyon testleri istedi.
+- **Mutasyon denemesi (AI, `526f014`):** 161 bilinçli hatadan 73'ü yakalandı, 88'i yakalanmadı. Yakalanmayanlar: izin verilmeyen alan-operatör çiftinin kabulü (69), gün değerinin 30'a sabitlenmesi veya 365'te kesilmesi (4), başka kişinin sepet veya siparişinin sayılması (5), açıklamada 30 gün ve ay adı (9). Kalan 1 hata sonucu değiştirmiyor. AI ilk incelemede yalnızca 11 hata denemişti ve bu boşlukları görmemişti. 49-54. testleri önerdi.
