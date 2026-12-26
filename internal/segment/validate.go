@@ -16,6 +16,7 @@ const (
 	CodeInvalidOperator   Code = "invalid_operator"
 	CodeInvalidValue      Code = "invalid_value"
 	CodeUnexpectedPeriod  Code = "unexpected_period"
+	CodeConflictingPeriod Code = "conflicting_periods"
 	CodeTooDeep           Code = "too_deep"
 	CodeTooManyConditions Code = "too_many_conditions"
 )
@@ -92,11 +93,14 @@ func (v *validator) condition(c Condition, path []int) {
 		v.add(path, CodeInvalidOperator, fmt.Sprintf("%q alanı %q operatörünü almaz.", c.Field, c.Operator))
 		return
 	}
-	if !validValue(c) || c.LastDays != nil && !validDays(Number(*c.LastDays)) {
+	if !validValue(c) || c.LastDays != nil && !validDays(Number(*c.LastDays)) || c.Dates != nil && !validRange(*c.Dates) {
 		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz.", c.Field))
 	}
-	if c.LastDays != nil && !hasPeriod(c.Field) {
+	switch {
+	case (c.LastDays != nil || c.Dates != nil) && !hasPeriod(c.Field):
 		v.add(path, CodeUnexpectedPeriod, fmt.Sprintf("%q alanı dönem almaz.", c.Field))
+	case c.LastDays != nil && c.Dates != nil:
+		v.add(path, CodeConflictingPeriod, "Son N gün ve tarih aralığı birlikte verilemez.")
 	}
 }
 
