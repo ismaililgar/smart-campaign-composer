@@ -1,0 +1,147 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import App from '../App.vue'
+import { routes } from '../routes'
+
+type Answer = () => Promise<Response> | Response
+
+const json = (body: unknown, status = 200) => () => Response.json(body, { status })
+
+const llm = { mock: true, examples: ['Birinci örnek brief', 'İkinci örnek brief'] }
+
+// stub answers each "METHOD path" with its answer, a new response every time.
+function stub(answers: Record<string, Answer> = {}) {
+  const all: Record<string, Answer> = {
+    'GET /api/people/count': json({ count: 5000 }),
+    'GET /api/llm': json(llm),
+    'GET /api/campaigns': json({ campaigns: [] }),
+    'GET /api/campaigns/7': json({
+      id: 7, brief: 'yeni brief', state: 'preparing', state_text: 'Hazırlanıyor', message: '', can_retry: false,
+    }),
+    ...answers,
+  }
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const answer = all[`${init?.method ?? 'GET'} ${url}`]
+    return answer ? answer() : Response.json({ error: 'yok' }, { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+async function start() {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  router.push('/')
+  await router.isReady()
+  const app = mount(App, { global: { plugins: [router] } })
+  await flushPromises()
+  return { app, router }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+// Test 35.
+describe('start page', () => {
+  it('lists the campaigns with their states and links', async () => {
+    stub({
+      'GET /api/campaigns': json({
+        campaigns: [
+          { id: 2, brief: 'İkinci <b>brief</b>', state: 'ready', state_text: 'Hazır' },
+          { id: 1, brief: 'Birinci brief', state: 'interrupted', state_text: 'Yarıda kaldı' },
+        ],
+      }),
+    })
+    const { app } = await start()
+    const rows = app.findAll('[data-test="campaign"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('İkinci <b>brief</b>')
+    expect(rows[0]!.find('b').exists()).toBe(false)
+    expect(rows[0]!.text()).toContain('Hazır')
+    expect(rows[0]!.get('a').attributes('href')).toBe('/campaigns/2')
+    expect(rows[1]!.text()).toContain('Yarıda kaldı')
+    expect(rows[1]!.get('a').attributes('href')).toBe('/campaigns/1')
+  })
+
+  it('says that there is no campaign yet, and still shows the number of people', async () => {
+    stub()
+    const { app } = await start()
+    expect(app.text()).toContain('Henüz kampanya yok.')
+    expect(app.text()).toContain('Sistemdeki kişi sayısı')
+    expect(app.text()).toContain('5.000')
+  })
+
+  it('says that the mock LLM is in use and shows its examples', async () => {
+    stub()
+    const { app } = await start()
+    expect(app.text()).toContain('Mock LLM kullanılıyor')
+    for (const example of llm.examples) expect(app.text()).toContain(example)
+  })
+
+  it('does not speak of a mock with a real LLM', async () => {
+    stub({ 'GET /api/llm': json({ mock: false, examples: null }) })
+    const { app } = await start()
+    expect(app.text()).not.toContain('Mock LLM')
+    expect(app.find('textarea').exists()).toBe(true)
+  })
+
+  it('shows an error when the list cannot be read', async () => {
+    stub({ 'GET /api/campaigns': json({ error: 'Kampanyalar okunamadı.' }, 500) })
+    const { app } = await start()
+    expect(app.get('[role="alert"]').text()).toContain('Kampanyalar okunamadı.')
+    expect(app.text()).not.toContain('Henüz kampanya yok.')
+  })
+
+  it('sends the brief and opens the page of the campaign', async () => {
+    let answer: (r: Response) => void = () => {}
+    const fetch = stub({ 'POST /api/campaigns': () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const { app, router } = await start()
+    expect(app.get('label').text()).toContain('Brief')
+    await app.get('textarea').setValue('yeni brief')
+    await app.get('form').trigger('submit')
+
+    const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(post[0]).toBe('/api/campaigns')
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ brief: 'yeni brief' })
+    expect(app.get('form button').attributes('disabled')).toBeDefined()
+
+    answer(Response.json({ id: 7 }, { status: 201 }))
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/campaigns/7')
+    app.unmount()
+  })
+
+  it.each([
+    ['an empty brief', 400, 'Brief boş olamaz.'],
+    ['a long brief', 400, 'Brief en fazla 2.000 karakter olabilir.'],
+    ['a NUL', 400, 'Brief geçersiz bir karakter içeriyor.'],
+    ['a large body', 413, 'İstek çok büyük.'],
+    ['an unreadable body', 400, 'İstek okunamadı.'],
+    ['another website', 403, 'Bu istek başka bir siteden geldiği için reddedildi.'],
+    ['a failing server', 500, 'Kampanya kaydedilemedi.'],
+  ])('shows the error of %s and keeps the text', async (_, status, message) => {
+    stub({ 'POST /api/campaigns': json({ error: message }, status) })
+    const { app, router } = await start()
+    await app.get('textarea').setValue('brief metni')
+    await app.get('form').trigger('submit')
+    await flushPromises()
+    expect(app.get('[role="alert"]').text()).toContain(message)
+    expect((app.get('textarea').element as HTMLTextAreaElement).value).toBe('brief metni')
+    expect(app.get('form button').attributes('disabled')).toBeUndefined()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it.each([
+    ['the network fails', () => Promise.reject(new TypeError('offline'))],
+    ['the error is no JSON', () => new Response('<html>', { status: 502 })],
+    ['the answer has no id', json({}, 201)],
+  ])('shows a general error when %s', async (_, answer) => {
+    stub({ 'POST /api/campaigns': answer })
+    const { app, router } = await start()
+    await app.get('textarea').setValue('brief metni')
+    await app.get('form').trigger('submit')
+    await flushPromises()
+    expect(app.get('[role="alert"]').text()).toContain('Kampanya gönderilemedi.')
+    expect((app.get('textarea').element as HTMLTextAreaElement).value).toBe('brief metni')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+})
