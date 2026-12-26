@@ -17,6 +17,13 @@ const (
 	CodeInvalidValue      Code = "invalid_value"
 )
 
+// Limits of the values a rule may hold.
+const (
+	maxDays   = 3650
+	maxOrders = 1_000_000
+	maxKurus  = 10_000_000_000 // 100 million TL
+)
+
 var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
 
 // operators is the closed list of fields and what each of them allows.
@@ -69,7 +76,7 @@ func (v *validator) condition(c Condition, path []int) {
 		v.add(path, CodeInvalidOperator, fmt.Sprintf("%q alanı %q operatörünü almaz.", c.Field, c.Operator))
 		return
 	}
-	if !validValue(c) {
+	if !validValue(c) || c.LastDays != nil && !validDays(Number(*c.LastDays)) {
 		v.add(path, CodeInvalidValue, fmt.Sprintf("%q alanı için değer geçersiz.", c.Field))
 	}
 }
@@ -87,8 +94,20 @@ func validValue(c Condition) bool {
 		_, ok := c.Value.(calendar.Date)
 		return ok
 	}
-	_, ok := c.Value.(Number)
-	return ok
+	n, ok := c.Value.(Number)
+	switch {
+	case !ok:
+		return false
+	case c.Field == OrderCount:
+		return n >= 0 && n <= maxOrders
+	case c.Field == TotalSpent:
+		return n >= 0 && n <= maxKurus
+	}
+	return validDays(n)
+}
+
+func validDays(n Number) bool {
+	return n >= 1 && n <= maxDays
 }
 
 // validCities reports whether cities names at least one province, each once and
