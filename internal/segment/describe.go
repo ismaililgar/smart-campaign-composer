@@ -1,6 +1,9 @@
 package segment
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Description is a rule in Turkish, shaped like the rule.
 type Description struct {
@@ -34,6 +37,10 @@ func sentence(c Condition) string {
 	switch c.Field {
 	case City:
 		return citySentence(c.Operator, c.Value.(Cities))
+	case CartAdded:
+		return lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")
+	case Purchased:
+		return lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")
 	}
 	return ""
 }
@@ -47,4 +54,12 @@ func citySentence(op Operator, cities Cities) string {
 		return "Şehir: " + cities[0]
 	}
 	return "Şehir: " + strings.Join(cities[:last], ", ") + " veya " + cities[last]
+}
+
+// lastDays describes a "did or did not in the last N days" condition.
+func lastDays(c Condition, did, didNot string) string {
+	if c.Operator == NotInLastDays {
+		did = didNot
+	}
+	return fmt.Sprintf("Son %d günde %s", c.Value.(Number), did)
 }
