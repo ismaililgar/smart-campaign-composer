@@ -18,13 +18,29 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// setupLock is the advisory lock that lets one Setup run at a time.
+// setupLock is the advisory lock that lets one Setup or Migrate run at a time.
 const setupLock = 7_316_001
 
 // Setup applies pending migrations and, if there are no people yet, inserts the
 // seed data for ref. It all happens in one transaction: an interrupted setup
 // leaves nothing behind, and running it again or concurrently is harmless.
 func Setup(ctx context.Context, pool *pgxpool.Pool, ref seed.Date) error {
+	return install(ctx, pool, func(tx pgx.Tx) error {
+		if err := insertSeed(ctx, tx, ref); err != nil {
+			return fmt.Errorf("seed: %w", err)
+		}
+		return nil
+	})
+}
+
+// Migrate applies pending migrations and adds no people, with the guarantees of
+// Setup.
+func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	return install(ctx, pool, func(pgx.Tx) error { return nil })
+}
+
+// install migrates the database and then runs rest, in one locked transaction.
+func install(ctx context.Context, pool *pgxpool.Pool, rest func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// Released when the transaction ends.
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", setupLock); err != nil {
@@ -33,16 +49,8 @@ func Setup(ctx context.Context, pool *pgxpool.Pool, ref seed.Date) error {
 		if err := migrate(ctx, tx); err != nil {
 			return fmt.Errorf("migrate: %w", err)
 		}
-		if err := insertSeed(ctx, tx, ref); err != nil {
-			return fmt.Errorf("seed: %w", err)
-		}
-		return nil
+		return rest(tx)
 	})
-}
-
-// Migrate applies pending migrations and adds no people.
-func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	return nil
 }
 
 func migrate(ctx context.Context, tx pgx.Tx) error {
