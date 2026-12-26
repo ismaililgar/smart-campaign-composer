@@ -43,3 +43,14 @@ func TestDescribeCity(t *testing.T) {
 		{cond(segment.City, segment.NotIn, segment.Cities{"İstanbul", "Ankara"}), "Şehir şunlardan biri değil: İstanbul, Ankara"},
 	})
 }
+
+// Test 16.
+func TestDescribeRecentEvents(t *testing.T) {
+	days := segment.Number(30)
+	checkSentences(t, []sentenceCase{
+		{cond(segment.CartAdded, segment.InLastDays, days), "Son 30 günde sepete ürün ekledi"},
+		{cond(segment.CartAdded, segment.NotInLastDays, days), "Son 30 günde sepete ürün eklemedi"},
+		{cond(segment.Purchased, segment.InLastDays, days), "Son 30 günde alışveriş yaptı"},
+		{cond(segment.Purchased, segment.NotInLastDays, days), "Son 30 günde alışveriş yapmadı"},
+	})
+}
