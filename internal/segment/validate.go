@@ -36,7 +36,7 @@ var comparisons = []Operator{Greater, AtLeast, Less, AtMost, Equal}
 // operators is the closed list of fields and what each of them allows.
 var operators = map[Field][]Operator{
 	City:                   {In, NotIn},
-	CartAdded:              {InLastDays, NotInLastDays},
+	CartAdded:              {InLastDays, NotInLastDays, Ever, Never},
 	Purchased:              {InLastDays, NotInLastDays},
 	PurchasedAfterLastCart: {Yes, No},
 	OrderCount:             comparisons,
@@ -104,7 +104,7 @@ func (v *validator) condition(c Condition, path []int) {
 // are already known to fit each other.
 func validValue(c Condition) bool {
 	switch {
-	case c.Field == PurchasedAfterLastCart:
+	case c.Field == PurchasedAfterLastCart, c.Operator == Ever, c.Operator == Never:
 		return c.Value == nil
 	case c.Field == City:
 		cities, ok := c.Value.(Cities)
