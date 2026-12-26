@@ -1,0 +1,132 @@
+// Package segment holds the segment rule (Segment kuralı): the conditions that
+// say which people a campaign targets. It knows nothing about where a rule
+// comes from or how it is counted.
+package segment
+
+import (
+	"errors"
+
+	"campaign-composer/internal/calendar"
+)
+
+// Node is a Group or a Condition.
+type Node interface{ isNode() }
+
+// Connective joins the children of a group.
+type Connective string
+
+const (
+	And Connective = "and"
+	Or  Connective = "or"
+)
+
+// Group joins conditions and other groups.
+type Group struct {
+	Connective Connective
+	Children   []Node
+}
+
+// Field is what a condition looks at.
+type Field string
+
+const (
+	City                   Field = "city"
+	CartAdded              Field = "cart_added"
+	Purchased              Field = "purchased"
+	PurchasedAfterLastCart Field = "purchased_after_last_cart"
+	OrderCount             Field = "order_count"
+	TotalSpent             Field = "total_spent" // in kuruş
+	Registered             Field = "registered"
+)
+
+// Operator compares a field with a value.
+type Operator string
+
+const (
+	In            Operator = "in"
+	NotIn         Operator = "not_in"
+	InLastDays    Operator = "in_last_days"
+	NotInLastDays Operator = "not_in_last_days"
+	Yes           Operator = "yes"
+	No            Operator = "no"
+	Greater       Operator = "gt"
+	AtLeast       Operator = "gte"
+	Less          Operator = "lt"
+	AtMost        Operator = "lte"
+	Equal         Operator = "eq"
+	OnOrAfter     Operator = "on_or_after"
+	OnOrBefore    Operator = "on_or_before"
+)
+
+// Value is what a condition compares with: Cities, Number, a calendar.Date or
+// nil, depending on the field and the operator.
+type Value any
+
+// Cities is a list of province names.
+type Cities []string
+
+// Number is a count, a number of days or an amount in kuruş.
+type Number int64
+
+// Condition is one comparison.
+type Condition struct {
+	Field    Field
+	Operator Operator
+	Value    Value
+	// LastDays limits OrderCount and TotalSpent to recent orders. nil means
+	// all time.
+	LastDays *int
+}
+
+func (Group) isNode()     {}
+func (Condition) isNode() {}
+
+// Rule is a validated segment rule. Its zero value is no rule at all.
+type Rule struct {
+	root *Group
+}
+
+// Code names what is wrong with a part of a rule.
+type Code string
+
+// Violation is one problem in a rule.
+type Violation struct {
+	Path    []int // child indexes from the root
+	Code    Code
+	Message string
+}
+
+// Violations is every problem found in a rule.
+type Violations []Violation
+
+func (v Violations) Error() string {
+	return "invalid segment rule"
+}
+
+// New validates the tree and returns it as a rule.
+func New(root Group) (Rule, error) {
+	return Rule{}, errors.New("not implemented")
+}
+
+// Everyone returns the rule without conditions.
+func Everyone() Rule {
+	return Rule{}
+}
+
+// IsEveryone reports whether the rule has no conditions.
+func (r Rule) IsEveryone() bool {
+	return false
+}
+
+// Description is a rule in Turkish, shaped like the rule.
+type Description struct {
+	Text     string
+	Children []Description
+}
+
+// Describe returns the rule as readable Turkish conditions.
+func (r Rule) Describe() Description {
+	return Description{}
+}
+
+var _ = calendar.Date{}
