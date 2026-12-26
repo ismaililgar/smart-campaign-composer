@@ -3,7 +3,11 @@
 // comes from or how it is counted.
 package segment
 
-import "slices"
+import (
+	"slices"
+
+	"campaign-composer/internal/calendar"
+)
 
 // Node is a Group or a Condition.
 type Node interface{ isNode() }
@@ -33,6 +37,8 @@ const (
 	OrderCount             Field = "order_count"
 	TotalSpent             Field = "total_spent" // in kuruş
 	Registered             Field = "registered"
+	LargestOrder           Field = "largest_order" // in kuruş, 0 without orders
+	CartCount              Field = "cart_count"
 )
 
 // Operator compares a field with a value.
@@ -54,10 +60,12 @@ const (
 	OnOrBefore    Operator = "on_or_before"
 	Ever          Operator = "ever"
 	Never         Operator = "never"
+	InDates       Operator = "in_dates"
+	NotInDates    Operator = "not_in_dates"
 )
 
-// Value is what a condition compares with: Cities, Number, a calendar.Date or
-// nil, depending on the field and the operator.
+// Value is what a condition compares with: Cities, Number, a calendar.Date, a
+// DateRange or nil, depending on the field and the operator.
 type Value any
 
 // Cities is a list of province names.
@@ -66,14 +74,20 @@ type Cities []string
 // Number is a count, a number of days or an amount in kuruş.
 type Number int64
 
+// DateRange is the days from From to To, both included. One end may be nil.
+type DateRange struct {
+	From, To *calendar.Date
+}
+
 // Condition is one comparison.
 type Condition struct {
 	Field    Field
 	Operator Operator
 	Value    Value
-	// LastDays limits OrderCount and TotalSpent to recent orders. nil means
-	// all time.
+	// LastDays and Dates limit the fields that total orders or cart additions to
+	// a period. At most one is set; neither means all time.
 	LastDays *int
+	Dates    *DateRange
 }
 
 func (Group) isNode()     {}

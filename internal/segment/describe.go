@@ -48,6 +48,8 @@ func sentence(c Condition) string {
 		return citySentence(c.Operator, c.Value.(Cities))
 	case CartAdded:
 		switch c.Operator {
+		case InDates, NotInDates:
+			return "" // not described yet
 		case Ever:
 			return "Daha önce sepete ürün ekledi"
 		case Never:
@@ -55,6 +57,9 @@ func sentence(c Condition) string {
 		}
 		return lastDays(c, "sepete ürün ekledi", "sepete ürün eklemedi")
 	case Purchased:
+		if c.Operator == InDates || c.Operator == NotInDates {
+			return "" // not described yet
+		}
 		return lastDays(c, "alışveriş yaptı", "alışveriş yapmadı")
 	case PurchasedAfterLastCart:
 		if c.Operator == Yes {
