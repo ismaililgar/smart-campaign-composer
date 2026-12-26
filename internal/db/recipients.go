@@ -2,7 +2,6 @@ package db
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"campaign-composer/internal/segment"
@@ -25,5 +24,19 @@ type RecipientCounts struct {
 // CountRecipients counts the people rule selects at the instant now. Only
 // people who permit a channel are counted for it.
 func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (RecipientCounts, error) {
-	return RecipientCounts{}, errors.New("not implemented")
+	root, _ := rule.Root()
+	var args sqlArgs
+	matched := groupSQL(root, &args)
+
+	var c RecipientCounts
+	err := s.pool.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE sms),
+		       count(*) FILTER (WHERE email),
+		       count(*)
+		FROM (SELECT `+smsAllowed+` AS sms, `+emailAllowed+` AS email, `+matched+` AS matched
+		      FROM people p
+		      WHERE `+smsAllowed+` OR `+emailAllowed+`) AS reachable
+		WHERE matched`, args...).
+		Scan(&c.Selected.SMS, &c.Selected.Email, &c.Selected.Total)
+	return c, err
 }

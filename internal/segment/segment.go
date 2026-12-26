@@ -116,6 +116,15 @@ func Everyone() Rule {
 	return Rule{root: &Group{Connective: And}}
 }
 
+// Root returns a copy of the rule tree, for whoever has to evaluate it. It is
+// false for the zero Rule. The root of Everyone has no children.
+func (r Rule) Root() (Group, bool) {
+	if r.root == nil {
+		return Group{}, false
+	}
+	return clone(*r.root), true
+}
+
 // IsEveryone reports whether the rule has no conditions.
 func (r Rule) IsEveryone() bool {
 	return r.root != nil && len(r.root.Children) == 0
