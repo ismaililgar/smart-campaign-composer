@@ -76,3 +76,17 @@ func TestDescribeOrderCount(t *testing.T) {
 		{cond(segment.OrderCount, segment.AtMost, segment.Number(1_000_000)), "Tüm zamanlarda sipariş sayısı: en fazla 1.000.000 adet"},
 	})
 }
+
+// Test 19.
+func TestDescribeTotalSpent(t *testing.T) {
+	amount := segment.Number(123_456) // kuruş
+	checkSentences(t, []sentenceCase{
+		{cond(segment.TotalSpent, segment.AtLeast, amount), "Tüm zamanlarda harcama: en az 1.234,56 TL"},
+		{cond(segment.TotalSpent, segment.AtLeast, segment.Number(500_000)), "Tüm zamanlarda harcama: en az 5.000,00 TL"},
+		{cond(segment.TotalSpent, segment.Greater, amount), "Tüm zamanlarda harcama: 1.234,56 TL'den fazla"},
+		{cond(segment.TotalSpent, segment.Less, amount), "Tüm zamanlarda harcama: 1.234,56 TL'den az"},
+		{cond(segment.TotalSpent, segment.AtMost, amount), "Tüm zamanlarda harcama: en fazla 1.234,56 TL"},
+		{cond(segment.TotalSpent, segment.Equal, segment.Number(5)), "Tüm zamanlarda harcama: tam 0,05 TL"},
+		{period(segment.TotalSpent, segment.AtLeast, amount, 30), "Son 30 günde harcama: en az 1.234,56 TL"},
+	})
+}
