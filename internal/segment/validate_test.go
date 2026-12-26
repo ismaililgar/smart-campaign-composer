@@ -227,3 +227,19 @@ func TestNewAcceptsOnlyRealDatesInRange(t *testing.T) {
 		}
 	}
 }
+
+// Test 10.
+func TestNewRejectsPeriodOnFieldsWithoutOne(t *testing.T) {
+	for _, c := range []segment.Condition{
+		period(segment.City, segment.In, segment.Cities{"İzmir"}, 30),
+		period(segment.CartAdded, segment.InLastDays, segment.Number(30), 30),
+		period(segment.Purchased, segment.InLastDays, segment.Number(30), 30),
+		period(segment.PurchasedAfterLastCart, segment.Yes, nil, 30),
+		period(segment.Registered, segment.InLastDays, segment.Number(30), 30),
+	} {
+		got := violations(t, and(valid, c))
+		if want := []string{"[1] unexpected_period"}; !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", c.Field, got, want)
+		}
+	}
+}
