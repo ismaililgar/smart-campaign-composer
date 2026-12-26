@@ -147,3 +147,11 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 
 - **Dönemli harcama ve sipariş sayısı:** AI ikisini yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı, "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sordu; hedeflenemediği ortaya çıktı. AI isteğe bağlı dönem önerdi (`3d17d7e`).
 - **Herkesi kapsayan koşul:** AI `gte 0` gibi koşulları reddetmeyi, 81 ili sınırlama olarak bırakmayı önerdi. Kullanıcı kabul etmedi: bunun pazarlamacının diline çok bağımlı bir süreç olduğunu, niyetin gerçekten herkes olabileceğini söyledi; reddetmek yerine büyük bir gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. AI ikisini de kapsayan, sonuçtan tanımayı önerdi (`3d17d7e`).
+
+**Agent incelemesi (2026-12-26)**
+
+- **Ana session'ın (AI) bulduğu iki test boşluğu:** Üretim koduna bilerek 11 hata eklendi; testler ikisini yakalamadı. Kod iki noktada da doğruydu, alt agent sabitleme testi ekledi. Bu iki test onaylı 42 maddeye ektir ve kullanıcı onayı bekliyor.
+  - 43: SMS ve e-posta sayıları yer değiştirirse test kalır; 34. testte beklenen iki sayı eşitti (`3feed14`).
+  - 44: `Root()`'tan dönen ağacı değiştirmek kuralı değiştirmez (`69be919`).
+- **Tasarıma ek:** `Rule.Root() (Group, bool)`. `internal/db` kapalı ağacı bununla okur; kopya döner, `Rule{}` için `false` verir.
+- **Doğrulama:** 32 `Red-Test` commit'inin hepsi ayrı kopyada beklenen assertion ile kaldı, ardından gelen kodla geçti. `Test-Change-Approved` satırı yok. Altı kuralın sayıları 5.000 kişilik seed'de bağımsız bir Go hesabıyla aynı çıktı (geçici test, commit'lenmedi).
