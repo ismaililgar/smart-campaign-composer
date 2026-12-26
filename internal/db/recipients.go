@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"campaign-composer/internal/segment"
@@ -24,7 +25,10 @@ type RecipientCounts struct {
 // CountRecipients counts the people rule selects at the instant now. Only
 // people who permit a channel are counted for it.
 func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (RecipientCounts, error) {
-	root, _ := rule.Root()
+	root, ok := rule.Root()
+	if !ok {
+		return RecipientCounts{}, errors.New("count recipients: no rule")
+	}
 	var args sqlArgs
 	matched := groupSQL(root, &args)
 
