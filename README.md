@@ -70,7 +70,7 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
 - **Seed data.** On the day of installation there are no events, and the dates do not move forward later.
 - **Base images.** Images are not scanned regularly and `make audit` leaves them out; they are looked at before delivery. The findings known on 2026-12-27 are assessed in `DECISIONS.md`.
 - **Packages.** The npm test tools have 5 moderate findings. Go has no setting that refuses a new release, so its age is only a rule.
-- **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 1.5 s among 5,000 and 8 s among 100,000.
+- **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
 - **Segment.** The marketer cannot edit the rule, only change the brief. Cart records have no product or quantity.
 - **Names.** Only Latin letters are accepted in first and last names.
 

@@ -6,16 +6,16 @@
 
 **Status:** ready-for-agent
 
-- [ ] The connection that serves requests uses a role that is not a superuser and cannot change the schema; a test shows that it is refused
-- [ ] Migrations still run on startup with a single `docker compose up`, without `.env`. What an existing `pgdata` volume needs is tried and written in the README
-- [ ] Migrations alone add no people. The seed runs only when a setting asks for it; `compose.yaml` turns it on, so the app still starts with 5,000 people
-- [ ] Without the setting, an empty people table stays empty and the app works
-- [ ] JIT is off for the app's connections; the heavy rule in `DECISIONS.md`, "Scale of the recipient count", is measured again and the result is written there
-- [ ] `make audit` checks the Go packages (`govulncheck`) and the npm packages (`npm audit`, test tools included), needing only Docker on the host. It is separate from `make test`, because it needs the network and its result changes over time
-- [ ] `make audit` fails on a Go vulnerability our code reaches and on an npm finding from "high" up; it is shown to fail with a vulnerable version of each, and without network
-- [ ] npm versions are at least 7 days old when they are taken, install scripts do not run, and both are set in the repository
-- [ ] `api` moves to `alpine:3.25.1`; the findings in the `alpine` and `postgres` images are assessed once in `DECISIONS.md`
-- [ ] `README.md`, `CLAUDE.md` and `DECISIONS.md` describe the new behavior, and the limitations that are gone are removed
+- [x] The connection that serves requests uses a role that is not a superuser and cannot change the schema; a test shows that it is refused
+- [x] Migrations still run on startup with a single `docker compose up`, without `.env`. What an existing `pgdata` volume needs is tried and written in the README
+- [x] Migrations alone add no people. The seed runs only when a setting asks for it; `compose.yaml` turns it on, so the app still starts with 5,000 people
+- [x] Without the setting, an empty people table stays empty and the app works
+- [x] JIT is off for the app's connections; the heavy rule in `DECISIONS.md`, "Scale of the recipient count", is measured again and the result is written there
+- [x] `make audit` checks the Go packages (`govulncheck`) and the npm packages (`npm audit`, test tools included), needing only Docker on the host. It is separate from `make test`, because it needs the network and its result changes over time
+- [x] `make audit` fails on a Go vulnerability our code reaches and on an npm finding from "high" up; it is shown to fail with a vulnerable version of each, and without network
+- [x] npm versions are at least 7 days old when they are taken, install scripts do not run, and both are set in the repository
+- [x] `api` moves to `alpine:3.25.1`; the findings in the `alpine` and `postgres` images are assessed once in `DECISIONS.md`
+- [x] `README.md`, `CLAUDE.md` and `DECISIONS.md` describe the new behavior, and the limitations that are gone are removed
 
 **Out of scope:** login, backups, CI, a secret store, scanning images in `make audit`, our own `postgres` image.
 
@@ -78,3 +78,11 @@ The login of tests 1, 2, 6 and 7 belongs to the whole server, and `make test-mut
 
 - **2026-12-27, number of commits:** The user saw more than 230 commits after two tickets, said that this many is not reasonable and asked for the cause. The AI counted 235: 80 `test`, 70 `docs`, 56 `feat`, 29 others; 29 of the `feat` commits change 10 lines or fewer. Cause: the TDD rule asks for a test and a code commit for every behavior, and it was applied to every small part of a field; documents were committed after every step. The AI proposed larger steps from here on without touching the history; the user agreed and asked for the cause and the unchanged history to be documented. The decision: `DECISIONS.md`, "Number of commits". This ticket is the first under the new rule.
 - **2026-12-27, effort spent on images:** The AI proposed building `api` on `scratch`, our own `postgres` image without `gosu`, Trivy and a comparison program. The user asked whether companies really avoid the `postgres` image, whether we are overthinking, and whether packages of doubtful trust deserve the attention instead; they also find a tool such as Vault needless complexity for the owner's password. The AI checked the npm packages, agreed that the image part was too much and proposed a smaller scope, which the user approved: `DECISIONS.md`, "Images stay official".
+- **2026-12-27, agent review** (`32970cd..0e022c1`):
+  - The whole diff was read; no code had to change. `make test` passes, `make test-mutation` catches 281 of 281.
+  - The five `test:` commits were run in a separate copy and fail for the expected reason. Tests 1, 2, 6 and 7 fail only at the login, before their own checks; so ten faults were planted in the finished code (rights to create, temporary tables, membership in the owner, role attributes, `UPDATE`, a missing grant, no lock, no quoting, JIT on, a `Migrate` that seeds). All ten are caught.
+  - One `Test-Change-Approved`: `32970cd`, the line of `fixture_test.go`. Test 11 is a pinning test.
+  - R1-R3 and R7 as expected. R4: passes today; fails with `yaml.v2` 2.2.2 called from `api`, with `lodash` 4.17.15, and without network. R5: `DECISIONS.md`, "Scale of the recipient count".
+  - All 183 npm packages are at least 7 days old. `vue-router` 5.7.6 brings 24 more packages than 5.7.7.
+  - Not covered by an automated test: that `main.go` hands the right pool to the server. It was seen by hand (requests run as `campaign_app`).
+  - A `DATABASE_URL` without a password is accepted; the app then starts but `/readyz` stays at 503.

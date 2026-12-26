@@ -401,7 +401,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
   - `busybox`: CVE-2026-124747 (`wget`, resuming FTP), CVE-2026-38753 (`awk`), CVE-2026-38755 (`ash`) and CVE-2025-60876 (`wget`, header injection through the request). In `api` we run only `wget`, against our own `/readyz` over HTTP with a fixed address.
   - `krb5`: CVE-2026-155441 needs an authenticated attacker; we do not use Kerberos.
   - `gosu`: it only switches the user when the container starts and reads nothing from the network.
-- **Limitation:** Images are not scanned by `make audit`; they are looked at again before delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule.
+- **Limitation:** Images are not scanned by `make audit`; they are looked at again before delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule. It stays, because it fixes three vulnerabilities of 5.13. 5.14.1 (2026-12-26) fixes one more, in the simple protocol with arguments, which we do not use; it is taken once it is 7 days old.
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
 
@@ -424,8 +424,16 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 100,000 | 105 ms | 7.9 s |
 | 1,000,000 | 241 ms | not finished in 25 s |
 
-- **Finding:** At 5,000 people most of the heavy rule's time is PostgreSQL's JIT compilation: with `jit=off` it took 0.3 s. The effect of `jit=off` at larger sizes was not measured.
-- **Choice:** The query stays as it is. Ticket 03 puts a time limit on the count; ticket 21 turns JIT off.
+- **Measured again on 2026-12-27, the heavy rule with JIT on and off** (same method; a single run at 1,000,000):
+
+| People | JIT on | JIT off |
+|---|---|---|
+| 5,000 | 1.4 s | 0.2 s |
+| 100,000 | 7.9 s | 6.7 s |
+| 1,000,000 | 74 s | 71 s |
+
+- **Finding:** Compiling costs about 1.2 s at 5,000 and 100,000 people. That is most of the time at 5,000 and next to nothing at 1,000,000, where the work itself is slow.
+- **Choice:** The query stays as it is. Ticket 03 puts a time limit on the count; JIT is off for the connections of the app since ticket 21.
 - **Alternative:** Keeping totals per person in advance. It would speed up heavy rules but adds data to keep in sync, which 5,000 people do not call for.
 - **Limitation:** With hundreds of thousands of people, heavy rules would need such totals or a count that runs in the background.
 - **User steered:** The user asked whether scalability, security and handover were really being considered; the scale had not been measured until then. The AI measured and proposed the choice, the user approved.
