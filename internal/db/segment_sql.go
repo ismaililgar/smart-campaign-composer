@@ -107,11 +107,13 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		// Someone who never filled a cart is neither yes nor no.
 		return "(EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id) AND NOT " + orderedAfterLastCart + ")"
 	case segment.OrderCount:
-		return b.total(c, "count(*)")
+		return b.total(c, "count(*)", "orders o", "o.ordered_at")
+	case segment.CartCount:
+		return b.total(c, "count(*)", "cart_additions o", "o.added_at")
 	case segment.TotalSpent:
-		return b.total(c, "coalesce(sum(o.total_kurus), 0)")
+		return b.total(c, "coalesce(sum(o.total_kurus), 0)", "orders o", "o.ordered_at")
 	case segment.LargestOrder:
-		return b.total(c, "coalesce(max(o.total_kurus), 0)")
+		return b.total(c, "coalesce(max(o.total_kurus), 0)", "orders o", "o.ordered_at")
 	}
 	return "FALSE"
 }
@@ -125,15 +127,16 @@ var comparisons = map[segment.Operator]string{
 	segment.Equal:   "=",
 }
 
-// total compares an aggregate over the person's orders. It is a subquery, not a
-// join, so that other conditions cannot multiply the rows it sums.
-func (b *sqlBuilder) total(c segment.Condition, aggregate string) string {
-	sql := "(SELECT " + aggregate + " FROM orders o WHERE o.person_id = p.id"
+// total compares an aggregate over the person's rows of table, which happened
+// at the column at. It is a subquery, not a join, so that other conditions
+// cannot multiply the rows.
+func (b *sqlBuilder) total(c segment.Condition, aggregate, table, at string) string {
+	sql := "(SELECT " + aggregate + " FROM " + table + " WHERE o.person_id = p.id"
 	if c.LastDays != nil {
-		sql += " AND o.ordered_at >= " + b.since(*c.LastDays)
+		sql += " AND " + at + " >= " + b.since(*c.LastDays)
 	}
 	if c.Dates != nil {
-		sql += b.during("o.ordered_at", *c.Dates)
+		sql += b.during(at, *c.Dates)
 	}
 	sql += ")"
 	return sql + " " + comparisons[c.Operator] + " " + b.arg(int64(c.Value.(segment.Number)))
