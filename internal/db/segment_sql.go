@@ -64,7 +64,8 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 		return negateIf(c.Operator == segment.NotIn, in)
 	case segment.CartAdded:
 		if c.Operator == segment.Ever || c.Operator == segment.Never {
-			return "FALSE" // not counted yet
+			added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id)"
+			return negateIf(c.Operator == segment.Never, added)
 		}
 		return b.lastDays(c, "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id AND c.added_at >= %s)")
 	case segment.Purchased:
