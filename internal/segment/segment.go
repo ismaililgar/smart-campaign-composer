@@ -3,6 +3,8 @@
 // comes from or how it is counted.
 package segment
 
+import "slices"
+
 // Node is a Group or a Condition.
 type Node interface{ isNode() }
 
@@ -104,7 +106,8 @@ func New(root Group) (Rule, error) {
 	if len(v.violations) > 0 {
 		return Rule{}, v.violations
 	}
-	return Rule{root: &root}, nil
+	kept := clone(root)
+	return Rule{root: &kept}, nil
 }
 
 // Everyone returns the rule without conditions.
@@ -116,4 +119,26 @@ func Everyone() Rule {
 // IsEveryone reports whether the rule has no conditions.
 func (r Rule) IsEveryone() bool {
 	return r.root != nil && len(r.root.Children) == 0
+}
+
+// clone copies a valid tree with everything it points to.
+func clone(g Group) Group {
+	children := make([]Node, len(g.Children))
+	for i, child := range g.Children {
+		switch n := child.(type) {
+		case Group:
+			children[i] = clone(n)
+		case Condition:
+			if cities, ok := n.Value.(Cities); ok {
+				n.Value = slices.Clone(cities)
+			}
+			if n.LastDays != nil {
+				days := *n.LastDays
+				n.LastDays = &days
+			}
+			children[i] = n
+		}
+	}
+	g.Children = children
+	return g
 }
