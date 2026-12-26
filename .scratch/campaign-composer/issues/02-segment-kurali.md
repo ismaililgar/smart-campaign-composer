@@ -154,7 +154,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 47 | Açıklama | "Daha önce sepete ürün ekledi" / "Sepete hiç ürün eklemedi" | K2 |
 | 48 | Sayım: 400 gün önce sepete ekleyen; hiç eklemeyen kişi | `ever` yalnızca ilkine, `never` yalnızca ikincisine uyar; ilki "son 30 günde sepete ekledi"ye uymaz | Kullanıcının inceleme bulgusu |
 
-**Mutasyon denemesinin gösterdiği eksikler** (öneri, kullanıcı onayı bekliyor)
+**Mutasyon denemesinin gösterdiği eksikler** (49-53'ü kullanıcı onayladı, 2026-12-26; 54 tartışılıyor)
 
 | # | Durum | Beklenen | Dayanak |
 |---|---|---|---|
@@ -164,6 +164,24 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 52 | Biri alışveriş ve sepet geçmişi olan, diğeri olmayan iki kişi; sepet, alışveriş, sipariş sayısı ve harcama alanlarının her operatörü. Kişiler farklı kanallara izinli, böylece kimin seçildiği sayıdan anlaşılır | Her kişi yalnızca kendi geçmişiyle değerlendirilir | K2 |
 | 53 | Açıklamada 30 dışında dönemler (7, 365) ve on iki ayın adı | Doğru sayı ve ay | K2 |
 | 54 | Bütün alan ve operatörlerden sabit tohumla üretilen iç içe 200 kural; seed'deki kişilerle | SQL'in seçimi, test içindeki bağımsız Go hesabıyla aynı | K2, K5, K6 |
+
+**Tarih aralığı, tek sipariş tutarı ve sepet sayısı** (öneri, kullanıcı onayı bekliyor)
+
+- `DateRange {From, To}`: iki uç da dahildir; uçlardan biri boş bırakılabilir ("1 Kasım'dan beri").
+- `cart_added` ve `purchased`: `in_dates`, `not_in_dates` operatörleri, değer `DateRange`. `not_in_dates` tam tersidir (T2 gibi).
+- Dönem alan alanlarda `LastDays` yerine `Dates *DateRange` verilebilir; ikisi birlikte reddedilir.
+- Yeni alan `largest_order`: kişinin en yüksek tutarlı tek siparişi. `total_spent` ile aynı operatörler, sınırlar ve dönem; siparişi olmayan kişide 0. "Tek seferde en az 1.000 TL" = `largest_order gte`.
+- Yeni alan `cart_count` (tartışılıyor): sepete kaç kez eklediği. `order_count` ile aynı operatörler, sınırlar ve dönem.
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 55 | `cart_added`, `purchased` `in_dates` 1-30 Kasım: ilk günün ilk anı, son günün son saniyesi, bir saniye öncesi, ertesi gün; tek günlük aralık; yalnızca `From`; yalnızca `To`; hiç olayı olmayan kişi | İki uç dahil; `not_in_dates` hepsinde tersi | Kullanıcı kararı |
+| 56 | `From` > `To`; iki uç da boş; 30 Şubat; 1999; yanlış değer türü; `LastDays` ile `Dates` birlikte; dönem almayan alanda `Dates` | Ret, doğru `Path` | K3 |
+| 57 | Sipariş sayısı, harcama ve en yüksek siparişte `Dates` dönemi | Yalnızca aralıktaki siparişler sayılır | Kullanıcı kararı |
+| 58 | `largest_order`: 600 TL + 500 TL siparişi olan kişi, eşik 1.000 TL; tam eşik, 1 kuruş altı ve üstü, beş operatör; hiç siparişi olmayan | `total_spent` uyar, `largest_order` uymaz; eşikte 25 gibi; siparişsiz 0 | Kullanıcı kararı |
+| 59 | `cart_count`: 2, 3, 4 ekleme ile eşik 3, beş operatör; hiç eklemeyen; siparişleri de olan kişi; iki dönem türü | 26 gibi; 0; siparişler sayıyı çoğaltmaz | Tartışılıyor |
+| 60 | Açıklamalar | "1 Kasım 2025 - 30 Kasım 2025 arasında alışveriş yaptı"; "1 Kasım 2025 veya sonrasında ..."; "30 Kasım 2025 veya öncesinde ..."; "Tüm zamanlarda en yüksek tek sipariş: en az 1.000,00 TL"; "Tüm zamanlarda sepete ekleme sayısı: en az 3 kez" | K2 |
+| 61 | 49'un tablosuna ve mutasyon listesine yeni çiftler | Hepsi denenir, yakalanmayan hata kalmaz | Kullanıcı kararı |
 
 **Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
 
@@ -190,3 +208,5 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **Zamansız sepet koşulu:** Kullanıcı `cart_added` için yalnızca `in_last_days` kontrolleri gördüğünü söyledi ve koşul zamansız gelirse ne olacağını sordu. Zamansız sepet koşulunun reddedildiği, "daha önce" veya "hiç" sepete ekleme için de doğrudan bir ifade olmadığı ortaya çıktı; AI tasarımda bunu atlamıştı. AI `ever` ve `never` operatörlerini ve 45-48. testleri önerdi, kullanıcı onayladı.
 - **Testler tek brief'e göre kurulmamalı:** Kullanıcı, testlerin "son 30 gün" brief'ine aşırı uyarlanmaması, alan ve operatörlerin gereksinimleri karşılayıp karşılamadığının gözden kaçmaması gerektiğini söyledi ve alanlarla operatörlere göre mutasyon testleri istedi.
 - **Mutasyon denemesi (AI, `526f014`):** 161 bilinçli hatadan 73'ü yakalandı, 88'i yakalanmadı. Yakalanmayanlar: izin verilmeyen alan-operatör çiftinin kabulü (67), gün değerinin 30'a sabitlenmesi veya 365'te kesilmesi (4), başka kişinin sepet veya siparişinin sayılması (5), açıklamada dönem ve ay adı (11). Kalan 1 hata sonucu değiştirmiyor. AI ilk incelemede yalnızca 11 hata denemişti ve bu boşlukları görmemişti. 49-54. testleri önerdi.
+- **Tarih aralığı ve tek sipariş tutarı:** AI bu ikisini ve sepete ekleme sayısını, gereksinimde geçmediği için eklememeyi önerdi. Kullanıcı kabul etmedi: bir gereksinim dokümanı ancak birkaç brief örnekleyebilir; satın alma ve tarihi verimizde olduğu için iki tarih arası alışveriş veya sepet ile tek sipariş tutarı karşılanacak. Sepete ekleme sayısının birlikte düşünülmesini istedi.
+- **Test ve mutasyon:** Kullanıcı önerilen testlerin uygulanmasını ve mutasyon denemesinin kalıcı olmasını istedi; 54'ün "senaryo testlerinde rastgelelik yok" kararıyla çelişmesini tartışmak istedi.

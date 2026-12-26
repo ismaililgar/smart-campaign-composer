@@ -334,3 +334,11 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Neden:** Kuralın yazılışına bakan kontrol her ifadeyi yakalayamaz; seçilen kişi sayısı ifadeden bağımsızdır.
 - **Sınırlama:** Neredeyse herkesi seçen kural işaretlenmez. Seçilen ve ulaşılabilir kişi sayıları birlikte döner, ekran ikisini gösterebilir.
 - **Kullanıcı AI önerisini reddetti:** AI reddetmeyi önerdi. Kullanıcı bunun pazarlamacının diline çok bağımlı olduğunu ve niyetin gerçekten herkes olabileceğini söyledi; büyük gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. Sonuçtan tanımayı AI önerdi, kullanıcı onayladı.
+
+## Mutasyon testi: `make test-mutation`
+
+- **Seçim:** Koda bilerek hata ekleyen, listesi repoda duran ayrı bir komut. Testlerin yakalamadığı hata veya koda artık uymayan liste satırı komutu başarısız yapar.
+- **Neden:** Ticket 02'de bütün testler geçerken, alan ve operatörlere göre eklenen 161 hatadan yalnızca 73'ü yakalandı. Testler büyük ölçüde "son 30 gün" örneğine göre kurulmuştu.
+- **Alternatifler:** Tek seferlik deneme: boşluklar yeni alan eklendikçe geri gelir. Hazır araç: Go işleçlerini değiştirir, SQL metnindeki ve alan-operatör tablosundaki hataları üretmez.
+- **Bedel:** Kod değiştikçe liste de güncellenir. `make test`'i yavaşlatmamak için ayrı çalışır.
+- **Kullanıcı yön verdi:** Testlerin tek bir brief'e aşırı uyarlanmaması gerektiğini söyledi, alan ve operatörlere göre mutasyon testleri istedi ve kalıcı olmasına karar verdi. Ayrı komutu AI önerdi.
