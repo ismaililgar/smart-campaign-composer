@@ -169,3 +169,34 @@ func TestNewRejectsBadCityLists(t *testing.T) {
 		t.Errorf("all 81 provinces: %v", err)
 	}
 }
+
+// Test 8.
+func TestNewEnforcesNumberLimits(t *testing.T) {
+	check := func(name string, c segment.Condition, ok bool) {
+		t.Helper()
+		var want []string
+		if !ok {
+			want = []string{"[0] invalid_value"}
+		}
+		if got := violations(t, and(c)); !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+	for n, ok := range map[int]bool{-1: false, 0: false, 1: true, 3650: true, 3651: false} {
+		for _, f := range []segment.Field{segment.CartAdded, segment.Purchased, segment.Registered} {
+			check(fmt.Sprintf("%s %d days", f, n), cond(f, segment.InLastDays, segment.Number(n)), ok)
+			check(fmt.Sprintf("%s not %d days", f, n), cond(f, segment.NotInLastDays, segment.Number(n)), ok)
+		}
+		for _, f := range []segment.Field{segment.OrderCount, segment.TotalSpent} {
+			check(fmt.Sprintf("%s period %d", f, n), period(f, segment.AtLeast, segment.Number(1), n), ok)
+		}
+	}
+	for f, limit := range map[segment.Field]segment.Number{
+		segment.OrderCount: 1_000_000,
+		segment.TotalSpent: 10_000_000_000,
+	} {
+		for n, ok := range map[segment.Number]bool{-1: false, 0: true, limit: true, limit + 1: false} {
+			check(fmt.Sprintf("%s %d", f, n), cond(f, segment.Equal, n), ok)
+		}
+	}
+}
