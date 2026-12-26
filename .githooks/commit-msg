@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# TDD sırasını denetler (bkz. CLAUDE.md, "TDD"). Kurulum: git config core.hooksPath .githooks
+# Testlerin gerçekten kaldığını kanıtlamaz; sırayı ve beklenti değişikliklerini geçmişte görünür kılar.
+set -uo pipefail
+
+message="$1"
+subject="$(grep -v '^#' "$message" | head -n 1)"
+type="$(sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p' <<<"$subject")"
+
+reject() { printf 'TDD: %s\nBkz. CLAUDE.md, "TDD".\n' "$1" >&2; exit 1; }
+trailer() { git interpret-trailers --parse "$message" | sed -nE "s/^$1:[[:space:]]*(.*[^[:space:]]).*$/\1/p" | tail -n 1; }
+
+is_test='(_test\.go|\.(test|spec)\.ts)$|/(persontest|dbtest|testdata)/|^e2e/|^\.githooks/test\.sh$'
+is_code='^(cmd|internal|web/src)/'
+
+# --no-renames: taşınan test, silinmiş ve eklenmiş görünür.
+changed="$(git -c core.quotePath=false diff --cached --no-renames --name-only)"
+tests="$(grep -E "$is_test" <<<"$changed")"
+code="$(grep -E "$is_code" <<<"$changed" | grep -vE "$is_test")"
+
+if [[ -n "$tests" ]]; then
+  [[ -z "$code" ]] || reject "test ve üretim kodu aynı commit'te olamaz; önce testi commit'le."
+  [[ "$type" == test ]] || reject "test dosyaları yalnızca 'test:' commit'iyle değişir."
+  removed=0
+  while IFS=$'\t' read -r _ minus path; do
+    if grep -qE "$is_test" <<<"$path" && [[ "$minus" != 0 ]]; then removed=1; fi
+  done < <(git -c core.quotePath=false diff --cached --no-renames --numstat)
+  if [[ $removed == 1 && -z "$(trailer Test-Change-Approved)" ]]; then
+    reject "var olan test satırı değişti veya silindi. Dur ve onay iste; onaylanırsa 'Test-Change-Approved: <gerekçe>' satırını ekle."
+  fi
+fi
+
+if [[ -n "$code" ]]; then
+  case "$type" in
+    feat | fix)
+      red="$(trailer Red-Test)"
+      [[ -n "$red" ]] || reject "'$type:' commit'i, önce kalan testin commit'ini göstermeli: 'Red-Test: <hash>'."
+      git merge-base --is-ancestor "$red^{commit}" HEAD 2>/dev/null || reject "Red-Test '$red' bu dalın geçmişinde yok."
+      git log -1 --format=%s "$red" | grep -qE '^test(\([^)]*\))?: ' || reject "Red-Test '$red' bir 'test:' commit'i değil."
+      ;;
+    refactor | chore | build) ;; # Davranış değiştirmez.
+    *) reject "üretim kodu yalnızca feat, fix, refactor, chore veya build commit'iyle değişir." ;;
+  esac
+fi
+exit 0
