@@ -80,7 +80,7 @@ The login of tests 1, 2, 6 and 7 belongs to the whole server, and `make test-mut
 | Image | Today | Proposed |
 |---|---|---|
 | `api` | 43 in `alpine:3.22.8` (13 high) | 0 on `scratch`; 7 MB instead of 35 MB |
-| `postgres` | 79 (1 critical, 32 high), 62 of them in `gosu` | 0 |
+| `postgres` | 79 (1 critical, 32 high), 66 of them in `gosu` | 0 |
 | `golang:1.26.12-alpine` (build and tests) | 12 lines, 4 identifiers, all `busybox` | Accepted with a reason |
 | `node:24.24.0-alpine` (build and tests) | 41 lines, 33 identifiers: the same 4, and 29 in npm's own packages. The newest npm (12.2.3) has 29 too | Accepted with a reason |
 | `package-lock.json` | 3 identifiers, the same as `npm audit` | Accepted, as decided before |
