@@ -9,6 +9,7 @@
 - [ ] When the brief is sent, the backend opens the campaign record; Claude has no tool for creating a campaign or sending
 - [ ] The LLM interface is shared by the mock and the real implementation; in the segment stage only `propose_segment`, `ask_clarification` and `report_unsupported` are defined
 - [ ] The LLM produces a flat list; the connecting layer turns it into a tree. Several roots, a cycle and a missing parent are rejected
+- [ ] The tree is built anew for every LLM response, stays inside the function that builds it and is not used after `segment.New`; the rest of the code sees only a `segment.Rule`. Two briefs handled at the same time do not affect each other's rule, and this is tested
 - [ ] For an invalid rule the errors go back to the LLM, which can correct it; the loop ends after 5 steps and the screen shows an understandable error
 - [ ] The result of `propose_segment` contains only the number of people; no personal data goes to the LLM, and this is tested
 - [ ] The brief is passed as untrusted data, separately from the system instructions
