@@ -53,3 +53,31 @@ func TestCountTotalSpentThreshold(t *testing.T) {
 		}
 	}
 }
+
+// Test 28: someone who never ordered has ordered 0 times and spent 0.
+func TestCountPersonWithoutOrders(t *testing.T) {
+	f := newFixture(t, customer{})
+	month := 30
+	within := func(c segment.Condition) segment.Condition {
+		c.LastDays = &month
+		return c
+	}
+	noCount := cond(segment.OrderCount, segment.Equal, segment.Number(0))
+	lessThanAKurus := cond(segment.TotalSpent, segment.Less, segment.Number(1))
+	for name, c := range map[string]struct {
+		condition segment.Condition
+		want      int
+	}{
+		"ordered 0 times":            {noCount, 1},
+		"ordered 0 times in 30 days": {within(noCount), 1},
+		"spent under 1 kuruş":        {lessThanAKurus, 1},
+		"spent under 1 in 30 days":   {within(lessThanAKurus), 1},
+		"no purchase in 30 days":     {cond(segment.Purchased, segment.NotInLastDays, segment.Number(30)), 1},
+		"purchase in 30 days":        {cond(segment.Purchased, segment.InLastDays, segment.Number(30)), 0},
+		"ordered more than 0 times":  {cond(segment.OrderCount, segment.Greater, segment.Number(0)), 0},
+	} {
+		if got := f.count(t, allOf(t, c.condition)).Selected.Total; got != c.want {
+			t.Errorf("%s: %d, want %d", name, got, c.want)
+		}
+	}
+}
