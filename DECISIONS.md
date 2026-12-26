@@ -392,6 +392,15 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
 
+## Images stay official; attention goes to the packages
+
+- **Choice:** `postgres`, `golang` and `node` are used as published, `api` moves to a newer `alpine`. `make audit` runs `govulncheck` and `npm audit` only. npm versions must be at least 7 days old, and install scripts do not run.
+- **Why:** A compromised new version of a package runs in our build, while the findings in the images are mostly in code we never reach. On 2026-12-27 `vue-tsc` was 1 day old, `vite` and `vue-router` 3 days.
+- **Alternative:** `api` on `scratch`, our own `postgres` image without `gosu`, Trivy with a list of accepted findings and a program to compare them. Tried: it brings both images to 0 findings, but adds an image, a program and a scanner to maintain; releases of Trivy itself were compromised in March 2026 (GHSA-69fq-xp46-6x23).
+- **Also rejected:** A secret store such as Vault for the owner's password. Reaching it needs a credential too, and the password is for local development.
+- **Limitation:** Images are not scanned regularly, only looked at before delivery. A security fix younger than 7 days needs a deliberate exception.
+- **User rejected the AI's proposal:** The AI proposed the alternative above. The user asked whether companies avoid the `postgres` image, whether we are overthinking, and whether packages of doubtful trust deserve the attention; they also found Vault needless complexity. The AI checked the packages and proposed this choice, the user approved.
+
 ## Scale of the recipient count
 
 - **Measured on 2026-12-26** (one local PostgreSQL 17 container, best of 3 runs; people beyond 5,000 are synthetic, with 2 cart additions and 3 orders each; the measuring code is not in the repository):
