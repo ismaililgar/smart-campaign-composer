@@ -101,6 +101,11 @@ func (v Violations) Error() string {
 
 // New validates the tree and returns it as a rule.
 func New(root Group) (Rule, error) {
+	var v validator
+	v.group(root, nil)
+	if len(v.violations) > 0 {
+		return Rule{}, v.violations
+	}
 	return Rule{root: &root}, nil
 }
 
