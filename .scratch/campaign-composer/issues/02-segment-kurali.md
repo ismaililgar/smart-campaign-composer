@@ -15,3 +15,120 @@
 - [ ] Sınır durumları test edilir: tam 30. gün, tam eşik tutarı, hiç siparişi olmayan kişi
 - [ ] 20 gün önce alışveriş yapıp 5 gün önce sepete ekleyen kişi iki farklı yorumda farklı sonuç verir
 - [ ] Koşulsuz kural geçerlidir ve "herkes" olarak işaretlenir
+
+## Tasarım
+
+**Durum:** kullanıcı onayı bekliyor.
+
+**Paketler**
+
+| Paket | Sorumluluk |
+|---|---|
+| `internal/segment` (yeni) | Kural ağacı, doğrulama, Türkçe açıklama. Standart kütüphane dışında yalnızca `person` (il listesi) ve `calendar`'ı import eder. JSON bilmez; LLM ve kayıt formatı 03'ün işidir. |
+| `internal/calendar` (yeni) | Türkiye takvim günü. Bugün `seed` içinde duran `Date` ve `Today` buraya taşınır; `seed` aynı adları alias olarak korur, testleri ve parmak izi değişmez. |
+| `internal/db` | Doğrulanmış kuralı SQL'e çevirir, izin filtresini ekler, sayar. |
+
+**Yapı**
+
+```go
+type Node interface{ /* yalnızca Group ve Condition */ }
+type Group struct { Connective Connective; Children []Node } // And | Or
+type Condition struct { Field Field; Operator Operator; Value Value } // Value: Cities, Number, calendar.Date veya nil
+
+func New(root Group) (Rule, error) // hata: Violations; her biri {Path []int, Code, Message}
+func Everyone() Rule
+func (Rule) IsEveryone() bool
+func (Rule) Describe() Description // {Text, Children}
+
+func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (RecipientCounts, error) // {SMS, Email, Total}
+```
+
+- `Rule`'un içi dışarıya kapalıdır ve girdinin kopyasını tutar: doğrulanmamış veya sonradan değiştirilmiş ağaç SQL'e ulaşamaz.
+- "Herkes" yalnızca `Everyone()` ile kurulur. Boş grup hatadır; ilk değer atanmamış `Rule{}` ise sayımda hata verir, herkese dönüşmez.
+- Doğrulama ilk hatada durmaz, hepsini döner. `Path` kökten çocuk sıralarıdır (`[1 0]`: ikinci çocuğun ilk çocuğu); 03 bunu LLM'in öğe kimliğine çevirir.
+- Kök her zaman gruptur ve 1. seviyedir. En fazla 3 grup iç içe geçer; koşullar seviye sayılmaz. Tek çocuklu grup geçerlidir.
+
+**Alanlar**
+
+| Alan | Operatörler | Değer |
+|---|---|---|
+| `city` | `in`, `not_in` | 1-81 il; listedeki yazımla, tekrarsız |
+| `cart_added`, `purchased` | `in_last_days`, `not_in_last_days` | 1-3650 gün |
+| `purchased_after_last_cart` | `yes`, `no` | yok |
+| `order_count` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-1.000.000 |
+| `total_spent` | `gt`, `gte`, `lt`, `lte`, `eq` | 0-10.000.000.000 kuruş (100 milyon TL) |
+| `registered` | `on_or_after`, `on_or_before`, `in_last_days`, `not_in_last_days` | 2000-2100 arası gerçek tarih veya 1-3650 gün |
+
+**Anlamlar (onay gerektiren kararlar)**
+
+1. **Son N gün takvim günüdür (Türkiye saati):** bugün ve önceki N gün. Tam 30. gün, saati ne olursa olsun dahildir; 31. gün değildir. *Alternatif:* şu andan geriye N × 24 saat; aynı kişi gün içinde segmente girip çıkardı.
+2. **`not_in_last_days` tam tersidir:** hiç alışveriş yapmamış kişi "son 30 günde alışveriş yapmadı"ya uyar.
+3. **`purchased_after_last_cart` sepete hiç eklememiş kişide ne `yes` ne `no`'ya uyar.** Uysaydı "sepete ekleyip almayan" segmentine sepeti hiç olmayanlar da girerdi. Sipariş, sepete eklemeden kesin olarak sonra olmalıdır; aynı an sayılmaz.
+4. **Sipariş sayısı ve harcama tüm zamanlarındır;** siparişi olmayan kişide ikisi de 0'dır.
+5. **`gte 0` ve `lt 0` reddedilir:** ilki herkesi seçer ama "herkes" uyarısını tetiklemezdi, ikincisi kimseyi seçmez. *Sınırlama:* dolaylı yoldan herkesi kapsayan kurallar (81 ilin tamamı gibi) "herkes" olarak işaretlenmez.
+6. **`Total`, en az bir kanala izni olan tekil kişidir.** Kurala uyan ama hiç izni olmayan kişi hiçbir sayıda yer almaz. Bir kanal kapatılırsa (04, 07) diğer kanalın sayısı toplamdır; yeni sorgu gerekmez.
+7. **Kayıt tarihinde göreli gün de vardır** ("son 90 günde kayıt olan"). `DECISIONS.md` yalnızca "kayıt tarihi" diyor; göreli seçenek bu tasarımın eklemesidir.
+
+**SQL:** Sabit SQL parçaları `$n` ile birleştirilir; şehir, sayı, tutar ve tarihlerin tümü parametredir. Gün sınırları `now`'dan Go'da hesaplanır, veritabanı saati kullanılmaz. Sepet ve siparişler `JOIN` yerine alt sorguyla okunur; böylece satırlar çoğalıp harcamayı şişirmez. Üç sayı tek sorgudan gelir. Kural ve izin koşulunu üreten kod ayrı durur; 08 alıcı listesini aynı kodla kurar.
+
+**Kapsam dışı:** HTTP ucu, ekran, JSON (03); alıcı listesinin kaydı (08).
+
+## Test kapsamı
+
+**Durum:** kullanıcı onayı bekliyor. "K": kabul ölçütünün sırası, "T": yukarıdaki karar numarası. Sayım testleri gerçek PostgreSQL ile çalışır; `now` testte sabittir.
+
+**Doğrulama (`internal/segment`)**
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 1 | Her alan, izin verilen her operatör ve geçerli değerle | Kabul | K2 |
+| 2 | 3 iç içe grup; 4 iç içe grup | Kabul; ret, `Path` 4. seviyedeki grubu gösterir | K3 |
+| 3 | Gruplara dağılmış 20 koşul; 21 koşul | Kabul; ret | K3 |
+| 4 | Boş kök; içeride boş grup; bilinmeyen bağlaç; `nil` öğe | Ret, doğru `Path` | K3 |
+| 5 | Bilinmeyen alan; başka alana ait operatör (`city` + `gte`); bilinmeyen operatör | Ret, doğru `Path` | K3 |
+| 6 | Alana uymayan değer türü; eksik değer; `yes`/`no` ile verilen değer | Ret, doğru `Path` | K3 |
+| 7 | Şehir: boş liste, listede olmayan il, `istanbul`, tekrar eden il | Ret | K3 |
+| 8 | Sayı sınırları: gün 0, 1, 3650, 3651; sayı ve tutarda -1, üst sınır, üst sınır + 1 | Yalnızca aralıktakiler kabul | K3 |
+| 9 | Tarih: 30 Şubat, 29 Şubat 2028, 1999, 2000, 2100, 2101 | Yalnızca gerçek ve aralıktaki tarihler kabul | K3 |
+| 10 | `gte 0`, `lt 0`; `eq 0`, `lte 0`, `gt 0` | İlk ikisi ret, diğerleri kabul | T5 |
+| 11 | Farklı dallarda iki hatalı koşul | İki hata da kendi `Path`'iyle döner | K3 |
+| 12 | `New`'dan sonra girdi ağacını değiştirmek | Kural değişmez | Tasarım |
+| 13 | `Everyone()`; koşullu kural | `IsEveryone` doğru; yanlış | K9 |
+| 14 | `internal/segment`'in import'ları | Yalnızca standart kütüphane (`net/http` ve `database/sql` hariç), `person`, `calendar` | K1 (sabitleme) |
+
+**Türkçe açıklama (`internal/segment`)**
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 15 | `city` `in` / `not_in` | "Şehir: İstanbul veya Ankara" / "Şehir şunlardan biri değil: İstanbul, Ankara" | K2 |
+| 16 | `cart_added`, `purchased`, 30 gün | "Son 30 günde sepete ürün ekledi" / "... eklemedi"; "Son 30 günde alışveriş yaptı" / "... yapmadı" | K2 |
+| 17 | `purchased_after_last_cart` | "Son sepete eklemesinden sonra alışveriş yaptı" / "Sepete ürün ekledi ama son eklemesinden sonra alışveriş yapmadı" | K2, T3 |
+| 18 | `order_count` 3, beş operatör | "Toplam sipariş sayısı: 3 adetten fazla", "en az 3 adet", "3 adetten az", "en fazla 3 adet", "tam 3 adet" (hepsi aynı başlangıçla) | K2 |
+| 19 | `total_spent` 123.456 kuruş; 500.000 kuruş | "Toplam harcama: en az 1.234,56 TL"; "... 5.000,00 TL"; diğer operatörler 18'deki kalıpla | K2 |
+| 20 | `registered` | "Kayıt tarihi: 1 Ocak 2026 veya sonrası" / "... veya öncesi"; "Son 90 günde kayıt oldu" / "... olmadı" | K2 |
+| 21 | İç içe gruplar | "Tümü sağlanmalı" (VE) ve "En az biri sağlanmalı" (VEYA); çocuklar sırasıyla ve aynı iç içelikle | K2 |
+| 22 | `Everyone()` | "Herkes" | K9 |
+
+**Sayım (`internal/db`)**
+
+| # | Durum | Beklenen | Dayanak |
+|---|---|---|---|
+| 23 | `cart_added`, `purchased`, `registered`, son 30 gün: bugün; 30. günün ilk anı (00:00); ondan 1 saniye önce | Uyar; uyar; uymaz. `not_in_last_days` hepsinde tersi | K7, T1 |
+| 24 | `now` Türkiye'de 00:30, UTC'de hâlâ önceki gün | Gün Türkiye saatine göre hesaplanır | T1 |
+| 25 | Tam eşik tutarı, 1 kuruş altı, 1 kuruş üstü; beş operatör | Tam eşikte yalnızca `gte`, `lte`, `eq` uyar; diğerleri buna göre | K7 |
+| 26 | Tam eşik sipariş sayısı, 1 eksik, 1 fazla; beş operatör | 25 ile aynı | K7 |
+| 27 | İki siparişi ve üç sepet eklemesi olan kişi | Harcama iki siparişin toplamı, sipariş sayısı 2 | K2 |
+| 28 | Hiç siparişi olmayan kişi | `order_count eq 0`, `total_spent lt 1`, `purchased not_in_last_days` uyar; `purchased in_last_days`, `order_count gt 0` uymaz | K7, T2, T4 |
+| 29 | 20 gün önce alışveriş, 5 gün önce sepet. (a) son 30 günde sepet VE son 30 günde alışveriş yok; (b) son 30 günde sepet VE son sepetten sonra alışveriş yok | (a) uymaz, (b) uyar | K8 |
+| 30 | `purchased_after_last_cart`: sepetten sonra sipariş; aynı anda sipariş; iki sepet arasında sipariş; sepeti yok ama siparişi var | `yes`; `no`; `no`; hiçbiri | T3 |
+| 31 | `city` `in` ve `not_in` | Yalnızca listedeki / listede olmayan iller | K2 |
+| 32 | `registered` `on_or_after` ve `on_or_before`: günün ilk ve son saniyesi, bir önceki ve bir sonraki gün | Belirtilen gün her ikisinde de dahil | K2 |
+| 33 | A VE (B VEYA C) ile (A VE B) VEYA C; yalnızca C'ye uyan kişi | İlkinde uymaz, ikincisinde uyar | K2 |
+| 34 | Dört izin birleşiminden birer kişi; hem koşullu kural hem `Everyone()` | SMS 2, e-posta 2, toplam 3 | K5, K6, T6 |
+| 35 | Bir tarafı izinsiz kişiye uyan VEYA kuralı | İzinsiz kişi sayılmaz | K5 |
+| 36 | Bütün alanları içeren, aynı yapıda ama değerleri farklı iki kural; çalıştırılan SQL `pgx` tracer ile yakalanır | SQL metinleri birebir aynı, değerler yalnızca parametrelerde | K4 |
+| 37 | `Rule{}` | Hata; sayı dönmez | Tasarım |
+
+**Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
+
+**Bilerek test edilmeyenler:** hata mesajlarının tam metni (`Code` ve `Path` test edilir), sorgu hızı, kuralın JSON hali.
