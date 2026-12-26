@@ -1,1 +1,4 @@
 docs/case.md
+.env
+.env.*
+!.env.example
