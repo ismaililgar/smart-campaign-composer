@@ -182,6 +182,8 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 59 | `cart_count`: 2, 3, 4 ekleme ile eşik 3, beş operatör; hiç eklemeyen; siparişleri de olan kişi; iki dönem türü | 26 gibi; 0; siparişler sayıyı çoğaltmaz | Kullanıcı kararı |
 | 60 | Açıklamalar | "1 Kasım 2025 - 30 Kasım 2025 arasında alışveriş yaptı"; "1 Kasım 2025 veya sonrasında ..."; "30 Kasım 2025 veya öncesinde ..."; "Tüm zamanlarda en yüksek tek sipariş: en az 1.000,00 TL"; "Tüm zamanlarda sepete ekleme sayısı: en az 3 kez" | K2 |
 | 61 | 49'un tablosuna ve mutasyon listesine yeni çiftler | Hepsi denenir, yakalanmayan hata kalmaz | Kullanıcı kararı |
+| 62 | İkisinin de geçmişi olan iki kişi, `purchased_after_last_cart`. (a) A: sepet 10 gün önce, sipariş yok; B: sepet 8, sipariş 5 gün önce. (b) aynısı, A'nın sepeti 1 gün önce | İkisinde de `yes` yalnızca B, `no` yalnızca A | 61 (mutasyonun bulduğu iki boşluk) |
+| 63 | `DateRange` ve `Dates` uçlarını `New`'a verilen veya `Root()`'tan dönen ağaçta sonradan değiştirmek | Kural değişmez | 12 ve 44'ün yeni değerlere uygulanması |
 
 **Takvim (`internal/calendar`):** taşınan kod seed'in var olan testleriyle korunur; bu testler ve parmak izi değişmez.
 
@@ -210,3 +212,4 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 - **Mutasyon denemesi (AI, `526f014`):** 161 bilinçli hatadan 73'ü yakalandı, 88'i yakalanmadı. Yakalanmayanlar: izin verilmeyen alan-operatör çiftinin kabulü (67), gün değerinin 30'a sabitlenmesi veya 365'te kesilmesi (4), başka kişinin sepet veya siparişinin sayılması (5), açıklamada dönem ve ay adı (11). Kalan 1 hata sonucu değiştirmiyor. AI ilk incelemede yalnızca 11 hata denemişti ve bu boşlukları görmemişti. 49-54. testleri önerdi.
 - **Tarih aralığı ve tek sipariş tutarı:** AI bu ikisini ve sepete ekleme sayısını, gereksinimde geçmediği için eklememeyi önerdi. Kullanıcı kabul etmedi: bir gereksinim dokümanı ancak birkaç brief örnekleyebilir; satın alma ve tarihi verimizde olduğu için iki tarih arası alışveriş veya sepet ile tek sipariş tutarı karşılanacak. Sepete ekleme sayısının birlikte düşünülmesini istedi.
 - **Test ve mutasyon:** Kullanıcı önerilen testlerin uygulanmasını ve mutasyon denemesinin kalıcı olmasını istedi; 54'ün "senaryo testlerinde rastgelelik yok" kararıyla çelişmesini tartışmak istedi.
+- **Kalıcı mutasyon komutunun ilk çalışması (`87b25d8`):** 187 hatadan 185'i yakalandı. Yakalanmayan iki hatayı (son sepetten sonra alışverişte başkasının siparişi veya sepeti) alt agent buldu ve onaysız test eklemeden durdu; 62 bunun için eklendi.
