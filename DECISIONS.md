@@ -319,11 +319,11 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
   - The TDD rule asks for a test commit and a code commit per behavior, and the AI took "behavior" too narrowly. The number of cart additions, a single field, became four pairs: accepting it, its limits, its description and its count.
   - Documents were committed after every step, and every recorded decision and rule change was a commit of its own. The translation to English was split by file and even by part of a file.
   - Some commits only correct the one before them (`a3383a1` changes one number).
-- **Choice:** A behavior is what a user or a caller would name; its tests are one commit and its code another. The document changes of one turn are one commit. As a guide, a ticket takes about 15-20 commits. The full rule: `CLAUDE.md`, "Commits" and "TDD".
+- **Choice:** A behavior is what a user or a caller would name; its tests are one commit and its code another. The document changes of one turn are one commit. As a guide, a ticket takes 8-15 commits, a large one at most 20. The full rule: `CLAUDE.md`, "Commits" and "TDD".
 - **What stays:** The test is still committed before the code, and the limit of about 200 lines still holds.
 - **The history is not changed:** The old commits were not squashed or rebased after the rule was corrected. The case forbids rewriting the history, `Red-Test` lines and these documents refer to the old hashes, and the history should show how the work really went. The new rule holds from the commit that adds this decision.
 - **Alternative:** Squashing the old commits into larger ones: a tidier list, at the price of all three reasons above.
-- **User steered:** The user saw the number, said that this many commits for two tickets is far too many, and asked for the cause. The AI counted, named the causes and proposed the larger step. The user asked for a rule of small but meaningful steps, and for the cause and the unchanged history to be documented.
+- **User steered:** The user saw the number, said that this many commits for two tickets is far too many, and asked for the cause. The AI counted, named the causes and proposed the larger step. The user asked for a rule of small but meaningful steps, and for the cause and the unchanged history to be documented. The guide was first 15-20 per ticket; when the user asked how many commits the project would end with, the AI estimated 520-610 at that rate and proposed the lower guide, the user approved.
 
 ## Steering is recorded in the same turn and reported in the reply
 

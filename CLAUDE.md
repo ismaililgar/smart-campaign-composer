@@ -125,7 +125,7 @@ It holds for every session and subagent throughout development. Only the user de
 - A behavior is what a user or a caller of the code would name: "count cart additions", not its acceptance, limits, description and query one by one. Rows of the test scope that belong to the same behavior share one `test:` commit and one `feat:` commit.
 - A commit is split if it would exceed about 200 lines, not counting lock and generated files, along the behavior and never into fragments. Installing a dependency is a separate commit. Files copied as they are (skills, `ai-sessions/`) do not count towards this limit.
 - Documents: the changes of one turn are one commit. README, decisions and ticket updates that belong to finished work go in together at the end of the ticket. Numbers and facts are checked before the commit, not corrected by the next one.
-- As a guide, a ticket takes about 15-20 commits. The main session checks the number in review; a ticket that needs clearly more says why in its presentation.
+- As a guide, a ticket takes 8-15 commits, a large one at most 20. The main session checks the number in review; a ticket that needs clearly more says why in its presentation.
 - Do not touch history: no squash, rebase, amend or force push. A mistake is fixed with a new commit.
 
 ### ai-sessions/
