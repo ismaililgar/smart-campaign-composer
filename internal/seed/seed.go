@@ -8,24 +8,19 @@ import (
 	"slices"
 	"time"
 
+	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/person"
 )
 
 // Count is the number of people generated.
 const Count = 5000
 
-// Date is a calendar day. Being free of a clock and a time zone, it pins down
-// the generated data completely.
-type Date struct {
-	Year  int
-	Month time.Month
-	Day   int
-}
+// Date is the reference day of the generated data.
+type Date = calendar.Date
 
 // Today returns the calendar day in Türkiye at the given instant.
 func Today(now time.Time) Date {
-	year, month, d := now.In(turkey).Date()
-	return Date{Year: year, Month: month, Day: d}
+	return calendar.Today(now)
 }
 
 // Person is a generated Person with their shopping history.
@@ -49,10 +44,6 @@ type Order struct {
 	TotalKurus int64 // money is kept in kuruş, never in floating point
 }
 
-// turkey is a fixed offset (no daylight saving since 2016), so no time zone
-// database is involved.
-var turkey = time.FixedZone("Europe/Istanbul", 3*60*60)
-
 const day = 24 * time.Hour
 
 // Generate returns the same Count people every time it is given the same day.
@@ -61,7 +52,7 @@ func Generate(ref Date) []Person {
 	rng := rand.New(rand.NewPCG(2026, 1))
 	// Every event lies before the reference day starts, so none is ever in the
 	// future however early in the day the installation happens.
-	end := time.Date(ref.Year, ref.Month, ref.Day, 0, 0, 0, 0, turkey).UTC()
+	end := ref.Start().UTC()
 	people := make([]Person, Count)
 	for i := range people {
 		var p Person
