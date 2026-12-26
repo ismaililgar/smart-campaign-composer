@@ -10,6 +10,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 | `docker compose down` | Stops them; the data stays in the `pgdata` volume. |
 | `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
 | `make test` | Vue type check and tests, `go vet`, Go tests (with a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
+| `make audit` | `govulncheck` for the Go packages and `npm audit` (from "high" up) for the npm packages. Needs the network, so it is not part of `make test`. |
 | `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
 
 Endpoints: `/healthz`, `/readyz`, `/api/people/count`.
@@ -17,7 +18,7 @@ Endpoints: `/healthz`, `/readyz`, `/api/people/count`.
 ## Structure
 
 ```
-cmd/api/            the api process: migrations + seed, HTTP server
+cmd/api/            the api process: migrations (+ seed if asked) as the owner, HTTP server as campaign_app
 internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
 internal/calendar/  calendar day in Türkiye
 internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
@@ -27,7 +28,7 @@ internal/httpapi/   JSON endpoints, health checks, serving the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
 tools/mutation/     `make test-mutation`: the list of faults to plant and its runner
 compose.yaml        development environment
-compose.test.yaml   only `make test` and `make test-mutation`
+compose.test.yaml   only `make test`, `make test-mutation` and `make audit`
 ```
 
 ## Code rules
@@ -37,9 +38,11 @@ compose.test.yaml   only `make test` and `make test-mutation`
 - A new package or base image is not added without the checks in `DECISIONS.md`, "Third-party packages and images", and a recorded reason. Versions are pinned exactly.
 - The rule for first and last names and the list of provinces exist both in Go (`internal/person`) and in a migration; if one changes the other changes too, and tests catch any difference.
 - An applied migration file is never changed; a new numbered file is added.
+- Requests run as `campaign_app`. Every migration grants that role what its new tables need, and `appRights` in `internal/db/role_test.go` lists every table.
+- An npm version is at least 7 days old when it is taken, and no install script runs (`web/.npmrc`). The same age is the rule for Go modules.
 - Money is kept as `bigint` hundredths of a lira. Comments and documents call them cents; identifiers use `kurus`.
 - The fingerprint of the seed output is pinned in `internal/seed/fingerprint_test.go`: the value is updated only when the data is changed on purpose, with the user's approval and in the `test:` commit before the generator (see TDD).
-- Database tests open their own empty database with `dbtest.New`; without a server they fail instead of being skipped.
+- Database tests open their own empty database with `dbtest.New`; without a server they fail instead of being skipped. A test that logs in as `campaign_app` or changes its password is named `TestLogin...`: the role belongs to the whole server, so `make test-mutation` leaves it out.
 
 ## Agent skills
 

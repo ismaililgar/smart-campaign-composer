@@ -281,12 +281,19 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Seed: reference day and time of installation
 
-- **Choice:** On startup `api` applies the migrations and the seed in one transaction under an advisory lock; if there are people, the seed is skipped. The reference day is the date of the installation in Türkiye (UTC+3). All events are before the start of this day.
+- **Choice:** On startup `api` applies the migrations and, with `SEED_PEOPLE=true`, the seed in one transaction under an advisory lock; if there are people, the seed is skipped. The reference day is the date of the installation in Türkiye (UTC+3). All events are before the start of this day.
 - **Alternatives:** A separate migration service; generating events within the reference day too.
 - **Why:** In this installation with one marketer, a separate service would be an extra part. If the installation ran early in the day, events of that day would be in the future.
 - **Consistency:** The SHA-256 of all fields generated for a fixed reference day is pinned in a test; if the generator changes by accident, the test fails. For a deliberate change the value is updated in an approved `test:` commit before the generator, and existing installations are renewed with `docker compose down -v`.
-- **Limitation:** There are no events on the day of installation. Data is not renewed on restart; the dates stay relative to the first installation. The seed also runs in every environment whose people table is empty; ticket 21 separates it.
+- **Limitation:** There are no events on the day of installation. Data is not renewed on restart; the dates stay relative to the first installation. Only an installation that sets `SEED_PEOPLE=true` gets the fake people, as `compose.yaml` does.
 - **User steered:** The first implementation had no test pinning the content of the seed; the AI had only noted this as a doubt. The user asked for a process in which the tests notice when the generator changes by accident.
+
+## Database role: requests can only read
+
+- **Choice:** `api` migrates and seeds as the owner (`MIGRATION_DATABASE_URL`), closes those connections, and serves requests as `campaign_app` (`DATABASE_URL`). Migration 003 creates the role, takes the right to create temporary tables from everyone and grants `SELECT` on the three tables the app reads. On startup the role gets the password found in `DATABASE_URL`, under a lock on the server's role table, because a role is shared by every database of the server. JIT is off for these connections.
+- **Alternative:** A separate migration service, so that `api` never holds the owner's password.
+- **Why:** One `docker compose up` keeps working without another part to run, also for a volume made earlier. The role already stops SQL injection and mistakes in our queries.
+- **Limitation:** Someone who controls the whole `api` process can read the owner's password from its environment. The owner stays a superuser. The statement that sets the password can appear in the PostgreSQL log if it fails.
 
 ## `npm audit` findings: left in a test dependency
 
@@ -294,6 +301,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Why:** They do not affect the running application: `npm audit --omit=dev` reports 0 findings, and the `api` image contains neither Node nor `node_modules`. There is no fixed version of the parent packages yet.
 - **Alternatives:** Forcing the transitive packages up with `overrides`: a trial brought the findings to zero, but it imposes major versions the parent packages do not declare support for. Downgrading `@vue/test-utils`.
 - **When to look again:** When `@vue/test-utils` is updated, and before delivery.
+- **Since `make audit`:** It fails from "high" up, so these do not fail it. The same 5 were there on 2026-12-27 after the versions moved.
 - **User accepted with a reason:** The user asked for the findings to be assessed, and accepted leaving them as a limitation provided they do not keep the application from working.
 
 ## Development process: approved test scope, mandatory TDD and a hook
@@ -378,17 +386,22 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 ## Third-party packages and images
 
 - **Choice:** The standard library comes first. A new package is added only if writing the code ourselves would be riskier or clearly more work. Before it is added, these are checked and the reason is recorded here: who maintains it and whether it is still maintained, known vulnerabilities, license, and the packages it brings along. Versions are pinned exactly and lock files are committed.
-- **State on 2026-12-26:**
+- **Age:** An npm version is taken 7 days after its release at the earliest, and no install script runs; `web/.npmrc` sets both. Go has no such setting, so for Go it is a rule, not a check.
+- **State on 2026-12-27:**
 
 | Part | Result |
 |---|---|
 | Go | One direct package, `pgx` (5 transitive). `govulncheck`: no findings; `go mod verify` passes; MIT and BSD licenses |
 | npm, running application | `vue` and `vue-router`; `npm audit --omit=dev`: 0 findings |
-| npm, build and test tools | 5 moderate findings (see "`npm audit` findings"); all registry signatures verified |
-| `alpine:3.22.8` (`api`) | 13 high findings, in `busybox` and OpenSSL packages |
-| `postgres:17.12-alpine` | 33 high or critical findings, 30 of them in `gosu`, which the image uses at startup |
+| npm, build and test tools | 5 moderate findings (see "`npm audit` findings"); registry signatures verified; no package younger than 7 days |
+| `alpine:3.25.1` (`api`) | 4 identifiers, all in `busybox` |
+| `postgres:17.12-alpine` | The same four, one in `krb5`, and 66 lines of the report in `gosu` |
 
-- **Limitation:** Whether the image findings are exploitable here has not been assessed one by one, and no newer tag of the same series was available. Until ticket 21 adds `make audit`, these checks are run by hand.
+- **Image findings, assessed once:**
+  - `busybox`: CVE-2026-124747 (`wget`, resuming FTP), CVE-2026-38753 (`awk`), CVE-2026-38755 (`ash`) and CVE-2025-60876 (`wget`, header injection through the request). In `api` we run only `wget`, against our own `/readyz` over HTTP with a fixed address.
+  - `krb5`: CVE-2026-155441 needs an authenticated attacker; we do not use Kerberos.
+  - `gosu`: it only switches the user when the container starts and reads nothing from the network.
+- **Limitation:** Images are not scanned by `make audit`; they are looked at again before delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule.
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
 
