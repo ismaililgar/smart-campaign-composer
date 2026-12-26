@@ -94,3 +94,25 @@ func TestNewChecksDatePeriods(t *testing.T) {
 		}
 	}
 }
+
+// Test 60.
+func TestDescribeDateRanges(t *testing.T) {
+	november := dates(firstOfNovember, endOfNovember)
+	since, until := dates(firstOfNovember, nil), dates(nil, endOfNovember)
+	checkSentences(t, []sentenceCase{
+		{cond(segment.Purchased, segment.InDates, november), "1 Kasım 2025 - 30 Kasım 2025 arasında alışveriş yaptı"},
+		{cond(segment.Purchased, segment.NotInDates, november), "1 Kasım 2025 - 30 Kasım 2025 arasında alışveriş yapmadı"},
+		{cond(segment.CartAdded, segment.InDates, since), "1 Kasım 2025 veya sonrasında sepete ürün ekledi"},
+		{cond(segment.CartAdded, segment.NotInDates, until), "30 Kasım 2025 veya öncesinde sepete ürün eklemedi"},
+	})
+}
+
+// Test 60.
+func TestDescribeTotalsInADateRange(t *testing.T) {
+	three := segment.Number(3)
+	checkSentences(t, []sentenceCase{
+		{dated(cond(segment.OrderCount, segment.AtLeast, three), dates(firstOfNovember, endOfNovember)), "1 Kasım 2025 - 30 Kasım 2025 arasında sipariş sayısı: en az 3 adet"},
+		{dated(cond(segment.TotalSpent, segment.Less, three), dates(firstOfNovember, nil)), "1 Kasım 2025 veya sonrasında harcama: 0,03 TL'den az"},
+		{dated(cond(segment.TotalSpent, segment.Equal, three), dates(nil, endOfNovember)), "30 Kasım 2025 veya öncesinde harcama: tam 0,03 TL"},
+	})
+}
