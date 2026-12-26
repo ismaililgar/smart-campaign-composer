@@ -13,3 +13,58 @@ export async function fetchPeopleCount(): Promise<number> {
   }
   return body.count
 }
+
+// ApiError carries the text the screen shows.
+export class ApiError extends Error {}
+
+// request returns the JSON of the answer. general is shown when the server says
+// nothing that can be shown.
+async function request<T>(general: string, url: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  let body: unknown
+  try {
+    response = await (init ? fetch(url, init) : fetch(url))
+    body = await response.json()
+  } catch {
+    throw new ApiError(general)
+  }
+  if (!response.ok) {
+    const error = (body as { error?: unknown } | null)?.error
+    throw new ApiError(typeof error === 'string' ? error : general)
+  }
+  return body as T
+}
+
+export interface CampaignSummary {
+  id: number
+  brief: string
+  state: string
+  state_text: string
+}
+
+export interface LLMInfo {
+  mock: boolean
+  examples: string[] | null
+}
+
+export async function fetchCampaigns(): Promise<CampaignSummary[]> {
+  const general = 'Kampanyalar alınamadı.'
+  const body = await request<{ campaigns?: CampaignSummary[] }>(general, '/api/campaigns')
+  if (!Array.isArray(body.campaigns)) throw new ApiError(general)
+  return body.campaigns
+}
+
+export function fetchLLM(): Promise<LLMInfo> {
+  return request<LLMInfo>('Model bilgisi alınamadı.', '/api/llm')
+}
+
+export async function createCampaign(brief: string): Promise<number> {
+  const general = 'Kampanya gönderilemedi.'
+  const body = await request<{ id?: number }>(general, '/api/campaigns', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ brief }),
+  })
+  if (typeof body.id !== 'number') throw new ApiError(general)
+  return body.id
+}
