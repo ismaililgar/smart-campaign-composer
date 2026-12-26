@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# commit-msg hook'unun testleri. Geçici bir repo kullanır; bu repoya dokunmaz.
+# Tests of the commit-msg hook. They use a temporary repository and do not touch this one.
 set -uo pipefail
 hooks="$(cd "$(dirname "$0")" && pwd)"
 repo="$(mktemp -d)"
@@ -13,44 +13,44 @@ git config core.hooksPath "$hooks"
 failed=0
 
 put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "${@:2}" > "$1"; git add -A; }
-# expect ok|no <ad> <commit mesajı>: staged değişikliği commit'lemeyi dener.
+# expect ok|no <name> <commit message>: tries to commit the staged change.
 expect() {
   local got=no
   git commit -q -m "$3" >out.log 2>&1 && got=ok
-  if [[ $got == "$1" ]]; then echo "ok   $2"; else echo "FAIL $2 (beklenen $1, sonuç $got)"; cat out.log; failed=1; fi
+  if [[ $got == "$1" ]]; then echo "ok   $2"; else echo "FAIL $2 (want $1, got $got)"; cat out.log; failed=1; fi
   if [[ $got == no ]]; then git reset -q --hard; git clean -fdq; fi
 }
 echo out.log > .git/info/exclude
 
-put README.md a;                       expect ok "doküman commit'i serbest" "docs: a"
-put internal/a/a.go x;                 expect no "test commit'i göstermeyen feat reddedilir" "feat: a"
-put internal/a/a.go x;                 expect ok "davranışsız iskelet chore ile girer" "chore: a stub"
-put internal/a/a_test.go one two;      expect no "test dosyası feat ile giremez" "feat: a"
-put internal/a/a_test.go one two;      expect ok "yeni test, test commit'iyle girer" "test: a"
+put README.md a;                       expect ok "a docs commit is free" "docs: a"
+put internal/a/a.go x;                 expect no "a feat that names no test commit is rejected" "feat: a"
+put internal/a/a.go x;                 expect ok "a stub without behavior enters as chore" "chore: a stub"
+put internal/a/a_test.go one two;      expect no "a test file cannot enter with feat" "feat: a"
+put internal/a/a_test.go one two;      expect ok "a new test enters with a test commit" "test: a"
 red=$(git rev-parse --short HEAD)
 put internal/a/a.go y; put internal/a/a_test.go one two three
-                                       expect no "test ve üretim kodu aynı commit'te olamaz" "test: a"
-put internal/a/a.go y;                 expect no "Red-Test olmayan bir commit'i gösteremez" "feat: a
+                                       expect no "tests and production code cannot share a commit" "test: a"
+put internal/a/a.go y;                 expect no "Red-Test cannot name a commit that does not exist" "feat: a
 
 Red-Test: 0000000"
-put internal/a/a.go y;                 expect no "Red-Test, test olmayan commit'i gösteremez" "fix: a
+put internal/a/a.go y;                 expect no "Red-Test cannot name a commit that is not a test" "fix: a
 
 Red-Test: $(git rev-parse --short HEAD~1)"
-put internal/a/a.go y;                 expect ok "Red-Test ile feat girer" "feat: a
+put internal/a/a.go y;                 expect ok "a feat with Red-Test enters" "feat: a
 
 Red-Test: $red"
-put internal/a/a_test.go one two three; expect ok "teste ekleme yapılabilir" "test: more"
-put internal/a/a_test.go one 2 three;  expect no "beklenti gerekçesiz değiştirilemez" "test: change"
-put internal/a/a_test.go one 2 three;  expect no "boş gerekçe kabul edilmez" "test: change
+put internal/a/a_test.go one two three; expect ok "a test can be added to" "test: more"
+put internal/a/a_test.go one 2 three;  expect no "an expectation cannot change without a reason" "test: change"
+put internal/a/a_test.go one 2 three;  expect no "an empty reason is not accepted" "test: change
 
 Test-Change-Approved: "
-put internal/a/a_test.go one 2 three;  expect ok "onay satırıyla beklenti değişir" "test: change
+put internal/a/a_test.go one 2 three;  expect ok "an expectation changes with the approval line" "test: change
 
-Test-Change-Approved: gereksinim değişti"
-git rm -q internal/a/a_test.go;        expect no "test gerekçesiz silinemez" "test: remove"
-git mv internal/a/a_test.go internal/a/b_test.go; expect no "test gerekçesiz taşınamaz" "test: move"
-put web/src/V.test.ts a; put web/src/V.vue a; expect no "Vue testi ve bileşeni aynı commit'te olamaz" "test: v"
-put web/src/V.vue a;                   expect no "bilinmeyen commit türü üretim koduna dokunamaz" "update v"
-put internal/db/migrations/002.sql a;  expect no "migration da üretim kodudur" "feat: m"
-put internal/a/a.go z;                 expect ok "refactor teste dokunmadan girer" "refactor: a"
+Test-Change-Approved: the requirement changed"
+git rm -q internal/a/a_test.go;        expect no "a test cannot be deleted without a reason" "test: remove"
+git mv internal/a/a_test.go internal/a/b_test.go; expect no "a test cannot be moved without a reason" "test: move"
+put web/src/V.test.ts a; put web/src/V.vue a; expect no "a Vue test and its component cannot share a commit" "test: v"
+put web/src/V.vue a;                   expect no "an unknown commit type cannot touch production code" "update v"
+put internal/db/migrations/002.sql a;  expect no "a migration is production code too" "feat: m"
+put internal/a/a.go z;                 expect ok "a refactor enters without touching tests" "refactor: a"
 exit $failed
