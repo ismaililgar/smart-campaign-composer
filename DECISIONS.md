@@ -342,3 +342,11 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Alternatifler:** Tek seferlik deneme: boşluklar yeni alan eklendikçe geri gelir. Hazır araç: Go işleçlerini değiştirir, SQL metnindeki ve alan-operatör tablosundaki hataları üretmez.
 - **Bedel:** Kod değiştikçe liste de güncellenir. `make test`'i yavaşlatmamak için ayrı çalışır.
 - **Kullanıcı yön verdi:** Testlerin tek bir brief'e aşırı uyarlanmaması gerektiğini söyledi, alan ve operatörlere göre mutasyon testleri istedi ve kalıcı olmasına karar verdi. Ayrı komutu AI önerdi.
+
+## Segment alanları: verimizle cevaplanabilen koşul desteklenir
+
+- **Seçim:** İlk yedi alana şunlar eklendi: iki tarih arasında alışveriş veya sepete ekleme, sipariş sayısı ve harcamada tarih aralığı dönemi, en yüksek tek sipariş tutarı, sepete ekleme sayısı.
+- **Alternatif:** Yalnızca gereksinimde örneği geçen koşulları desteklemek.
+- **Tek sipariş:** "Tek seferde en az 1.000 TL", kişinin en yüksek tutarlı siparişine bakar. Yalnızca "tek sipariş" denseydi "en fazla 1.000 TL" koşulunda bir siparişin mi hepsinin mi kastedildiği belirsiz kalırdı.
+- **Sınırlama:** Sepet kaydında ürün ve adet yok; "3 kez ekledi" sayılır, "3 farklı ürün ekledi" sayılamaz. "Daha önce" ve "hiç" operatörleri sepet sayısıyla örtüşür, ekranda daha anlaşılır oldukları için kalır.
+- **Kullanıcı AI önerisini reddetti:** AI bu koşulları gereksinimde geçmediği için eklememeyi önerdi. Kullanıcı, bir gereksinim dokümanının ancak birkaç brief örnekleyebileceğini ve satın alma ile tarihinin verimizde zaten olduğunu söyledi. Sepete ekleme sayısını birlikte düşünmek istedi; eklenmesini AI önerdi, kullanıcı onayladı.

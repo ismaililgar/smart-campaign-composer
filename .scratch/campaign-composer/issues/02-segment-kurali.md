@@ -7,7 +7,7 @@
 **Status:** ready-for-agent
 
 - [ ] Kural domain'i Claude, HTTP ve veritabanı koduna bağımlı değildir
-- [ ] Yedi alan desteklenir: şehir, son N günde sepete ekleme, son N günde alışveriş, son sepete eklemeden sonra alışveriş, toplam sipariş sayısı, toplam harcama, kayıt tarihi
+- [ ] Dokuz alan desteklenir: şehir, sepete ekleme ve alışveriş (son N günde veya iki tarih arasında), son sepete eklemeden sonra alışveriş, sepete ekleme sayısı, toplam sipariş sayısı, toplam harcama, en yüksek tek sipariş, kayıt tarihi
 - [ ] En fazla 3 seviye ve 20 koşul; boş grup, bilinmeyen alan, alana uymayan operatör ve değer reddedilir. Hata, sorunlu koşulun yerini belirtir
 - [ ] Sorgu parametreli kurulur; kuraldaki hiçbir değer SQL metnine eklenmez ve bu test edilir
 - [ ] İzin filtresi kuraldan bağımsız olarak her kanal için backend tarafından uygulanır
@@ -154,7 +154,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 47 | Açıklama | "Daha önce sepete ürün ekledi" / "Sepete hiç ürün eklemedi" | K2 |
 | 48 | Sayım: 400 gün önce sepete ekleyen; hiç eklemeyen kişi | `ever` yalnızca ilkine, `never` yalnızca ikincisine uyar; ilki "son 30 günde sepete ekledi"ye uymaz | Kullanıcının inceleme bulgusu |
 
-**Mutasyon denemesinin gösterdiği eksikler** (49-53'ü kullanıcı onayladı, 2026-12-26; 54 tartışılıyor)
+**Mutasyon denemesinin gösterdiği eksikler** (kullanıcı onayladı, 2026-12-26; 54 sabit tohumlu ayrı bir karşılaştırma testidir)
 
 | # | Durum | Beklenen | Dayanak |
 |---|---|---|---|
@@ -163,15 +163,15 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 51 | Dönemli sipariş sayısı ve harcama: 1, 7, 90 ve 400 gün; sınırın iki yanı | 50 ile aynı sınır | T4 |
 | 52 | Biri alışveriş ve sepet geçmişi olan, diğeri olmayan iki kişi; sepet, alışveriş, sipariş sayısı ve harcama alanlarının her operatörü. Kişiler farklı kanallara izinli, böylece kimin seçildiği sayıdan anlaşılır | Her kişi yalnızca kendi geçmişiyle değerlendirilir | K2 |
 | 53 | Açıklamada 30 dışında dönemler (7, 365) ve on iki ayın adı | Doğru sayı ve ay | K2 |
-| 54 | Bütün alan ve operatörlerden sabit tohumla üretilen iç içe 200 kural; seed'deki kişilerle | SQL'in seçimi, test içindeki bağımsız Go hesabıyla aynı | K2, K5, K6 |
+| 54 | Bütün alan ve operatörlerden sabit tohumla üretilen iç içe 200 kural; seed'deki kişilerle | SQL'in seçimi, test içindeki bağımsız Go hesabıyla aynı. Hiç denenmeyen alan-operatör çifti varsa test kalır; kalan kural yazdırılır | K2, K5, K6 |
 
-**Tarih aralığı, tek sipariş tutarı ve sepet sayısı** (öneri, kullanıcı onayı bekliyor)
+**Tarih aralığı, tek sipariş tutarı ve sepet sayısı** (kullanıcı onayladı, 2026-12-26)
 
 - `DateRange {From, To}`: iki uç da dahildir; uçlardan biri boş bırakılabilir ("1 Kasım'dan beri").
 - `cart_added` ve `purchased`: `in_dates`, `not_in_dates` operatörleri, değer `DateRange`. `not_in_dates` tam tersidir (T2 gibi).
 - Dönem alan alanlarda `LastDays` yerine `Dates *DateRange` verilebilir; ikisi birlikte reddedilir.
 - Yeni alan `largest_order`: kişinin en yüksek tutarlı tek siparişi. `total_spent` ile aynı operatörler, sınırlar ve dönem; siparişi olmayan kişide 0. "Tek seferde en az 1.000 TL" = `largest_order gte`.
-- Yeni alan `cart_count` (tartışılıyor): sepete kaç kez eklediği. `order_count` ile aynı operatörler, sınırlar ve dönem.
+- Yeni alan `cart_count`: sepete kaç kez eklediği. `order_count` ile aynı operatörler, sınırlar ve dönem.
 
 | # | Durum | Beklenen | Dayanak |
 |---|---|---|---|
@@ -179,7 +179,7 @@ func (s *Store) CountRecipients(ctx, rule segment.Rule, now time.Time) (Recipien
 | 56 | `From` > `To`; iki uç da boş; 30 Şubat; 1999; yanlış değer türü; `LastDays` ile `Dates` birlikte; dönem almayan alanda `Dates` | Ret, doğru `Path` | K3 |
 | 57 | Sipariş sayısı, harcama ve en yüksek siparişte `Dates` dönemi | Yalnızca aralıktaki siparişler sayılır | Kullanıcı kararı |
 | 58 | `largest_order`: 600 TL + 500 TL siparişi olan kişi, eşik 1.000 TL; tam eşik, 1 kuruş altı ve üstü, beş operatör; hiç siparişi olmayan | `total_spent` uyar, `largest_order` uymaz; eşikte 25 gibi; siparişsiz 0 | Kullanıcı kararı |
-| 59 | `cart_count`: 2, 3, 4 ekleme ile eşik 3, beş operatör; hiç eklemeyen; siparişleri de olan kişi; iki dönem türü | 26 gibi; 0; siparişler sayıyı çoğaltmaz | Tartışılıyor |
+| 59 | `cart_count`: 2, 3, 4 ekleme ile eşik 3, beş operatör; hiç eklemeyen; siparişleri de olan kişi; iki dönem türü | 26 gibi; 0; siparişler sayıyı çoğaltmaz | Kullanıcı kararı |
 | 60 | Açıklamalar | "1 Kasım 2025 - 30 Kasım 2025 arasında alışveriş yaptı"; "1 Kasım 2025 veya sonrasında ..."; "30 Kasım 2025 veya öncesinde ..."; "Tüm zamanlarda en yüksek tek sipariş: en az 1.000,00 TL"; "Tüm zamanlarda sepete ekleme sayısı: en az 3 kez" | K2 |
 | 61 | 49'un tablosuna ve mutasyon listesine yeni çiftler | Hepsi denenir, yakalanmayan hata kalmaz | Kullanıcı kararı |
 
