@@ -154,8 +154,15 @@ func clone(g Group) Group {
 		case Group:
 			children[i] = clone(n)
 		case Condition:
-			if cities, ok := n.Value.(Cities); ok {
-				n.Value = slices.Clone(cities)
+			switch value := n.Value.(type) {
+			case Cities:
+				n.Value = slices.Clone(value)
+			case DateRange:
+				n.Value = cloneRange(value)
+			}
+			if n.Dates != nil {
+				dates := cloneRange(*n.Dates)
+				n.Dates = &dates
 			}
 			if n.LastDays != nil {
 				days := *n.LastDays
@@ -166,4 +173,16 @@ func clone(g Group) Group {
 	}
 	g.Children = children
 	return g
+}
+
+func cloneRange(r DateRange) DateRange {
+	return DateRange{From: cloneDate(r.From), To: cloneDate(r.To)}
+}
+
+func cloneDate(d *calendar.Date) *calendar.Date {
+	if d == nil {
+		return nil
+	}
+	day := *d
+	return &day
 }
