@@ -2,3 +2,5 @@ docs/case.md
 .env
 .env.*
 !.env.example
+node_modules/
+web/dist/
