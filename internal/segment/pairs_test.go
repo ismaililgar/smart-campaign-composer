@@ -18,6 +18,7 @@ var everyField = []segment.Field{
 	segment.OrderCount,
 	segment.TotalSpent,
 	segment.Registered,
+	segment.LargestOrder,
 }
 
 var everyOperator = []segment.Operator{
@@ -74,6 +75,11 @@ var allowedPairs = []segment.Condition{
 	cond(segment.CartAdded, segment.NotInDates, sinceNewYear),
 	cond(segment.Purchased, segment.InDates, sinceNewYear),
 	cond(segment.Purchased, segment.NotInDates, sinceNewYear),
+	cond(segment.LargestOrder, segment.Greater, segment.Number(3)),
+	cond(segment.LargestOrder, segment.AtLeast, segment.Number(3)),
+	cond(segment.LargestOrder, segment.Less, segment.Number(3)),
+	cond(segment.LargestOrder, segment.AtMost, segment.Number(3)),
+	cond(segment.LargestOrder, segment.Equal, segment.Number(3)),
 }
 
 // Test 49: a field takes the operators of its table and no other.
