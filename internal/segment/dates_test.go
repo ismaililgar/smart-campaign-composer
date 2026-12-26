@@ -59,3 +59,38 @@ func TestNewRejectsBadDateRanges(t *testing.T) {
 		}
 	}
 }
+
+// dated limits a condition to the orders or cart additions of a date range.
+func dated(c segment.Condition, r segment.DateRange) segment.Condition {
+	c.Dates = &r
+	return c
+}
+
+// Test 56: a date range as the period of a total.
+func TestNewChecksDatePeriods(t *testing.T) {
+	november := dates(firstOfNovember, endOfNovember)
+	for _, f := range []segment.Field{segment.OrderCount, segment.TotalSpent} {
+		total := cond(f, segment.AtLeast, segment.Number(3))
+		if got := violations(t, and(dated(total, november))); got != nil {
+			t.Errorf("%s in November: %q", f, got)
+		}
+		checkInvalid(t, []invalidCase{
+			{"both periods", and(dated(period(f, segment.AtLeast, segment.Number(3), 30), november)), []string{"[0] conflicting_periods"}},
+			{"reversed", and(dated(total, dates(endOfNovember, firstOfNovember))), []string{"[0] invalid_value"}},
+			{"no end", and(dated(total, dates(nil, nil))), []string{"[0] invalid_value"}},
+		})
+	}
+	for _, c := range []segment.Condition{
+		cond(segment.City, segment.In, segment.Cities{"İzmir"}),
+		cond(segment.CartAdded, segment.Ever, nil),
+		cond(segment.CartAdded, segment.InDates, november),
+		cond(segment.Purchased, segment.InLastDays, segment.Number(30)),
+		cond(segment.PurchasedAfterLastCart, segment.Yes, nil),
+		cond(segment.Registered, segment.InLastDays, segment.Number(30)),
+	} {
+		got := violations(t, and(valid, dated(c, november)))
+		if want := []string{"[1] unexpected_period"}; !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", c.Field, got, want)
+		}
+	}
+}
