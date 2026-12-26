@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/segment"
 )
 
@@ -17,16 +18,26 @@ const (
 	emailAllowed = "p.email_permission"
 )
 
-// sqlArgs collects the query parameters. Every value of a rule goes through it,
-// so none becomes part of the SQL text.
-type sqlArgs []any
-
-func (a *sqlArgs) add(value any) string {
-	*a = append(*a, value)
-	return fmt.Sprintf("$%d", len(*a))
+// sqlBuilder writes the condition of one rule, evaluated on the day today.
+type sqlBuilder struct {
+	today calendar.Date
+	args  []any
 }
 
-func groupSQL(g segment.Group, args *sqlArgs) string {
+// arg makes value a query parameter. Every value of a rule goes through it, so
+// none becomes part of the SQL text.
+func (b *sqlBuilder) arg(value any) string {
+	b.args = append(b.args, value)
+	return fmt.Sprintf("$%d", len(b.args))
+}
+
+// since is the start of the period "the last n days": today and the n calendar
+// days before it.
+func (b *sqlBuilder) since(n int) string {
+	return b.arg(b.today.AddDays(-n).Start())
+}
+
+func (b *sqlBuilder) group(g segment.Group) string {
 	if len(g.Children) == 0 {
 		return "TRUE" // only the rule that targets everyone has an empty group
 	}
@@ -34,21 +45,34 @@ func groupSQL(g segment.Group, args *sqlArgs) string {
 	for i, child := range g.Children {
 		switch n := child.(type) {
 		case segment.Group:
-			parts[i] = groupSQL(n, args)
+			parts[i] = b.group(n)
 		case segment.Condition:
-			parts[i] = conditionSQL(n, args)
+			parts[i] = b.condition(n)
 		}
 	}
 	return "(" + strings.Join(parts, " AND ") + ")"
 }
 
-func conditionSQL(c segment.Condition, args *sqlArgs) string {
+func (b *sqlBuilder) condition(c segment.Condition) string {
 	switch c.Field {
 	case segment.City:
-		in := "p.city = ANY(" + args.add([]string(c.Value.(segment.Cities))) + ")"
+		in := "p.city = ANY(" + b.arg([]string(c.Value.(segment.Cities))) + ")"
 		return negateIf(c.Operator == segment.NotIn, in)
+	case segment.CartAdded:
+		return b.lastDays(c, "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id AND c.added_at >= %s)")
+	case segment.Purchased:
+		return b.lastDays(c, "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s)")
+	case segment.Registered:
+		return b.lastDays(c, "p.registered_at >= %s")
 	}
 	return "FALSE"
+}
+
+// lastDays fills happened, a condition on something since a time, for a "did or
+// did not in the last N days" condition.
+func (b *sqlBuilder) lastDays(c segment.Condition, happened string) string {
+	sql := fmt.Sprintf(happened, b.since(int(c.Value.(segment.Number))))
+	return negateIf(c.Operator == segment.NotInLastDays, sql)
 }
 
 func negateIf(negate bool, sql string) string {

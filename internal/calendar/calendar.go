@@ -18,6 +18,11 @@ func Today(now time.Time) Date {
 	return Date{Year: year, Month: month, Day: day}
 }
 
+// AddDays returns the day n days after d, or before it if n is negative.
+func (d Date) AddDays(n int) Date {
+	return Today(d.Start().AddDate(0, 0, n))
+}
+
 // Start returns the first instant of the day in Türkiye.
 func (d Date) Start() time.Time {
 	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, turkey)

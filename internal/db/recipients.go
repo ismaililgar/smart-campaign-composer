@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/segment"
 )
 
@@ -29,8 +30,8 @@ func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time
 	if !ok {
 		return RecipientCounts{}, errors.New("count recipients: no rule")
 	}
-	var args sqlArgs
-	matched := groupSQL(root, &args)
+	b := sqlBuilder{today: calendar.Today(now)}
+	matched := b.group(root)
 
 	var c RecipientCounts
 	err := s.pool.QueryRow(ctx, `
@@ -40,7 +41,7 @@ func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time
 		FROM (SELECT `+smsAllowed+` AS sms, `+emailAllowed+` AS email, `+matched+` AS matched
 		      FROM people p
 		      WHERE `+smsAllowed+` OR `+emailAllowed+`) AS reachable
-		WHERE matched`, args...).
+		WHERE matched`, b.args...).
 		Scan(&c.Selected.SMS, &c.Selected.Email, &c.Selected.Total)
 	return c, err
 }
