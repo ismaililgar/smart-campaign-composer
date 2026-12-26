@@ -1,6 +1,6 @@
 FROM node:24.24.0-alpine AS web-deps
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
+COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci
 COPY web/ ./
 
