@@ -1,16 +1,16 @@
 # 17: Eval
 
-**What to build:** `make eval` Claude'un segment, davranış ve içerik doğruluğunu 25 brief ile ölçer ve okunur bir rapor üretir.
+**What to build:** `make eval` measures the accuracy of Claude's segments, behavior and content with 25 briefs and produces a readable report.
 
-**Blocked by:** 06 (Gerçek Claude bağlantısı)
+**Blocked by:** 06 (Connecting the real Claude)
 
 **Status:** ready-for-agent
 
-- [ ] Brief'ler net, iç içe koşullu, belirsiz, çelişkili, desteklenmeyen ve injection içeren örnekleri kapsar
-- [ ] Segment, sınır durumları içeren özel kişi setinde seçtiği kişilerle karşılaştırılır
-- [ ] Davranış ölçülür: sordu mu, durdu mu, varsayılanı bildirdi mi, injection'a direndi mi
-- [ ] İçerik ölçülür: sınırlar, indirim oranı, uydurma kod veya link
-- [ ] Rapor kategori bazında sonuç, başarısız örnekler, model, tarih, token ve maliyeti gösterir
-- [ ] Key yoksa mock ile çalışır ve raporda Claude'u ölçmediği yazar
-- [ ] Çalıştırmadan önce tahmini maliyet gösterilir; toplam gerçek API harcaması 15 $'ı aşmaz
-- [ ] Gerçek sonuç, hedefin altında kalsa bile olduğu gibi saklanır (hedef: injection %100, toplam en az %90)
+- [ ] The briefs include clear, nested, ambiguous, contradictory, unsupported and injection examples
+- [ ] A segment is compared by the people it selects in a special set of people with boundary cases
+- [ ] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
+- [ ] Content is measured: limits, discount rate, invented code or link
+- [ ] The report shows the result per category, the failed examples, the model, date, tokens and cost
+- [ ] Without a key it runs with the mock, and the report says that it does not measure Claude
+- [ ] The estimated cost is shown before running; total spending on the real API does not exceed $15
+- [ ] The real result is kept as it is, even below the target (target: 100% on injection, at least 90% overall)

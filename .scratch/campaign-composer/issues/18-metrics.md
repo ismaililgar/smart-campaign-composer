@@ -1,13 +1,13 @@
 # 18: Metrics
 
-**What to build:** `/metrics`, tüm worker'ların toplamını Prometheus formatında gösterir.
+**What to build:** `/metrics` shows the total of all workers in Prometheus format.
 
-**Blocked by:** 12 (Hatalar ve retry)
+**Blocked by:** 12 (Errors and retry)
 
 **Status:** ready-for-agent
 
-- [ ] Duruma ve kanala göre mesaj, retry ve 429 toplamları ile kuyruk uzunluğu veritabanından okunur
-- [ ] Toplamlar worker yeniden başlasa da doğru kalır
-- [ ] Provider ve Claude çağrı süreleri görünür
-- [ ] Etiketlerde kişi verisi ve kampanya bazında sınırsız çoğalan değer yoktur
-- [ ] Çıktının Prometheus formatına uyduğu test edilir
+- [ ] The message totals by state and channel, the retry and 429 totals and the queue length are read from the database
+- [ ] The totals stay correct even if a worker restarts
+- [ ] The duration of provider and Claude calls is visible
+- [ ] Labels contain no personal data and no value that grows without limit per campaign
+- [ ] The output is tested to conform to the Prometheus format
