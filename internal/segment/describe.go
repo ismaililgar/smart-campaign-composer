@@ -23,7 +23,10 @@ func (r Rule) Describe() Description {
 }
 
 func describeGroup(g Group) Description {
-	var d Description
+	d := Description{Text: "Tümü sağlanmalı"}
+	if g.Connective == Or {
+		d.Text = "En az biri sağlanmalı"
+	}
 	for _, child := range g.Children {
 		switch n := child.(type) {
 		case Group:
