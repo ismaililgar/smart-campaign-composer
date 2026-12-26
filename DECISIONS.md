@@ -394,3 +394,10 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Keeping totals per person in advance. It would speed up heavy rules but adds data to keep in sync, which 5,000 people do not call for.
 - **Limitation:** With hundreds of thousands of people, heavy rules would need such totals or a count that runs in the background.
 - **User steered:** The user asked whether scalability, security and handover were really being considered; the scale had not been measured until then. The AI measured and proposed the choice, the user approved.
+
+## Fewer rounds: tried proposals, gaps up front, a draft for the next ticket
+
+- **Choice:** Proposals are tried before they are presented; a design comes with its list of gaps; questions are asked together, each with a proposed answer. While the subagent works on ticket N, the main session may draft N+1. The full rule: `CLAUDE.md`, "How a ticket is carried out".
+- **Why:** The session records of 2026-12-26 showed about 3.5 hours of the user reading, deciding and writing, against about 2 hours of subagents writing code; the two overlapped for only 20 minutes. Part of the user's time went into extra rounds opened by incomplete or changing AI proposals: the fields of the segment rule, and two withdrawn proposals for `segment.New`.
+- **Alternative:** Starting the next ticket in full while the current one is under review. Findings of the review could then invalidate finished work.
+- **User steered:** The user asked what takes most of our time. The AI proposed the four measures. The user accepted the first three and limited the fourth: only a draft (list of gaps and questions, no code), not presented before the review of N is closed, updated with the findings of N, then presented.

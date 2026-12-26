@@ -70,9 +70,21 @@ The main session manages, a subagent writes the code, the user approves every ti
 4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
 5. **Presentation:** The main session shares the result openly: what was done, the commit range, the changed files, the test output, how to try it, what was found and fixed in review, the decisions made and the remaining doubts.
 6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`.
-7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session; the user runs `/clear` and pastes the prompt.
+7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session, apart from its draft (see below); the user runs `/clear` and pastes the prompt.
    - The handoff holds only what is not written elsewhere in the repository: open decisions, points that affect the next ticket, methods that worked. Decisions and the review record are not repeated.
    - A new main session starts by reading the `## Handoff` section of the previous ticket.
+
+**Proposals and questions to the user:**
+
+- A proposal is tried before it is presented. If it could not be tried, the presentation says so.
+- A design comes with its list of gaps: what it does not support, which cases are left out, and which decisions are expected from the user. The aim is to close the scope in one round.
+- Questions are asked together, each with a proposed answer.
+
+**Draft for the next ticket:** While the subagent works on ticket N, the main session may prepare a draft for N+1.
+
+- The draft holds only the list of gaps and the questions with their proposed answers. No code and no tests.
+- It is not presented to the user before the review of N is closed.
+- Once N is closed, the draft is updated with the findings of N and then presented.
 
 **README:** Every ticket updates `README.md` in the same work: what works now, how to try it, and the known limitations it adds or removes.
 
