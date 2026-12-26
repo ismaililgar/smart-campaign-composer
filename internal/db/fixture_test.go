@@ -48,7 +48,7 @@ func newFixture(t *testing.T, people ...customer) fixture {
 	t.Helper()
 	pool := dbtest.New(t)
 	setup(t, pool)
-	f := fixture{pool: pool, store: db.NewStore(pool)}
+	f := fixture{pool: pool, store: db.NewStore(asApp(t, pool))}
 	f.only(t, people...)
 	return f
 }
