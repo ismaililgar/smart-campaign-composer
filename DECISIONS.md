@@ -321,9 +321,11 @@ Kararın nasıl alındığı "Kullanıcı ..." satırındadır: **AI önerisini 
 - **Son N gün:** Türkiye takvimine göre bugün ve önceki N gün; tam N. gün saatinden bağımsız dahildir. Alternatif olan N × 24 saatte aynı kişi gün içinde segmente girip çıkardı.
 - **Olumsuz koşullar:** Hiç alışveriş yapmamış kişi "son N günde alışveriş yapmadı"ya uyar. Sepete hiç eklememiş kişi "son sepete eklemeden sonra alışveriş yapmadı"ya uymaz; uysaydı "sepete ekleyip almayan" segmentine sepeti hiç olmayanlar girerdi.
 - **Sipariş sayısı ve toplam harcama:** İsteğe bağlı "son N gün" dönemi alır. Dönem yoksa tüm zamanlar sayılır ve ekranda böyle yazar.
+- **Zamansız sepet koşulu:** Sepete "daha önce" veya "hiç" ekleme ayrı operatörlerdir (`ever`, `never`). Gün verilmemiş "son N gün" koşulu reddedilir; unutulan zaman sessizce tüm zamanlara dönüşmez. Siparişte aynı ihtiyacı sipariş sayısı karşılar.
 - **Kayıt tarihi:** Hem kesin tarihle hem "son N gün" ile verilebilir.
 - **Sınırlar:** İç içe en fazla 3 grup (koşullar seviye sayılmaz), 1-3650 gün, en fazla 1 milyon sipariş ve 100 milyon TL, 2000-2100 arası tarih.
 - **Kullanıcı yön verdi:** AI sipariş sayısı ve harcamayı yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sorarak eksiği ortaya çıkardı; isteğe bağlı dönemi AI önerdi.
+- **Kullanıcı incelemede eksik buldu:** Sepet koşulunun zamansız gelirse ne olacağını sordu; AI'ın tasarımında "daha önce" ve "hiç" sepete eklemenin karşılığı yoktu. `ever` ve `never` operatörlerini AI önerdi, kullanıcı onayladı (`1c6266e..54ab4d2`).
 
 ## Herkesi kapsayan kural sonuçtan tanınır
 
