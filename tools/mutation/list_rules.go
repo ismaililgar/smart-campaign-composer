@@ -22,6 +22,11 @@ var listedRules = []mutant{
 	{"the number of days is shared", ruleFile, "n.LastDays = &days", "_ = days"},
 	{"the date period is shared", ruleFile, "n.Dates = &dates", "_ = dates"},
 	{"the ends of a range are shared", ruleFile, "return DateRange{From: cloneDate(r.From), To: cloneDate(r.To)}", "return r"},
+	{"the first day of a range is shared", ruleFile, "From: cloneDate(r.From)", "From: r.From"},
+	{"the last day of a range is shared", ruleFile, "To: cloneDate(r.To)", "To: r.To"},
+	{"the children of the root are shared", ruleFile, "g.Children = children", "_ = children"},
+	{"the children of a nested group are shared", ruleFile, "children[i] = clone(n)", "children[i] = n"},
+	{"a pointer added to a condition is not copied", ruleFile, "\tDates    *DateRange\n}", "\tDates    *DateRange\n\tExtra    *int\n}"},
 
 	// Description.
 	{"a range is described backwards", describeFile, `dayName(*r.From) + " - " + dayName(*r.To)`, `dayName(*r.To) + " - " + dayName(*r.From)`},
