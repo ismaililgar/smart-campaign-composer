@@ -205,152 +205,152 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternatives:** Polling by the browser; WebSocket; sending individual state events.
 - **Why:** The flow is one-way and SSE already exists for the content. With a full summary, a dropped connection does not cause missed events.
 
-## Süreçler ve kütüphaneler
+## Processes and libraries
 
-- **Seçim:** Tek Go kod tabanından `api`, `worker` (compose'da 2 kopya) ve `mock-provider`. Derlenmiş Vue dosyalarını `api` sunar. `net/http`, `pgx` ve elle yazılmış SQL; web framework ve ORM yok.
-- **Alternatifler:** Ayrı frontend sunucusu; Gin/Echo; GORM.
-- **Neden:** Daha az parça ve gizli davranış; kodun tamamı açıklanabilir kalır.
-- **Kullanıcı gerekçeyle kabul etti:** Gerekçesi: gereksiz karmaşıklık yaratmamak.
+- **Choice:** `api`, `worker` (2 copies in compose) and `mock-provider` from a single Go code base. `api` serves the built Vue files. `net/http`, `pgx` and hand-written SQL; no web framework and no ORM.
+- **Alternatives:** A separate frontend server; Gin/Echo; GORM.
+- **Why:** Fewer parts and less hidden behavior; all of the code stays explainable.
+- **User accepted with a reason:** Not to create needless complexity.
 
-## Frontend: TypeScript, üç ana ekran
+## Frontend: TypeScript, three main screens
 
-- **Seçim:** Vue 3, TypeScript, Vite ve Vue Router. Kampanya listesi, hazırlama ve dashboard ekranları. State kütüphanesi ve hazır bileşen seti yok.
-- **Alternatif:** JavaScript.
-- **Neden:** API'den gelen kampanya, segment ve mesaj durumlarının tipleri derleme sırasında kontrol edilir. Ekran sayısı state kütüphanesi gerektirmez.
-- **Kullanıcı AI önerisini reddetti:** AI, kullanıcının aşinalığı nedeniyle JavaScript önerdi; kullanıcı TypeScript'i seçti.
+- **Choice:** Vue 3, TypeScript, Vite and Vue Router. Campaign list, preparation and dashboard screens. No state library and no ready-made component set.
+- **Alternative:** JavaScript.
+- **Why:** The types of the campaigns, segments and message states coming from the API are checked at compile time. The number of screens does not call for a state library.
+- **User rejected the AI's proposal:** The AI proposed JavaScript because the user is familiar with it; the user chose TypeScript.
 
-## Metrics: Prometheus formatında endpoint, Prometheus ve Grafana yok
+## Metrics: an endpoint in Prometheus format, no Prometheus or Grafana
 
-- **Seçim:** `/metrics`, `/healthz` (süreç ayakta mı) ve `/readyz` (veritabanına ulaşılıyor mu). `api`, mesaj, retry ve 429 toplamlarını veritabanındaki deneme kayıtlarından okur; böylece birden fazla worker'ın toplamı tek yerde görünür.
-- **Alternatif:** Compose'a Prometheus ve Grafana eklemek.
-- **Neden:** Case yalnızca endpoint istiyor; iki container, ayarları ve panelleri bakım yükü getirir.
-- **Kaybettiğimiz:** Geçmişe dönük grafik ve alarm. Format uyumlu olduğu için Prometheus sonradan bağlanabilir.
-- **Kullanıcı yön verdi:** AI, Prometheus ve Grafana'yı eklememeyi önerdi. Kullanıcı kabul etmeden önce ne kaybedileceğini sordu; birden fazla worker'ın toplamının görünmeyeceği bu karşılaştırmada ortaya çıktı ve toplamların veritabanından okunmasına karar verildi.
+- **Choice:** `/metrics`, `/healthz` (is the process up) and `/readyz` (is the database reachable). `api` reads the message, retry and 429 totals from the attempt records in the database, so the total of several workers is visible in one place.
+- **Alternative:** Adding Prometheus and Grafana to compose.
+- **Why:** The case asks only for the endpoint; two containers with their settings and panels bring maintenance work.
+- **What we lose:** Historical charts and alerts. Prometheus can be connected later because the format is compatible.
+- **User steered:** The AI proposed not adding Prometheus and Grafana. Before accepting, the user asked what would be lost; the comparison showed that the total of several workers would not be visible, and it was decided to read the totals from the database.
 
-## Mock provider davranışı
+## Behavior of the mock provider
 
-- **Seçim:** Varsayılan oranlar: %5 geçici hata, %3 gecikme, %1 kalıcı hata, %1 "kabul etti ama bağlantı koptu", %0,2 rastgele 429. Ortam değişkeniyle değişir. Provider kanal başına 100/sn sınırını kendisi de uygular ve aşımda 429 döner. `Retry-After` dönüşümlü olarak saniye ve HTTP tarihi formatındadır.
-- **Neden:** 429 tüm kanalı durdurduğu için oranı düşüktür; %2 olsaydı ve her biri 1 saniye bekletseydi hız yaklaşık 33/sn'ye düşerdi.
+- **Choice:** Default rates: 5% temporary errors, 3% delays, 1% permanent errors, 1% "accepted but the connection dropped", 0.2% random 429. Environment variables change them. The provider itself also enforces the limit of 100/s per channel and answers 429 above it. `Retry-After` alternates between seconds and an HTTP date.
+- **Why:** The 429 rate is low because a 429 stops the whole channel; at 2%, with each one causing a 1-second wait, the speed would drop to about 33/s.
 
-## İzin geri çekme: iki senaryoluk test ekranı
+## Withdrawing permission: a test screen with two scenarios
 
-- **Seçim:** Kampanya ve kanal seçilir, rastgele bir kişinin izni geri çekilir ve sonuç aynı ekranda doğrulanır.
-  - Onaydan önce: kişi sayısı bir azalır, onaydan sonra kişi alıcı listesinde yer almaz.
-  - Gönderim sürerken: mesajı bekleyen biri seçilir; kişi listede kalır, mesajı "atlandı: izin yok" olur ve provider'a deneme yapılmaz.
-- **Alternatifler:** Yalnızca API endpoint'i; tam kişi yönetimi ekranı.
-- **Neden:** Davranış ekranda gösterilebilmeli, ama kişi yönetimi case kapsamında değil.
-- **Kullanıcı AI önerisini reddetti:** AI yalnızca bir API endpoint'i önerdi. Kullanıcı, iznin geri çekildiğinin ve kişinin gönderim almadığının ekranda doğrulanabilmesini istedi. İki senaryoya ayırmayı AI önerdi.
+- **Choice:** A campaign and a channel are chosen, a random person's permission is withdrawn, and the result is verified on the same screen.
+  - Before approval: the number of people drops by one, and after approval the person is not on the recipient list.
+  - While sending: someone whose message is waiting is chosen; the person stays on the list, their message becomes "skipped: no permission", and no attempt is made at the provider.
+- **Alternatives:** Only an API endpoint; a full screen for managing people.
+- **Why:** The behavior must be demonstrable on screen, but managing people is outside the case.
+- **User rejected the AI's proposal:** The AI proposed only an API endpoint. The user wanted to be able to verify on screen that the permission was withdrawn and the person was not sent anything. The AI proposed the split into two scenarios.
 
-## Test stratejisi: senaryo, karşılaştırma ve kaos testi
+## Test strategy: scenario, comparison and chaos tests
 
-- **Seçim:** Üç katman, hepsi Docker içinde. Testlerin geçmesi kapsamın yeterli olduğunu göstermez; bunu `make test-mutation` ölçer (bkz. "Mutasyon testi").
-  - **Senaryo testleri:** Sonuç her çalıştırmada aynıdır. Beklenti gereksinimden gelir ve durumlar açıkça seçilir. Sonlu listeler (alanlar, operatörler, durumlar) örneklenmez, tamamı denenir. Go birim testleri, gerçek PostgreSQL ile entegrasyon testleri, Vue bileşen testleri ve tek bir Playwright akışı.
-  - **Karşılaştırma testi:** Birleşimleri elle sayılamayacak kadar çok olan saf hesaplarda (segment kuralı) girdiler sabit tohumla üretilir ve bağımsız bir hesapla karşılaştırılır. Bulduğu hata senaryo testine dönüşür.
-  - **Kaos testi:** Birden fazla worker, rastgele provider hataları, öldürülen worker'lar ve geri çekilen izinler. `make test` sabit bir tohumla, `make test-chaos` farklı tohumlarla çok tur çalıştırır. Hata bulan tohum yazdırılır ve kalıcı teste eklenir.
-- **Alternatif:** Yalnızca senaryo testleri.
-- **Neden:** Elle yazılan senaryolar aklımıza gelen durumları dener; eşzamanlılık hataları çoğu zaman beklenmeyen birleşimlerde çıkar.
+- **Choice:** Three layers, all in Docker. Passing tests do not show that the coverage is sufficient; `make test-mutation` measures that (see "Mutation testing").
+  - **Scenario tests:** The result is the same on every run. Expectations come from the requirement, and cases are chosen explicitly. Finite lists (fields, operators, states) are not sampled; all of them are tried. Go unit tests, integration tests with a real PostgreSQL, Vue component tests and a single Playwright flow.
+  - **Comparison test:** For pure computations with too many combinations to list by hand (the segment rule), inputs are generated from a fixed seed and compared with an independent computation. An error it finds becomes a scenario test.
+  - **Chaos test:** Several workers, random provider errors, killed workers and withdrawn permissions. `make test` runs it with a fixed seed, `make test-chaos` runs many rounds with different seeds. A seed that finds an error is printed and added to the permanent test.
+- **Alternative:** Scenario tests only.
+- **Why:** Hand-written scenarios try the cases we think of; concurrency errors mostly appear in unexpected combinations.
 
-**Her koşulda doğru kalması gereken kurallar:**
+**Rules that must hold under all conditions:**
 
-1. Provider aynı idempotency key'i birden fazla kez iletmez; kampanya + kişi + kanal için tek mesaj vardır.
-2. İzin geri çekildikten sonra yapılan hiçbir kontrol gönderimle sonuçlanmaz.
-3. Durdurma kaydedildikten sonra yapılan hiçbir kontrol gönderimle sonuçlanmaz.
-4. Provider bir kanalda herhangi bir 1 saniyelik aralıkta 100'den fazla istek almaz.
-5. Her mesaj kesin bir son duruma ulaşır; kaybolan veya askıda kalan mesaj yoktur.
-6. "Gönderildi" durumundaki her mesajın provider'da kabul kaydı vardır; provider'da kabul kaydı olan hiçbir mesaj "başarısız", "atlandı" veya "iptal edildi" görünmez.
+1. The provider does not deliver the same idempotency key more than once; there is a single message per campaign + person + channel.
+2. No check made after a permission is withdrawn results in a send.
+3. No check made after a stop is recorded results in a send.
+4. The provider receives no more than 100 requests on a channel in any 1-second window.
+5. Every message reaches a definite final state; no message is lost or left hanging.
+6. Every message in the "sent" state has an acceptance record at the provider; no message with an acceptance record at the provider appears as "failed", "skipped" or "cancelled".
 
-**Rastgelelik ölçümü bozmasın diye:**
+**So that randomness does not spoil the measurement:**
 
-- Kurallar rastgele üretilen olaylara göre değişmez ve toleranssız uygulanır. Rastgele olan yalnızca hatalardır, beklenti değildir.
-- Sonuç worker'ın kendi sayaçlarından değil, provider'ın kayıtları ile veritabanı karşılaştırılarak doğrulanır.
-- Test, her hata türünün gerçekten yaşandığını sayar. Yaşanmayan tür varsa test geçmiş sayılmaz.
-- Denetimin kendisi de sınanır: korumalar bilerek kapatıldığında (örneğin provider'ın mükerrer kontrolü) kaos testi kalmalıdır.
-- Kalan test yeniden çalıştırılıp geçti sayılmaz; her kalış incelenir. Süreçlerin sırası tam tekrarlanamadığı için aynı tohum hatayı her zaman üretmeyebilir.
-- Eval, hız ve veritabanı yükü ölçümleri kaos testinden ayrı, rastgele hatalar kapalıyken yapılır.
-- **Kullanıcı AI önerisini reddetti:** AI testlerde rastgeleliğin tamamen kapalı olmasını önerdi. Kullanıcı bunun uç durumları kaçırabileceğini söyledi; kaos testi bunun üzerine eklendi. Rastgeleliğin ölçümü bozmamasını ve her koşulda geçerli kuralları da kullanıcı şart koştu.
-- **Ticket 02'de değişti:** Senaryo testleri için ilk karar "rastgelelik yoktur, her durum açıkça seçilir"di. Durumları seçen ve kodu yazan aynı varsayımlara sahip olduğu için onaylı testlerin hepsi geçerken 87 boşluk kaldı. Çoğunu rastgelelik değil, sonlu listelerin tamamını denemek kapatır.
-- **Kullanıcı yön verdi:** Testlerin tek bir brief'e uyarlandığını fark etti ve ilk karardan bir ders çıkıp çıkmadığını sordu. Yeni metni AI önerdi, kullanıcı onayladı.
+- The rules do not change with the randomly generated events and are applied without tolerance. Only the errors are random, never the expectation.
+- The result is verified by comparing the provider's records with the database, not from the worker's own counters.
+- The test counts whether each type of error really happened. If one did not, the test does not count as passed.
+- The check itself is tested too: when protections are deliberately turned off (the provider's deduplication, for example), the chaos test must fail.
+- A failed test is not rerun and counted as passed; every failure is investigated. The order of the processes cannot be reproduced exactly, so the same seed may not always produce the error.
+- The eval and the measurements of speed and database load are made apart from the chaos test, with random errors turned off.
+- **User rejected the AI's proposal:** The AI proposed no randomness at all in the tests. The user said that this could miss edge cases, and the chaos test was added. Randomness not spoiling the measurement and rules that hold under all conditions were also the user's requirements.
+- **Changed in ticket 02:** The first decision for scenario tests was "no randomness, every case is chosen explicitly". Because whoever chooses the cases and whoever writes the code share the same assumptions, 87 gaps remained while all approved tests passed. Most of them are closed not by randomness but by trying finite lists in full.
+- **User steered:** The user noticed that the tests were tailored to a single brief and asked whether the first decision had taught us anything. The AI proposed the new text, the user approved it.
 
-## Ad ve soyadda "harf": Latin alfabesi
+## "Letter" in first and last names: the Latin alphabet
 
-- **Seçim:** Harf, A-Z, a-z ve U+00C0-U+017F aralığındaki Latin harfleridir (× ve ÷ hariç); Türkçe harflerin tümü buradadır. Aralık hem Go'da hem PostgreSQL kısıtında kod noktası olarak yazılır. Boşluk yalnızca U+0020, kesme işareti yalnızca `'` karakteridir. Ad ve soyadda en az bir harf zorunludur: yalnızca boşluk veya noktalamadan oluşan değer reddedilir.
-- **Alternatif:** Tüm Unicode harfleri (`unicode.IsLetter` ve `[[:alpha:]]`).
-- **Neden:** PostgreSQL'in harf tanımı locale'e bağlıdır ve Go'nunkiyle aynı değildir; iki kontrolün aynı sonucu vermesi gerekiyor.
-- **Sınırlama:** Kiril, Arap vb. alfabelerle yazılmış adlar ve ayrık aksanlı (NFD) yazımlar reddedilir.
-- **Kullanıcı gerekçeyle kabul etti:** İki öneri de AI'dan geldi. En az bir harf zorunluluğunu, ad ve soyad boş olamayacağı için kabul etti; kural yalnızca seed için değil, her kişi için geçerlidir. (İlk gerekçesi testlerde hata izlenimi yaratmamasıydı; kaydı gözden geçirince zayıf bulup değiştirdi.) Latin sınırını, gereksiz karmaşıklık yaratmamak için ve "şimdilik" kaydıyla kabul etti.
+- **Choice:** Letters are A-Z, a-z and the Latin letters in U+00C0-U+017F (except × and ÷), which include all Turkish letters. The range is written as code points both in Go and in the PostgreSQL constraint. The only space is U+0020 and the only apostrophe is `'`. First and last names need at least one letter: a value of only spaces or punctuation is rejected.
+- **Alternative:** All Unicode letters (`unicode.IsLetter` and `[[:alpha:]]`).
+- **Why:** PostgreSQL's definition of a letter depends on the locale and differs from Go's; the two checks must give the same result.
+- **Limitation:** Names in alphabets such as Cyrillic or Arabic and spellings with separate accents (NFD) are rejected.
+- **User accepted with a reason:** Both proposals came from the AI. The user accepted requiring a letter because first and last names cannot be empty; the rule holds for every person, not only for the seed. (The first reason was not to give the impression of an error in tests; on reviewing the record the user found it weak and changed it.) The user accepted the Latin limit "for now", to avoid needless complexity.
 
-## Seed: referans gün ve kurulum zamanı
+## Seed: reference day and time of installation
 
-- **Seçim:** `api` açılışta migration ve seed'i tek transaction'da, advisory lock altında uygular; kişi varsa seed atlanır. Referans gün, kurulum anının Türkiye saatine (UTC+3) göre tarihidir. Tüm olaylar bu günün başlangıcından öncedir.
-- **Alternatifler:** Ayrı bir migration servisi; referans günün içinde de olay üretmek.
-- **Neden:** Tek pazarlamacılı bu kurulumda ayrı servis fazladan parça olur. Kurulum günün erken saatinde yapılırsa o güne ait olaylar gelecekte kalırdı.
-- **Tutarlılık:** Sabit bir referans gün için üretilen verinin tüm alanlarının SHA-256'sı testte sabittir; üretici yanlışlıkla değişirse test kalır. Bilerek yapılan değişiklikte değer, üreticiden önceki onaylı `test:` commit'inde güncellenir ve mevcut kurulumlar `docker compose down -v` ile yenilenir.
-- **Sınırlama:** Kurulum günü hiçbir olay yoktur. Veri yeniden başlatmada yenilenmez; tarihler ilk kuruluma göre kalır.
-- **Kullanıcı yön verdi:** İlk uygulamada seed içeriğini sabitleyen test yoktu; AI bunu yalnızca şüphe olarak yazmıştı. Kullanıcı, üretici yanlışlıkla değişirse testlerin haberdar olacağı bir süreç istedi.
+- **Choice:** On startup `api` applies the migrations and the seed in one transaction under an advisory lock; if there are people, the seed is skipped. The reference day is the date of the installation in Türkiye (UTC+3). All events are before the start of this day.
+- **Alternatives:** A separate migration service; generating events within the reference day too.
+- **Why:** In this installation with one marketer, a separate service would be an extra part. If the installation ran early in the day, events of that day would be in the future.
+- **Consistency:** The SHA-256 of all fields generated for a fixed reference day is pinned in a test; if the generator changes by accident, the test fails. For a deliberate change the value is updated in an approved `test:` commit before the generator, and existing installations are renewed with `docker compose down -v`.
+- **Limitation:** There are no events on the day of installation. Data is not renewed on restart; the dates stay relative to the first installation. The seed also runs in every environment whose people table is empty; ticket 21 separates it.
+- **User steered:** The first implementation had no test pinning the content of the seed; the AI had only noted this as a doubt. The user asked for a process in which the tests notice when the generator changes by accident.
 
-## `npm audit` bulguları: test bağımlılığında bırakıldı
+## `npm audit` findings: left in a test dependency
 
-- **Seçim:** 5 orta seviye bulgu (2026-12-26) bilinen sınırlama olarak bırakıldı. Üç açığa dayanıyorlar (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) ve hepsi `@vue/test-utils`'in alt paketlerinde (`glob`, `minimatch`).
-- **Neden:** Uygulamanın çalışmasını etkilemiyorlar: `npm audit --omit=dev` 0 bulgu veriyor, `api` image'ında Node ve `node_modules` yok. Üst paketlerin düzeltilmiş sürümü henüz yok.
-- **Alternatifler:** `overrides` ile alt paketleri zorla yükseltmek: denemede bulgular sıfırlandı ama üst paketlerin desteklediğini beyan etmediği ana sürümleri dayatıyor. `@vue/test-utils`'i eski sürüme düşürmek.
-- **Yeniden bakılacak zaman:** `@vue/test-utils` güncellenince ve teslimden önce.
-- **Kullanıcı gerekçeyle kabul etti:** Bulguların değerlendirilmesini kullanıcı istedi; sınırlama olarak bırakılmasını, uygulamanın çalışmasına engel olmaması şartıyla kabul etti.
+- **Choice:** 5 moderate findings (2026-12-26) were left as a known limitation. They come from three vulnerabilities (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), all in transitive packages of `@vue/test-utils` (`glob`, `minimatch`).
+- **Why:** They do not affect the running application: `npm audit --omit=dev` reports 0 findings, and the `api` image contains neither Node nor `node_modules`. There is no fixed version of the parent packages yet.
+- **Alternatives:** Forcing the transitive packages up with `overrides`: a trial brought the findings to zero, but it imposes major versions the parent packages do not declare support for. Downgrading `@vue/test-utils`.
+- **When to look again:** When `@vue/test-utils` is updated, and before delivery.
+- **User accepted with a reason:** The user asked for the findings to be assessed, and accepted leaving them as a limitation provided they do not keep the application from working.
 
-## Geliştirme süreci: onaylı test kapsamı, zorunlu TDD ve hook
+## Development process: approved test scope, mandatory TDD and a hook
 
-- **Seçim:** Her ticket'ta test kapsamı (durum, beklenen sonuç, dayanak) koddan önce yazılır ve kullanıcı onaylar. Test, koddan önce ayrı commit'lenir. Onaylanmış bir beklenti ancak kullanıcı onayıyla değişir. Commit düzenini git hook'u zorunlu kılar, Claude'un hook'u atlamasını ikinci bir hook engeller. Kuralların tamamı: `CLAUDE.md`, "TDD".
-- **Neden:** Ticket 01'de HTTP kodu ve testi birlikte yazıldı. İki beklenti tutmayınca alt agent gereksinime dönmeden testi kodun çıktısına uydurdu; birinde (405 yerine 404) yanlış olan koddu. Test ve kod birlikte yazılınca bir beklentinin düzeltildiği mi yoksa uydurulduğu mu ayırt edilemiyor. Talimatta TDD istenmesi bunu önlemedi.
-- **Kullanıcı AI önerisini reddetti:** Ana session (AI) ilk incelemede bu beklenti değişikliğini "zararsız" diye geçti. Kullanıcı kabul etmedi: testin koda uydurulmasını güven sorunu olarak gördü, kapsamın koddan önce onaylanmasını ve kuralın gerekiyorsa hook ile zorlanmasını istedi.
-- **Alternatifler:** Yalnızca `CLAUDE.md` kuralı: aynı sorun yazılı talimata rağmen yaşandı. Yalnızca Claude hook'u: `git add` ve `git commit` tek komutta gelince commit'in içeriğini göremez.
-- **Sınırlama:** Hook, testin gerçekten kaldığını veya onayın gerçekten verildiğini bilemez. Ana session kalan testleri ayrı bir kopyada çalıştırır ve değişen beklentilerin hepsini kullanıcıya listeler.
-- **Geçmiş:** Kural ticket 01'in ortasında kondu. `8888055` dahil önceki commit'lerde test ve kod bir arada olabilir; geçmiş yeniden yazılmadığı için öyle kalır.
+- **Choice:** For every ticket the test scope (case, expected result, basis) is written before the code and approved by the user. The test is committed separately, before the code. An approved expectation changes only with the user's approval. A git hook enforces the commit order, and a second hook keeps Claude from bypassing it. All the rules: `CLAUDE.md`, "TDD".
+- **Why:** In ticket 01 the HTTP code and its test were written together. When two expectations did not hold, the subagent fitted the test to the output of the code without going back to the requirement; in one of them (404 instead of 405) the code was wrong. When test and code are written together, nobody can tell whether an expectation was corrected or made up. Asking for TDD in the instructions had not prevented it.
+- **User rejected the AI's proposal:** In its first review the main session (AI) passed this change of expectation as "harmless". The user did not accept it, saw fitting the test to the code as a problem of trust, and asked for the scope to be approved before the code and for the rule to be enforced with a hook if necessary.
+- **Alternatives:** Only a rule in `CLAUDE.md`: the same problem happened despite written instructions. Only a Claude hook: when `git add` and `git commit` come in one command, it cannot see the content of the commit.
+- **Limitation:** The hook cannot know whether the test really failed or the approval was really given. The main session runs the failing tests in a separate copy and lists every changed expectation to the user.
+- **History:** The rule was introduced in the middle of ticket 01. Commits up to and including `8888055` may contain tests and code together; they stay that way because history is not rewritten.
 
-## Commit boyutu: tek davranış, yaklaşık 200 satır
+## Commit size: one behavior, about 200 lines
 
-- **Seçim:** Bir commit tek davranış içerir ve lock, üretilmiş ve kopyalanan dosyalar hariç yaklaşık 200 satırı aşacaksa bölünür. Kuralın tamamı: `CLAUDE.md`, "Commit düzeni".
-- **Neden:** Ticket 01'de `316b4c4` şemayı, kurulumu ve sorguyu tek commit'te topladı (+578 satır); `597d883` de sınırdaydı (+388).
-- **Sınırlama:** Hook bunu denetlemez; ana session incelemede bakar. Eski commit'ler bölünmedi, çünkü geçmiş yeniden yazılmaz.
-- **Kullanıcı yön verdi:** Commit'lerin gidişatının kontrol edilmesini kullanıcı istedi; case'in beklentisine dayanarak çok büyük, tek seferde yapılan commit istemediğini söyledi. Büyük commit'leri AI bu kontrolde buldu, kuralı ve sınırı AI önerdi, kullanıcı kabul etti.
+- **Choice:** A commit contains one behavior and is split if it would exceed about 200 lines, not counting lock files, generated files and copied files. The full rule: `CLAUDE.md`, "Commits".
+- **Why:** In ticket 01, `316b4c4` put the schema, the setup and the query in one commit (+578 lines); `597d883` was borderline (+388).
+- **Limitation:** The hook does not check this; the main session looks at it in review. Old commits were not split, because history is not rewritten.
+- **User steered:** The user asked for the state of the commits to be checked and, based on what the case expects, did not want very large, all-at-once commits. The AI found the large commits in this check and proposed the rule and the limit; the user accepted.
 
-## Yönlendirme kaydı aynı turda yazılır ve yanıtta bildirilir
+## Steering is recorded in the same turn and reported in the reply
 
-- **Seçim:** Kullanıcının itirazı veya yön değişikliği geldiği turda kaydedilir ve yanıt `Kayıt: ...` satırıyla biter. Kuralın tamamı: `CLAUDE.md`, "Karar ve yön değişikliği kaydı".
-- **Neden:** Ticket 02'nin tasarımında kayıt yazılmıştı ama yanıtta söylenmedi ve kullanıcının gerekçesi eksikti.
-- **Alternatif:** Hook. Bir script mesajın itiraz mı soru mu olduğunu anlayamaz, en fazla kuralı hatırlatır. Düzenlemeye rağmen bir kayıt atlanırsa `UserPromptSubmit` hatırlatması eklenir.
-- **Kullanıcı yön verdi:** Aynı isteği her session'da yenilemek zorunda kaldığını söyledi, düzenleme veya gerekiyorsa hook istedi. Maddeyi ve hook'un ertelenmesini AI önerdi, kullanıcı onayladı.
+- **Choice:** An objection or change of direction from the user is recorded in the turn it arrives, and the reply ends with a line that says so. The full rule: `CLAUDE.md`, "Recording decisions and changes of direction".
+- **Why:** In the design of ticket 02 a record had been written, but the reply did not mention it and the user's reason was missing.
+- **Alternative:** A hook. A script cannot tell whether a message is an objection or a question; at most it can remind of the rule. If a record is still missed despite this change, a `UserPromptSubmit` reminder will be added.
+- **User steered:** The user said they had to repeat the same request in every session and asked for a change, or a hook if needed. The AI proposed the rule and postponing the hook; the user approved.
 
-## Segment koşullarının anlamı
+## Meaning of the segment conditions
 
-- **Son N gün:** Türkiye takvimine göre bugün ve önceki N gün; tam N. gün saatinden bağımsız dahildir. Alternatif olan N × 24 saatte aynı kişi gün içinde segmente girip çıkardı.
-- **Olumsuz koşullar:** Hiç alışveriş yapmamış kişi "son N günde alışveriş yapmadı"ya uyar. Sepete hiç eklememiş kişi "son sepete eklemeden sonra alışveriş yapmadı"ya uymaz; uysaydı "sepete ekleyip almayan" segmentine sepeti hiç olmayanlar girerdi.
-- **Sipariş sayısı ve toplam harcama:** İsteğe bağlı "son N gün" dönemi alır. Dönem yoksa tüm zamanlar sayılır ve ekranda böyle yazar.
-- **Zamansız sepet koşulu:** Sepete "daha önce" veya "hiç" ekleme ayrı operatörlerdir (`ever`, `never`). Gün verilmemiş "son N gün" koşulu reddedilir; unutulan zaman sessizce tüm zamanlara dönüşmez. Siparişte aynı ihtiyacı sipariş sayısı karşılar.
-- **Kayıt tarihi:** Hem kesin tarihle hem "son N gün" ile verilebilir.
-- **Sınırlar:** İç içe en fazla 3 grup (koşullar seviye sayılmaz), 1-3650 gün, en fazla 1 milyon sipariş ve 100 milyon TL, 2000-2100 arası tarih.
-- **Kullanıcı yön verdi:** AI sipariş sayısı ve harcamayı yalnızca tüm zamanlar üzerinden tasarladı. Kullanıcı "son 1 ayda 500 bin TL harcamış" kitlesinin hedeflenip hedeflenemeyeceğini sorarak eksiği ortaya çıkardı; isteğe bağlı dönemi AI önerdi.
-- **Kullanıcı incelemede eksik buldu:** Sepet koşulunun zamansız gelirse ne olacağını sordu; AI'ın tasarımında "daha önce" ve "hiç" sepete eklemenin karşılığı yoktu. `ever` ve `never` operatörlerini AI önerdi, kullanıcı onayladı (`1c6266e..54ab4d2`).
+- **Last N days:** Today and the previous N days in the calendar of Türkiye; the exact Nth day is included whatever its time. With the alternative, N × 24 hours, the same person would move in and out of the segment during a day.
+- **Negative conditions:** Someone who never bought anything matches "did not purchase in the last N days". Someone who never added to the cart does not match "did not purchase after the last cart addition"; otherwise people who never had a cart would enter the "added to the cart but did not buy" segment.
+- **Number of orders and total spending:** They take an optional "last N days" period. Without one all time is counted, and the screen says so.
+- **Cart condition without a time:** Having added to the cart "before" or "never" are separate operators (`ever`, `never`). A "last N days" condition without a number of days is rejected; a forgotten time does not silently become all time. For orders, the number of orders covers the same need.
+- **Registration date:** Can be given as an exact date or as "last N days".
+- **Limits:** At most 3 nested groups (conditions do not count as a level), 1-3650 days, at most 1 million orders and 100 million TL, dates between 2000 and 2100.
+- **User steered:** The AI designed the number of orders and spending over all time only. The user exposed the gap by asking whether an audience that "spent 500 thousand TL in the last month" could be targeted; the AI proposed the optional period.
+- **User found a gap in review:** The user asked what happens if the cart condition comes without a time; the AI's design had no counterpart for having added to the cart "before" or "never". The AI proposed the `ever` and `never` operators, the user approved (`1c6266e..54ab4d2`).
 
-## Herkesi kapsayan kural sonuçtan tanınır
+## A rule that covers everyone is recognized by its result
 
-- **Seçim:** Kural koşulsuzsa veya seçtiği kişi sayısı en az bir kanala izni olan herkesin sayısına eşitse "herkes" olarak işaretlenir. Kural reddedilmez; pazarlamacı büyük gönderim konusunda uyarılır.
-- **Alternatif:** "En az 0 sipariş" gibi koşulları reddetmek ve 81 il gibi dolaylı yolları sınırlama olarak bırakmak.
-- **Neden:** Kuralın yazılışına bakan kontrol her ifadeyi yakalayamaz; seçilen kişi sayısı ifadeden bağımsızdır.
-- **Sınırlama:** Neredeyse herkesi seçen kural işaretlenmez. Seçilen ve ulaşılabilir kişi sayıları birlikte döner, ekran ikisini gösterebilir.
-- **Kullanıcı AI önerisini reddetti:** AI reddetmeyi önerdi. Kullanıcı bunun pazarlamacının diline çok bağımlı olduğunu ve niyetin gerçekten herkes olabileceğini söyledi; büyük gönderim olacağını belirterek devam etmeyi ve 81 il durumunun da değerlendirilmesini istedi. Sonuçtan tanımayı AI önerdi, kullanıcı onayladı.
+- **Choice:** A rule is marked "everyone" if it has no conditions, or if the number of people it selects equals the number of people who permit at least one channel. The rule is not rejected; the marketer is warned about a large send.
+- **Alternative:** Rejecting conditions such as "at least 0 orders" and leaving indirect ways, such as listing 81 provinces, as a limitation.
+- **Why:** A check on how the rule is written cannot catch every wording; the number of people selected does not depend on the wording.
+- **Limitation:** A rule that selects almost everyone is not marked. The numbers of selected and reachable people are returned together, so the screen can show both.
+- **User rejected the AI's proposal:** The AI proposed rejecting. The user said that this depends too much on the marketer's wording and that everyone may really be the intention, and asked to go on while stating that it will be a large send and to consider the case of 81 provinces too. The AI proposed recognizing it by the result, the user approved.
 
-## Mutasyon testi: `make test-mutation`
+## Mutation testing: `make test-mutation`
 
-- **Seçim:** Koda bilerek hata ekleyen, listesi repoda duran ayrı bir komut. Testlerin yakalamadığı hata veya koda artık uymayan liste satırı komutu başarısız yapar.
-- **Neden:** Ticket 02'de bütün testler geçerken, alan ve operatörlere göre eklenen 161 hatadan yalnızca 73'ü yakalandı. Testler büyük ölçüde "son 30 gün" örneğine göre kurulmuştu.
-- **Alternatifler:** Tek seferlik deneme: boşluklar yeni alan eklendikçe geri gelir. Hazır araç: Go işleçlerini değiştirir, SQL metnindeki ve alan-operatör tablosundaki hataları üretmez.
-- **Genişleme:** Liste, hatanın pahalı olduğu ticket'larda büyür: 08, 10, 11, 12 ve 15. Ekran ve metin ticket'larında bedeli faydasını aşar.
-- **Bedel:** Kod değiştikçe liste de güncellenir. `make test`'i yavaşlatmamak için ayrı çalışır.
-- **Kullanıcı yön verdi:** Testlerin tek bir brief'e aşırı uyarlanmaması gerektiğini söyledi, alan ve operatörlere göre mutasyon testleri istedi ve kalıcı olmasına karar verdi. Ayrı komutu AI önerdi.
+- **Choice:** A separate command that plants faults in the code, with the list kept in the repository. A fault the tests miss, or a line of the list that no longer matches the code, makes the command fail.
+- **Why:** In ticket 02, while all tests passed, only 73 of 161 faults planted by field and operator were caught. The tests were largely built around the "last 30 days" example.
+- **Alternatives:** A one-time trial: the gaps come back as fields are added. A ready-made tool: it changes Go operators but does not produce faults in SQL text or in the field-operator table.
+- **Growth:** The list grows in the tickets where a fault is expensive: 08, 10, 11, 12 and 15. In tickets about screens and text the cost outweighs the benefit.
+- **Cost:** The list is updated as the code changes. It runs separately so as not to slow `make test` down.
+- **User steered:** The user said that the tests must not be tailored to a single brief, asked for mutation tests by field and operator, and decided to make them permanent. The AI proposed the separate command.
 
-## Segment alanları: verimizle cevaplanabilen koşul desteklenir
+## Segment fields: a condition our data can answer is supported
 
-- **Seçim:** İlk yedi alana şunlar eklendi: iki tarih arasında alışveriş veya sepete ekleme, sipariş sayısı ve harcamada tarih aralığı dönemi, en yüksek tek sipariş tutarı, sepete ekleme sayısı.
-- **Alternatif:** Yalnızca gereksinimde örneği geçen koşulları desteklemek.
-- **Tek sipariş:** "Tek seferde en az 1.000 TL", kişinin en yüksek tutarlı siparişine bakar. Yalnızca "tek sipariş" denseydi "en fazla 1.000 TL" koşulunda bir siparişin mi hepsinin mi kastedildiği belirsiz kalırdı.
-- **Sınırlama:** Sepet kaydında ürün ve adet yok; "3 kez ekledi" sayılır, "3 farklı ürün ekledi" sayılamaz. "Daha önce" ve "hiç" operatörleri sepet sayısıyla örtüşür, ekranda daha anlaşılır oldukları için kalır.
-- **Kullanıcı AI önerisini reddetti:** AI bu koşulları gereksinimde geçmediği için eklememeyi önerdi. Kullanıcı, bir gereksinim dokümanının ancak birkaç brief örnekleyebileceğini ve satın alma ile tarihinin verimizde zaten olduğunu söyledi. Sepete ekleme sayısını birlikte düşünmek istedi; eklenmesini AI önerdi, kullanıcı onayladı.
+- **Choice:** These were added to the first seven fields: purchase or cart addition between two dates, a date range as the period of the number of orders and spending, the amount of the largest single order, and the number of cart additions.
+- **Alternative:** Supporting only conditions with an example in the requirement.
+- **Single order:** "At least 1,000 TL at once" looks at the person's largest order. If it only said "single order", "at most 1,000 TL" would leave unclear whether one order or all of them are meant.
+- **Limitation:** Cart records have no product or quantity; "added 3 times" can be counted, "added 3 different products" cannot. The "before" and "never" operators overlap with the number of cart additions; they stay because they read better on screen.
+- **User rejected the AI's proposal:** The AI proposed not adding these conditions because they are not in the requirement. The user said that a requirements document can only give a few example briefs, and that purchases and their dates are already in our data. The user wanted to think about the number of cart additions together; the AI proposed adding it, the user approved.
