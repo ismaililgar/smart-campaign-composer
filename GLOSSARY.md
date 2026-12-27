@@ -23,6 +23,12 @@ The whole that starts from a **Brief**, consists of a **Segment rule** and the c
 The structured conditions that define which **People** are targeted.
 _Avoid_: Query, filter
 
+**Attempt** (Deneme):
+One run of preparing the **Segment rule** of a **Campaign**. Only one runs at a time, and it has a time limit; a campaign whose attempt ended without a result is interrupted (Yarıda kaldı).
+
+**Mock LLM** (Mock LLM):
+The stand-in for Claude that recognizes a few patterns of a **Brief** and never guesses.
+
 **Channel** (Kanal):
 The way a message is delivered: SMS or email.
 

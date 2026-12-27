@@ -15,3 +15,45 @@
 - [ ] An unstated channel, tone or language comes from the closed list in the backend and is shown as a default that was used; a default that is not on the list is rejected
 - [ ] If the brief asks for one channel, only that channel is proposed
 - [ ] The screen has two ready example briefs, one that leads to a question and one that does not
+
+## Draft
+
+Written while ticket 03 was in progress and updated after its agent review. Not presented to the user, nothing tried. It may still change with the user's review of 03; the session of 04 checks it against the code.
+
+**Gaps**
+
+- 03 stores and shows a question as one text. Several questions with options and a free text need a structure, in the tool schema, in the table and on screen.
+- How the flow goes on after an answer is not written: the same conversation (Claude's thinking blocks would have to be stored) or a new one.
+- "2 rounds" needs a counter that survives a restart, and a state for "please rewrite the brief".
+- In 03 a campaign in the state `question` can be tried again; with answers this has to mean something else.
+- Who decides that a default was used is not written: the LLM reports it, or the backend sees that a value is missing.
+- Channel, tone and language have no place in the output of the LLM yet. Tone and language matter only from 05 on, the channel already for the number of people.
+- Whether a missing time range is asked for the number of orders and spending too: 02 left this open, there "no period" means all time and the screen says so.
+- The mock refuses every word it does not know, so today a brief with "kadın" is "not recognized", not "gender is not supported".
+- Contradictions have no definition. Some can be seen in the rule (at least 5 and at most 2 orders), others only in the text.
+- An answer in free text can contain a new condition, an unsupported one or an injection.
+- The marketer can leave a question open for days; "last 30 days" then counts from another day than when the brief was written.
+
+**Questions**
+
+| # | Question | Proposed answer |
+|---|---|---|
+| Q1 | Same conversation or a new one after an answer? | A new one: brief, questions and answers together as JSON data. Nothing of Claude's messages has to be stored, and a retry works the same way |
+| Q2 | Form of a question? | Text, 2-4 options, always a free text field added by the screen. At most 3 questions at once |
+| Q3 | Must every question be answered? | Yes, one option or a text; the answers of a round are sent together |
+| Q4 | Limits of a free text? | 500 characters each; same checks as the brief |
+| Q5 | After the second round is still unclear? | The campaign ends in "rewrite the brief"; its text can be taken over into a new campaign |
+| Q6 | A brief without a time range? | Cart and purchase: ask. Number of orders and spending: no question, "tüm zamanlar" is shown, because the rule has that meaning |
+| Q7 | Who reports defaults? | `propose_segment` gets `channels`, `tone` and `language`, each a value of a closed list or `null`. For `null` the backend fills in the default and marks it; the LLM cannot name a default itself |
+| Q8 | A tone or language outside the list? | Language other than Turkish: unsupported. Tone: a closed list of a few, to be decided with 05 |
+| Q9 | Contradictions in the mock? | One pattern: the lower limit of a total is above its upper limit. Real contradictions are measured with Claude in 17 |
+| Q10 | Unsupported conditions in the mock? | A short list of words for gender and age gives `report_unsupported`; everything else stays "not recognized" |
+| Q11 | One channel in the brief? | The numbers on screen are those of that channel; the other is shown as turned off |
+| Q12 | Answers and a second open tab? | Answers carry the round they belong to; those of an earlier round are refused |
+| Q13 | Does 04 need a design note? | `CLAUDE.md` names only 02, 03, 08 and 10. The table and the tool schema change, so half a page is proposed |
+
+**From the review of 03**
+- "Son 90 günde en az 3 sipariş veren ve en az 5.000 TL harcayan": it is unclear whether the period holds for the spending too. The mock of 03 refuses it (user's decision); here it becomes a question, like the example brief of the case.
+- The mock of 03 also refuses "3'ten fazla sipariş" and "5.000 TL'den az": safe, but a marketer is likely to write so.
+- An empty or broken text is refused before the LLM is called, because each call costs money (user's decision). The same holds for a free text answer (Q4).
+- Q13: the tests come from an agent that sees no code, so it needs at least the signatures; one more reason for the half page.

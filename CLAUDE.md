@@ -13,7 +13,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 | `make audit` | `govulncheck` for the Go packages and `npm audit` (from "high" up) for the npm packages. Needs the network, so it is not part of `make test`. |
 | `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
 
-Endpoints: `/healthz`, `/readyz`, `/api/people/count`.
+Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET` and `POST /api/campaigns`, `GET /api/campaigns/{id}`, `GET /api/campaigns/{id}/recipients`, `POST /api/campaigns/{id}/segment` (try again).
 
 ## Structure
 
@@ -22,9 +22,12 @@ cmd/api/            the api process: migrations (+ seed if asked) as the owner, 
 internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
 internal/calendar/  calendar day in Türkiye
 internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
+internal/llm/       interface to a language model, shared by the mock and Claude
+internal/composer/  brief to segment rule: system prompt, three tools, loop, flat list (knows neither HTTP nor SQL)
+internal/mockllm/   the mock LLM
 internal/seed/      pure code that generates 5,000 fake people from a reference day
 internal/db/        migrations/*.sql, setup (one transaction), queries, SQL from the rule; dbtest/ gives tests a database
-internal/httpapi/   JSON endpoints, health checks, serving the built Vue app
+internal/httpapi/   JSON endpoints, preparation in the background, health checks, serving the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
 tools/mutation/     `make test-mutation`: the list of faults to plant and its runner
 compose.yaml        development environment
@@ -70,10 +73,14 @@ The main session manages, a subagent writes the code, the user approves every ti
    - 08: campaign and message tables, state transitions; able to carry 10-15.
    - 10: how leases, attempt records and the rate limit row work together; also covers 11 and 12.
 3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and commits as described under "Commits". When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of and the test output.
-   - In 08, 10, 11 and 12 two subagents work, each started with a clean context: one writes the tests of a behavior from the approved scope and the design note, without seeing an implementation; the other writes the code and may not change the tests. If they disagree on what the requirement means, the main session takes it to the user.
+   - In 04, 08, 10, 11 and 12 two subagents work, each started with a clean context: one writes the tests of a behavior from the approved scope and the design note, if there is one, without seeing an implementation; the other writes the code and may not change the tests. If they disagree on what the requirement means, the main session takes it to the user.
 4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
+   - **Planted faults:** In every ticket but 20 the main session plants faults of its own where `make test-mutation` does not reach: order of work, limits, rights, what the parts hand to each other, screens. In 16, 17 and 19 it checks that those tests notice them. A fault that goes uncaught gets a test.
+   - **Blind check:** In 04-15 and 18, once the code is finished, a subagent with a clean context (Sonnet 5.6) writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither the code nor the existing tests, and its tests run in a copy outside the repository. The main session reproduces each failure: a bug is fixed test first, an unclear requirement goes to the user. Only tests that protect something new enter the repository.
+   - In 20 a subagent with a clean context installs and tries the project with the README alone.
+   - The review record says what each of the two checks found and what it cost.
 5. **Presentation:** The main session shares the result openly: what was done, the commit range, the changed files, the test output, how to try it, what was found and fixed in review, the decisions made and the remaining doubts.
-6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`.
+6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`; after the handoff is committed, the main session merges the branch.
 7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session, apart from its draft (see below); the user runs `/clear` and pastes the prompt.
    - The handoff holds only what is not written elsewhere in the repository: open decisions, points that affect the next ticket, methods that worked. Decisions and the review record are not repeated.
    - A new main session starts by reading the `## Handoff` section of the previous ticket.
@@ -105,14 +112,14 @@ The agent review is complete for every ticket. A starting suggestion for the use
 
 It holds for every session and subagent throughout development. Only the user decides on exceptions.
 
-1. **Scope first:** Before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. The list of expected commits follows it. No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code. Every acceptance criterion has a test that goes through the code the running process uses, `main.go` included; what can only be checked by hand is named in the scope.
-2. **Red:** For every behavior (see "Commits") the tests are written first, run, and each is seen to fail for the expected reason (an assertion, not a compile error). The tests of one behavior are one `test:` commit. A stub without behavior that it needs to compile goes in before it with `chore:`.
+1. **Scope first:** Before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. The rows are grouped by behavior (see "Commits"). No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code. Every acceptance criterion has a test that goes through the code the running process uses, `main.go` included; what can only be checked by hand is named in the scope.
+2. **Red:** For every behavior (see "Commits") the tests are written first, run, and each is seen to fail for the expected reason (an assertion, not a compile error). The tests of one behavior are one `test:` commit. A stub without behavior that they need to compile goes into the same commit, named in a line `Stub: <what>`.
 3. **Green:** Just enough code is written to pass these tests, in one `feat:` or `fix:` commit that names the commit of the failing tests: `Red-Test: <hash>`. Then comes the next behavior.
 4. **Expectations are locked:** If the code does not pass the test, the code is fixed. If the test is thought to be wrong, it is not changed; work stops and the requirement, the expected and the actual result are shown to the user. If the user approves, the test changes in a separate commit with the line `Test-Change-Approved: <reason>`.
 5. **Pinning test:** A test that protects existing correct behavior passes from the start. The report says so, and shows that the test fails when the code is broken on purpose.
 6. **Verification:** The main session runs the `Red-Test` commits in a separate copy to see that the tests really fail, and lists every `Test-Change-Approved` line in the presentation.
 
-`.githooks/commit-msg` enforces the commit order of 2-4; `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
+`.githooks/commit-msg` enforces the commit order of 2-4 and the ticket branches (see "Commits"); `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it and from rewriting the history. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
 
 **Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 08, 10, 11, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
 
@@ -125,12 +132,16 @@ It holds for every session and subagent throughout development. Only the user de
 
 ### Commits
 
-- Make small, meaningful commits. Meaningful: the subject makes sense on its own to someone reading the history, and the commit is a step of the ticket, not a step of the typing. A commit of a few lines is fine only if it is such a step.
-- A behavior is what a user or a caller of the code would name: "count cart additions", not its acceptance, limits, description and query one by one. Rows of the test scope that belong to the same behavior share one `test:` commit and one `feat:` commit.
-- A commit is split if it would exceed about 200 lines, not counting lock and generated files, along the behavior and never into fragments. Installing a dependency is a separate commit. Files copied as they are (skills, `ai-sessions/`) do not count towards this limit.
-- Documents take two commits per ticket: one when the scope is approved, one when the ticket is closed (README, decisions, review record, handoff, draft of the next ticket). What is written in between waits in the working tree for the next of the two and is never left uncommitted at the end of a session. Numbers and facts are checked before the commit, not corrected by the next one.
-- As a guide, a ticket takes 8-15 commits, a large one at most 20. The test scope lists the expected commits, and the user approves them with it. The main session checks the number in review; a ticket that needs clearly more says why in its presentation.
-- Do not touch history: no squash, rebase, amend or force push. A mistake is fixed with a new commit.
+From ticket 04 on. Up to 03 everything was committed on `main` directly.
+
+- **Small and meaningful:** A commit is one step of the ticket whose subject makes sense on its own to someone reading the history. It is neither a step of the typing (a line corrected, a file at a time) nor several steps at once.
+- **A behavior** is what a user or a caller of the code would name: "count cart additions", not its acceptance, limits, description and query one by one. It takes two commits: its tests with the stub they need (`test:`), then its code (`feat:` or `fix:`). Only then does the next behavior start.
+- **Size:** More than about 400 lines of tests, or of code, are a sign of two behaviors: split along what a caller would name, never into fragments. Lock files, generated and copied files (skills, `ai-sessions/`) do not count.
+- **Plan:** The test scope lists the behaviors, not a number of commits. Commits of their own are also: a refactoring, a dependency, pinning tests, the mutation list, and two for each review finding that changes behavior. Above 10 behaviors the main session proposes splitting the ticket. A commit outside the list is explained in the presentation.
+- **Documents** take two commits per ticket: when the scope is approved, and when the ticket is closed (README, decisions, review record, handoff, draft of the next ticket). What is written in between waits in the working tree, but never past the end of a session. Numbers and facts are checked before the commit, not corrected by the next one.
+- **Branch:** Each ticket has its own branch, `ticket/NN`, made from `main`; all its commits go there. After the user has approved the ticket and the closing document commit is in, it enters `main` with `git merge --no-ff ticket/NN -m "ticket NN: <what works now>"`. Tests and code are never committed on `main` directly.
+- **Reading:** `git log --first-parent --oneline main` shows one line per ticket, `git log --oneline <merge>^1..<merge>^2` its steps.
+- **Do not touch history:** no squash, rebase, amend, fast-forward of `main` or force push. A mistake is fixed with a new commit.
 
 ### ai-sessions/
 

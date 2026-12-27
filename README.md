@@ -9,12 +9,15 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 **Works today**
 
 - One command starts PostgreSQL, the API and the web app, with 5,000 fake people.
-- Requests use a database role that can only read. Fake people are added only where `SEED_PEOPLE=true` asks for them.
+- The marketer writes a brief, and the segment is prepared in the background: it is finished even if the browser is closed. The campaign page shows the brief, the conditions in Turkish and the numbers of selected and reachable people per channel. It warns when everyone is covered and says when nobody is.
+- A mock LLM reads the brief, and the screen says so. It knows city, days, cart, purchase, number of orders, spending and discount rate. If it does not understand every word that matters, it proposes no segment and shows example briefs.
+- The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
+- Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds.
+- Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
-- The start page shows the number of people.
-- The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. It has no screen or endpoint yet; the tests exercise it.
+- The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** everything from the brief onwards: Claude and its mock, content, approval, sending, dashboard and metrics.
+**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), content, approval, sending, dashboard and metrics.
 
 ## Setup
 
@@ -36,6 +39,18 @@ An installation made before the database role existed needs nothing more than `d
 | `MIGRATION_DATABASE_URL` | The owner of the database. Used for the migrations and the seed, closed before the server listens. |
 | `SEED_PEOPLE` | `true` adds the 5,000 fake people to a database that has nobody; `false` or empty adds none. Anything else stops the startup. |
 
+## Try it
+
+Paste one of these into the start page:
+
+| Brief | What happens |
+|---|---|
+| `Son 30 günde sepetine ürün ekleyen ve son 30 günde alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A segment with three conditions |
+| `Herkese %10 indirim gönder.` | The warning that everyone is covered |
+| `Van'da yaşayan ve en az 900000 sipariş veren müşterilere` | The notice that nobody matches |
+| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A question, because "alışveriş yapmayan" has several meanings. It cannot be answered yet |
+| `İstanbul'daki kadın kullanıcılara indirim gönder` | Not understood; example briefs are shown |
+
 ## Tests
 
 ```sh
@@ -51,7 +66,10 @@ All run in Docker, remove what they create and leave the development database al
 ```
 browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
                         │
-                        ├─ internal/httpapi   endpoints, health checks, built web app
+                        ├─ internal/httpapi   endpoints, background work, health checks, built web app
+                        ├─ internal/composer  brief to segment rule: tools and loop over the LLM
+                        ├─ internal/llm       interface to a language model
+                        ├─ internal/mockllm   the mock behind that interface
                         ├─ internal/segment   segment rule; knows nothing of HTTP, SQL or Claude
                         ├─ internal/db        migrations, queries, segment rule to SQL
                         ├─ internal/person    rules for a person
@@ -60,18 +78,23 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
 ```
 
 - **The rule never becomes SQL text.** It is validated against closed lists of fields and operators, and its values reach the database only as query parameters.
+- **The LLM only proposes.** It has three tools: propose a segment, ask, say that something is not supported. The first rule the backend finds valid is final, after at most 5 steps. No personal data and no number of people goes to the LLM.
 - **Permission is not part of the rule.** The backend applies it to every count, so no rule can widen it.
 - **Planned:** separate `worker` (two copies) and `mock-provider` processes, with the queue as a table in PostgreSQL.
 
 ## Known limitations
 
 - **No login.** A single marketer is assumed and the port is open to this computer only. Real use needs authorization.
-- **Database users.** `api` still holds the owner's password in its environment: the read-only role stops SQL injection and mistakes in our queries, not someone who controls the whole process. The owner `app` stays a superuser, because the user a volume was created with cannot be demoted. The passwords in `compose.yaml` are for local development; the database publishes no port.
+- **Database users.** `api` still holds the owner's password in its environment: the limited role stops SQL injection and mistakes in our queries, not someone who controls the whole process. The owner `app` stays a superuser, because the user a volume was created with cannot be demoted. The passwords in `compose.yaml` are for local development; the database publishes no port.
 - **Seed data.** On the day of installation there are no events, and the dates do not move forward later.
 - **Base images.** Images are not scanned regularly and `make audit` leaves them out; they are looked at before delivery. The findings known on 2026-12-27 are assessed in `DECISIONS.md`.
 - **Packages.** The npm test tools have 5 moderate findings. Go has no setting that refuses a new release, so its age is only a rule.
 - **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
-- **Segment.** The marketer cannot edit the rule, only change the brief. Cart records have no product or quantity.
+- **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
+- **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
+- **Mock LLM.** It knows days but not weeks or dates, only "at least", "at most" and "exactly", and no "or" between conditions. It never corrects a rule.
+- **Campaigns.** After a crash a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
 - **Names.** Only Latin letters are accepted in first and last names.
 
 Reasons and measurements are in `DECISIONS.md`.

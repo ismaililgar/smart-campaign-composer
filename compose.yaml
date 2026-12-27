@@ -21,7 +21,7 @@ services:
       context: .
       target: api
     environment:
-      # api serves requests as campaign_app, which may only read, and gives that
+      # api serves requests as campaign_app, with only the rights it needs, and gives that
       # role the password written here. Local development only, like the rest.
       DATABASE_URL: postgres://campaign_app:campaign_app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
       # The owner of the database: migrations and the seed, before listening.

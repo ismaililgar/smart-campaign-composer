@@ -303,9 +303,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** There are no events on the day of installation. Data is not renewed on restart; the dates stay relative to the first installation. Only an installation that sets `SEED_PEOPLE=true` gets the fake people, as `compose.yaml` does.
 - **User steered:** The first implementation had no test pinning the content of the seed; the AI had only noted this as a doubt. The user asked for a process in which the tests notice when the generator changes by accident.
 
-## Database role: requests can only read
+## Database role: requests have only the rights they need
 
-- **Choice:** `api` migrates and seeds as the owner (`MIGRATION_DATABASE_URL`), closes those connections, and serves requests as `campaign_app` (`DATABASE_URL`). Migration 003 creates the role, takes the right to create temporary tables from everyone and grants `SELECT` on the three tables the app reads. On startup the role gets the password found in `DATABASE_URL`, under a lock on the server's role table, because a role is shared by every database of the server. JIT is off for these connections.
+- **Choice:** `api` migrates and seeds as the owner (`MIGRATION_DATABASE_URL`), closes those connections, and serves requests as `campaign_app` (`DATABASE_URL`). Migration 003 creates the role, takes the right to create temporary tables from everyone and grants `SELECT` on the three tables the app reads. Since ticket 03 (migration 004) the role may also add the brief of a campaign and update its state, rule, message and attempt; it can neither change a brief nor delete a campaign. On startup the role gets the password found in `DATABASE_URL`, under a lock on the server's role table, because a role is shared by every database of the server. JIT is off for these connections.
 - **Alternative:** A separate migration service, so that `api` never holds the owner's password.
 - **Why:** One `docker compose up` keeps working without another part to run, also for a volume made earlier. The role already stops SQL injection and mistakes in our queries.
 - **Limitation:** Someone who controls the whole `api` process can read the owner's password from its environment. The owner stays a superuser. The statement that sets the password can appear in the PostgreSQL log if it fails.
@@ -330,11 +330,19 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Tests and code by separate agents where a fault is expensive
 
-- **Choice:** In tickets 08, 10, 11 and 12 one subagent writes the tests and another the code, each with a clean context. In the other tickets one subagent writes both, as before.
+- **Choice:** In tickets 04, 08, 10, 11 and 12 one subagent writes the tests and another the code, each with a clean context. In the other tickets one subagent writes both, as before.
 - **Why:** An agent that writes both can carry the same wrong assumption into both. In ticket 21 the tests covered the role, the settings and the seed one by one, but not that `main.go` puts them together correctly: the main session had left it out of the scope, and the subagent did not notice.
 - **Alternative:** Two agents in every ticket: more time and cost where a fault is cheap.
 - **Limitation:** The main session writes the scope both agents work from, so a case missing there is missed by both. The user's approval of the scope and the planted faults are the check on that.
-- **User steered:** The main session had checked the connection in `main.go` by hand and reported it as not covered. The user asked why it was not automated and whether the tests are written with a clean context. The AI proposed the missing test and this rule, the user approved both.
+- **User steered:** The main session had checked the connection in `main.go` by hand and reported it as not covered. The user asked why it was not automated and whether the tests are written with a clean context. The AI proposed the missing test and this rule, the user approved both. In the review of ticket 03 the user asked whether its tests had been written by separate agents with a clean context. They had not: one subagent wrote tests and code, and faults planted by the main session went uncaught five times. The AI proposed a check of 03 by an agent that sees neither code nor tests, and two agents for 04, which changes the same loop; the user approved both.
+
+## Planted faults and a blind check in the review of every ticket
+
+- **Choice:** Every ticket that changes behavior is reviewed with faults planted by the main session and with tests by an agent that sees neither code nor tests. Which ticket gets which check: `CLAUDE.md`, "Agent review".
+- **Why:** In ticket 03 they found different things. 32 planted faults showed 5 gaps in the tests, while the code was right. The blind check (49 tests, about 6 minutes, 122,000 tokens) found a bug in the mock and an unclear requirement; its tests caught 3 of those 5 faults.
+- **Alternative:** Two agents from the start in every ticket: a clean view too, but more coordination, and not measured yet. It stays where a fault is expensive.
+- **Limitation:** The numbers come from one ticket. After 04, 05 and 06 they are looked at with the user; a check that finds nothing in three tickets is dropped or narrowed. That the agent does not look at the code is an instruction, not a barrier.
+- **User steered:** The AI wanted both checks for 04 only. The user objected: if a benefit was seen and measured, it should be weighed for all other processes too. The AI proposed this rule and a blind check of the finished ticket 02, whose rule everything rests on; the user approved both.
 
 ## Commit size: one behavior, about 200 lines
 
@@ -356,6 +364,15 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Squashing the old commits into larger ones: a tidier list, at the price of all three reasons above.
 - **User steered:** The user saw the number, said that this many commits for two tickets is far too many, and asked for the cause. The AI counted, named the causes and proposed the larger step. The user asked for a rule of small but meaningful steps, and for the cause and the unchanged history to be documented. The guide was first 15-20 per ticket; when the user asked how many commits the project would end with, the AI estimated 520-610 at that rate and proposed the lower guide, the user approved.
 - **After ticket 21:** It took 27 commits, 21 of them after the scope was approved. The user asked why the guide was exceeded. About six were avoidable: a test missing from the scope (2), one behavior split into two pairs (2), document commits between the start and the end (2). The AI proposed that the scope lists the expected commits and that documents take two commits per ticket, the user approved.
+
+## Commits: a branch per ticket, two commits per behavior, no target number
+
+- **Choice:** From ticket 04 on every ticket has its own branch and enters `main` with one merge commit. A behavior takes a `test:` commit, with the stub it needs, and a `feat:` or `fix:` commit. The scope lists behaviors instead of a number of commits; about 400 lines of tests or of code are the sign to split. This replaces the 200 lines and the 8-15 commits of the two decisions above. The full rule: `CLAUDE.md`, "Commits".
+- **Why:** The limits contradicted each other. Ticket 03 changed 5,419 lines of tests and code: at least 28 commits of 200 lines, against at most 20. Each correction moved one number and broke another: after the 200 lines came the 154 small commits of ticket 02, after the larger steps the 12 commits above 200 lines of ticket 03, 7 of whose 35 commits were stubs. The case asks for small, meaningful steps and an unchanged history, not for few commits; what was missing is a history that can be read ticket by ticket.
+- **Tried:** Ticket 03 replayed in a clone: 28 commits and a merge instead of 35, the same files at the end, every commit that is not a `test:` passes the tests, every test named by a `Red-Test` line fails. Not tried: a real ticket and the display of GitHub.
+- **Alternatives:** Test and code in one commit, as git and Google advise (about 17 commits): for 7 of the 11 behaviors nobody could later see an assertion fail. One commit per ticket: the case forbids squashing.
+- **Limitation:** The total stays high, and a view that does not follow first parents, like the commit list of GitHub, still shows every step.
+- **User steered:** The user said that the commit issue was not solved and asked for an agent with a separate context to research it and come with one clear method. The AI presented its proposal and added the 400 lines for tests too. The user had `CLAUDE.md` updated in the light of these methods, for small and meaningful commits, and then approved the hooks that enforce it (`1a2e6d7`, `c83b243`), including the AI's addition of `pull --rebase` and `reset --hard`.
 
 ## Steering is recorded in the same turn and reported in the reply
 
