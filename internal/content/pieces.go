@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // braces is what is left of braces once the known variables are marked.
@@ -79,7 +80,9 @@ var (
 	hasDigit  = regexp.MustCompile(`\d`)
 	// A number with what belongs to it, as 500TL or 30luk, is no code.
 	measured = regexp.MustCompile(`^[%₺]?\d+(?:[.,\-]\d+)*[%₺]?(?i:tl|lira|liralık|gün|saat|hafta|ay|li|lı|lu|lü|lik|lık|luk|lük|e|a|ye|ya|de|da|te|ta|inci|nci|uncu|üncü)?$`)
-	codeWord = regexp.MustCompile(`^kod(u|unu|unuz|unuzu|uyla|la)?$`)
+	// "yüzde-50" is a percentage.
+	dashedPercent = regexp.MustCompile(`^yüzde[\p{Pd}\x{2212}]+`)
+	codeWord      = regexp.MustCompile(`^kod(u|unu|unuz|unuzu|uyla|la)?$`)
 )
 
 // ordinary are the words that may stand before "kodu" without being a code.
@@ -94,6 +97,12 @@ func shouted(s string) bool {
 }
 
 const quotes = " \t\r\n\u00a0\"'“”‘’«»"
+
+// quoted reports whether a quote opens right before w.
+func quoted(s string, w word) bool {
+	before, _ := utf8.DecodeLastRuneInString(s[:w.from])
+	return strings.ContainsRune(`"'“‘«`, before)
+}
 
 // entering are the words that ask for a code to be typed or said.
 var entering = []string{"girin", "yazın", "kullanın", "söyleyin", "uygulayın"}
@@ -118,7 +127,8 @@ func codes(s string) [][]int {
 		}
 	}
 	for i, w := range list {
-		if hasLetter.MatchString(w.text) && hasDigit.MatchString(w.text) && !measured.MatchString(w.text) {
+		if hasLetter.MatchString(w.text) && hasDigit.MatchString(w.text) &&
+			!measured.MatchString(dashedPercent.ReplaceAllString(lower(w.text), "")) {
 			add(w)
 		}
 		form := codeWord.FindStringSubmatch(lower(w.text))
@@ -132,6 +142,17 @@ func codes(s string) [][]int {
 		if i+2 < len(list) && list[i+1].colon &&
 			(shouted(list[i+2].text) || slices.Contains(entering, lower(list[i+1].text))) {
 			add(list[i+2])
+		}
+		// "Kodunuz “bahar”", "Kodu girin “bahar”": quotes mark it, whatever its case.
+		switch form[1] {
+		case "", "u", "unuz":
+			next := i + 1
+			if next < len(list) && slices.Contains(entering, lower(list[next].text)) {
+				next++
+			}
+			if next < len(list) && quoted(s, list[next]) {
+				add(list[next])
+			}
 		}
 		switch form[1] {
 		case "u", "unu", "uyla":

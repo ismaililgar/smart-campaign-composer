@@ -30,6 +30,7 @@ var (
 	unit = regexp.MustCompile(`^(gün|saat|hafta|ay|kat|puan|taksit)` +
 		`(?:lüğüne|liğine|lığına|luğuna|lük|lik|lık|luk|ler|lar|den|dan|ten|tan|de|da|te|ta|dir|dır|dür|dur|tir|tır|` +
 		`li|lı|lu|lü|le|la|ki|in|ın|ün|un|e|a|i|ı|ü|u|y|n)*$`)
+	dashes = regexp.MustCompile(`^[\p{Pd}\x{2212}]+$`)
 	ending = regexp.MustCompile(`(?:lik|lık|luk|lük|ye|ya|e|a)$`)
 )
 
@@ -59,6 +60,19 @@ func spelled(words []string) int64 {
 	return total + part
 }
 
+// isHalf reports whether w is "buçuk", which adds a half to the number before it.
+func isHalf(w string) bool { return ending.ReplaceAllString(w, "") == "buçuk" }
+
+// withHalf is value and a half more. What is no plain number, as a date, stays
+// another value than it was.
+func withHalf(value string) string {
+	r, ok := new(big.Rat).SetString(value)
+	if !ok {
+		return value + "½"
+	}
+	return r.Add(r, big.NewRat(1, 2)).RatString()
+}
+
 // longestPart is more than the bytes of any number word with an ending.
 const longestPart = 16
 
@@ -78,7 +92,7 @@ func joined(word string) []string {
 	for rest != "" {
 		// Only a short rest can be one word with an ending: looking at every rest of
 		// a long word would take far too long.
-		if len(rest) <= longestPart && (numberWord(rest) || numberWord(ending.ReplaceAllString(rest, ""))) {
+		if len(rest) <= longestPart && (numberWord(rest) || numberWord(ending.ReplaceAllString(rest, "")) || isHalf(rest)) {
 			parts = append(parts, rest)
 			break
 		}
@@ -108,6 +122,10 @@ func tokens(s string) (texts []string, at [][]int) {
 		text := lower(s[t[0]:t[1]])
 		if cut := strings.IndexAny(text, "'’ʼ"); cut > 0 {
 			text = text[:cut]
+		}
+		// "yüzde-elli" says what "yüzde elli" says.
+		if n := len(texts); n > 0 && texts[n-1] == "yüzde" && dashes.MatchString(text) {
+			continue
 		}
 		parts := joined(text)
 		if parts == nil {
@@ -178,6 +196,16 @@ func numbers(s string) []number {
 			n.value = big.NewInt(spelled(words)).String()
 		default:
 			continue
+		}
+
+		if end < len(texts) && isHalf(texts[end]) {
+			n.value, end = withHalf(n.value), end+1
+			// "üç buçuk milyon".
+			if end < len(texts) && thousands[texts[end]] > 0 {
+				if r, ok := new(big.Rat).SetString(n.value); ok {
+					n.value, end = r.Mul(r, big.NewRat(thousands[texts[end]], 1)).RatString(), end+1
+				}
+			}
 		}
 
 		first, last := i, end-1
