@@ -199,13 +199,33 @@ func recognize(brief string) (read reading, ok bool) {
 			return reading{}, false
 		}
 	}
+	for _, m := range everyone {
+		once = once && (len(found) == 0 || describes(t.s[:m.at]))
+	}
 	slices.SortFunc(found, func(a, b placed) int { return a.at - b.at })
+	dated := false // a condition before has a period
 	for _, p := range found {
+		// A total without a period after one may be meant to share it.
+		total := p.condition["field"] == "order_count" || p.condition["field"] == "total_spent"
+		_, own := p.condition["last_days"]
+		once = once && !(total && !own && dated)
+		dated = dated || own
 		read.conditions = append(read.conditions, p.condition)
 	}
 	read.everyone = len(found) == 0 && len(everyone) > 0
 	audience := len(found) > 0 || read.everyone
 	return read, once && len(discounts) <= 1 && len(everyone) <= 1 && audience
+}
+
+// describes reports whether a condition stands right before an everyone phrase,
+// which is then the noun it describes. Anywhere else beside a condition,
+// everyone is an audience of its own.
+func describes(before string) bool {
+	words := strings.Fields(before)
+	for len(words) > 0 && slices.Contains([]string{"yaşayan", "oturan", "olan"}, words[len(words)-1]) {
+		words = words[:len(words)-1]
+	}
+	return len(words) > 0 && strings.HasSuffix(words[len(words)-1], "#")
 }
 
 // period sets last_days of c from the number of days, if the phrase had one.
