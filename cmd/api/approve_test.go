@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"net"
 	"net/url"
@@ -200,6 +199,7 @@ type cutter struct {
 	chosen  func(message []byte) bool // nil: none
 	forward bool                      // whether the chosen message still reaches the database
 	stall   bool                      // the app is left waiting instead of being cut off
+	hit     bool                      // whether a message was chosen since the last arm; set before the app can notice
 	cut     chan struct{}             // receives when a connection was cut
 }
 
@@ -239,8 +239,7 @@ func cutting(t *testing.T, getenv func(string) string) (*cutter, func(string) st
 			conns = append(conns, client, server)
 			mu.Unlock()
 			go func() {
-				io.Copy(client, server)
-				client.Close()
+				p.back(client, server)
 			}()
 			go p.pass(client, server.(*net.TCPConn))
 		}
@@ -263,7 +262,7 @@ func (p *cutter) pass(client net.Conn, server *net.TCPConn) {
 			hit := p.chosen != nil && p.chosen(buffer[:n])
 			forward, stall := p.forward, p.stall
 			if hit {
-				p.chosen = nil
+				p.chosen, p.hit = nil, true
 			}
 			p.mu.Unlock()
 			if !hit {
@@ -291,7 +290,40 @@ func (p *cutter) pass(client net.Conn, server *net.TCPConn) {
 func (p *cutter) arm(forward, stall bool, chosen func([]byte) bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.chosen, p.forward, p.stall = chosen, forward, stall
+	p.chosen, p.forward, p.stall, p.hit = chosen, forward, stall, false
+}
+
+// back passes on what the database answers. An app that is left waiting gets
+// neither the answer nor the end of the connection.
+func (p *cutter) back(client, server net.Conn) {
+	buffer := make([]byte, 1<<16)
+	for {
+		n, err := server.Read(buffer)
+		p.mu.Lock()
+		waiting := p.hit && p.stall
+		p.mu.Unlock()
+		if waiting {
+			return
+		}
+		if n > 0 {
+			client.Write(buffer[:n])
+		}
+		if err != nil {
+			client.Close()
+			return
+		}
+	}
+}
+
+// wasHit waits for the cut if a message was chosen, and reports whether one was.
+func (p *cutter) wasHit() bool {
+	p.mu.Lock()
+	hit := p.hit
+	p.mu.Unlock()
+	if hit {
+		<-p.cut
+	}
+	return hit
 }
 
 // nth chooses the n-th message from now on.
@@ -405,13 +437,8 @@ func TestLoginOfTheProcessCutOffDuringAnApproval(t *testing.T) {
 				body := approvalBody(t, base, id, 1)
 				p.arm(forward, false, nth(n))
 				status, answer := request(t, "POST", fmt.Sprintf("%s/api/campaigns/%d/approval", base, id), body)
+				wasCut := p.wasHit()
 				p.arm(false, false, nil)
-				wasCut := false
-				select {
-				case <-p.cut:
-					wasCut = true
-				default:
-				}
 				quiet(t, observer)
 				approved := allOrNothing(t, observer, id, want)
 				if status == 200 && !approved {
