@@ -59,6 +59,9 @@ func spelled(words []string) int64 {
 	return total + part
 }
 
+// longestPart is more than the bytes of any number word with an ending.
+const longestPart = 16
+
 // joined splits a word such as "yüzdeelli" or "ellibin" into its number words.
 // It is nil unless the whole word is two or more of them; the last one may have
 // an ending. No number word begins another, so there is only one way to split.
@@ -73,7 +76,9 @@ func joined(word string) []string {
 		parts = []string{"yüzde"}
 	}
 	for rest != "" {
-		if numberWord(rest) || numberWord(ending.ReplaceAllString(rest, "")) {
+		// Only a short rest can be one word with an ending: looking at every rest of
+		// a long word would take far too long.
+		if len(rest) <= longestPart && (numberWord(rest) || numberWord(ending.ReplaceAllString(rest, ""))) {
 			parts = append(parts, rest)
 			break
 		}
