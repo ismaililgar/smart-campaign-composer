@@ -19,6 +19,7 @@ type Request struct {
 	System   string
 	Tools    []Tool
 	Messages []Message
+	Output   json.RawMessage // the schema of the answer; Tools is then empty
 }
 
 // Tool is something the model may call. Schema is the JSON schema of its input.
@@ -38,6 +39,7 @@ type Message struct {
 // Client, which gets it back unchanged with the next request.
 type Response struct {
 	Calls []ToolCall
+	Text  string // the answer to a request with Output
 	Raw   any
 }
 
