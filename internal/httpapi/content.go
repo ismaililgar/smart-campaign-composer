@@ -1,0 +1,263 @@
+package httpapi
+
+// This file serves the texts and channels of a campaign and produces the texts in
+// the background.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"runtime/debug"
+	"strings"
+	"time"
+
+	"campaign-composer/internal/composer"
+	"campaign-composer/internal/content"
+	"campaign-composer/internal/db"
+)
+
+// readyView is what a campaign with a ready segment adds.
+type readyView struct {
+	Version  int          `json:"version"`
+	Channels channelsView `json:"channels"`
+	Content  contentView  `json:"content"`
+	Approved *receiptView `json:"approved,omitempty"`
+}
+
+type channelsView struct {
+	SMS   bool `json:"sms"`
+	Email bool `json:"email"`
+}
+
+type contentView struct {
+	State    db.ContentState `json:"state"`
+	Problem  string          `json:"problem"`
+	SMS      string          `json:"sms"`
+	Subject  string          `json:"subject"`
+	Body     string          `json:"body"`
+	Warnings []string        `json:"warnings"`
+}
+
+type receiptView struct {
+	ApprovedAt time.Time `json:"approved_at"`
+	SMS        int       `json:"sms"`
+	Email      int       `json:"email"`
+}
+
+// fullView is view with the version, the channels and the content.
+func fullView(c db.Campaign) campaignView {
+	v := view(c)
+	if c.State != db.Ready {
+		return v
+	}
+	v.readyView = &readyView{
+		Version: c.Version, Channels: channelsView(c.Channels),
+		Content: contentView{
+			State: c.Content, Problem: c.ContentProblem,
+			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{},
+		},
+	}
+	// A channel without a text has nothing to warn about.
+	written := content.Channels{SMS: c.Channels.SMS && c.Texts.SMS != "", Email: c.Channels.Email && c.Texts.Body != ""}
+	for _, w := range content.Warnings(c.Texts, written, c.Brief, c.Rule) {
+		v.Content.Warnings = append(v.Content.Warnings, sentence(w))
+	}
+	if c.Receipt != nil {
+		approved := receiptView(*c.Receipt)
+		v.Approved = &approved
+	}
+	return v
+}
+
+// fieldNames is what the screen calls each field.
+var fieldNames = map[string]string{"sms": "SMS", "subject": "E-posta konusu", "body": "E-posta metni"}
+
+// sentences say a problem or a warning; %s is the piece of the text.
+var sentences = map[string]string{
+	"json":      "Yanıt okunamadı.",
+	"empty":     "Metin boş.",
+	"size":      "Metin çok uzun.",
+	"channel":   "Kapalı bir kanal için metin yazıldı.",
+	"character": "Görünmeyen ya da izin verilmeyen bir karakter var.",
+	"variable":  "Bilinmeyen değişken ya da fazladan süslü parantez: %s",
+	"link":      "Brief'te olmayan bağlantı: %s",
+	"code":      "Brief'te olmayan kod: %s",
+	"number":    "Brief'te olmayan sayı: %s",
+	"audience":  "%s brief'te yalnızca kitle koşulu olarak geçiyor; alıcı bunu bir söz sanabilir.",
+	"promise":   "“%s” brief'te geçmiyor; bir söz veriyor olabilir.",
+	"missing":   "Brief'teki %s bu metinde yok.",
+}
+
+func sentence(p content.Problem) string {
+	text := sentences[p.Code]
+	if strings.Contains(text, "%s") {
+		text = fmt.Sprintf(text, p.Found)
+	}
+	if p.Field == "" {
+		return text
+	}
+	return fieldNames[p.Field] + ": " + text
+}
+
+// contentProblem is what the screen says about a production that failed.
+func contentProblem(err error) string {
+	var invalid *composer.InvalidContent
+	if !errors.As(err, &invalid) {
+		return "İçerik hazırlanamadı."
+	}
+	all := []string{"Yazılan metin kurallara uymadı."}
+	for _, p := range invalid.Problems {
+		all = append(all, sentence(p))
+	}
+	return strings.Join(all, " ")
+}
+
+// firstContent produces the content of a campaign whose segment has just become
+// ready, unless the process is stopping.
+func (c *Campaigns) firstContent(campaign db.Campaign) {
+	if c.ctx.Err() != nil {
+		return
+	}
+	var claimed db.Campaign
+	// The segment attempt leaves the version as it was. If something has changed
+	// it since, the marketer was faster and nothing is started.
+	ok := c.write(campaign, func(ctx context.Context) (err error) {
+		claimed, err = c.store.ClaimContent(ctx, campaign.ID, campaign.Version)
+		return err
+	})
+	if ok {
+		c.produce(claimed)
+	}
+}
+
+// produce writes the texts of the production that campaign has claimed.
+func (c *Campaigns) produce(campaign db.Campaign) {
+	ctx, cancel := context.WithTimeout(c.ctx, workLimit)
+	defer cancel()
+	texts, err := c.writeTexts(ctx, campaign)
+	if err != nil && c.ctx.Err() != nil {
+		c.endContent(campaign)
+		return
+	}
+	problem := ""
+	if err != nil {
+		log.Printf("campaign %d: content: %v", campaign.ID, err)
+		problem = contentProblem(err)
+	}
+	c.write(campaign, func(ctx context.Context) error {
+		return c.store.FinishContent(ctx, campaign.ID, campaign.ContentAttempt, texts, problem)
+	})
+}
+
+// writeTexts is composer.Write that turns a panic into an error.
+func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign) (t content.Texts, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("panic while writing: %v\n%s", p, debug.Stack())
+			err = fmt.Errorf("panic while writing")
+		}
+	}()
+	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels)
+}
+
+func (c *Campaigns) endContent(campaign db.Campaign) {
+	c.write(campaign, func(ctx context.Context) error {
+		return c.store.EndContent(ctx, campaign.ID, campaign.ContentAttempt)
+	})
+}
+
+// refused answers a change that the store did not take. general is shown when
+// the reason is no refusal.
+func refused(w http.ResponseWriter, err error, general string) {
+	if errors.Is(err, db.ErrNoCampaign) {
+		writeError(w, http.StatusNotFound, noCampaign)
+		return
+	}
+	for reason, text := range refusals {
+		if errors.Is(err, reason) {
+			writeError(w, http.StatusConflict, text)
+			return
+		}
+	}
+	log.Print(err)
+	writeError(w, http.StatusInternalServerError, general)
+}
+
+// refusals is what the screen says about each reason of the store.
+var refusals = map[error]string{
+	db.ErrNotReady:       "Kampanyanın segmenti henüz hazır değil.",
+	db.ErrOldVersion:     "Kampanya bu arada değişti. Güncel hâline bakıp yeniden deneyin.",
+	db.ErrContentRunning: "Metin şu anda hazırlanıyor.",
+	db.ErrNoChannel:      "En az bir kanal açık olmalı.",
+	db.ErrApproved:       "Kampanya onaylandı, artık değiştirilemez.",
+}
+
+// versionBody reads a request body that names the version the marketer saw.
+func versionBody(w http.ResponseWriter, r *http.Request, into any, version func() int) bool {
+	status, message := readJSON(w, r, into)
+	if message == "" && version() < 1 {
+		status, message = http.StatusBadRequest, unreadable
+	}
+	if message != "" {
+		writeError(w, status, message)
+	}
+	return message == ""
+}
+
+func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
+	n, ok := id(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Version int `json:"version"`
+	}
+	if !versionBody(w, r, &body, func() int { return body.Version }) {
+		return
+	}
+	ctx, cancel := detached(r)
+	defer cancel()
+	campaign, err := c.store.ClaimContent(ctx, n, body.Version)
+	if err != nil {
+		refused(w, err, "İçerik yeniden üretilemedi.")
+		return
+	}
+	c.background(func() { c.produce(campaign) }, func() { c.endContent(campaign) })
+	writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
+}
+
+func (c *Campaigns) setChannels(w http.ResponseWriter, r *http.Request) {
+	n, ok := id(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Version int   `json:"version"`
+		SMS     *bool `json:"sms"`
+		Email   *bool `json:"email"`
+	}
+	if !versionBody(w, r, &body, func() int {
+		if body.SMS == nil || body.Email == nil {
+			return 0
+		}
+		return body.Version
+	}) {
+		return
+	}
+	ctx, cancel := detached(r)
+	defer cancel()
+	_, err := c.store.SetChannels(ctx, n, body.Version, content.Channels{SMS: *body.SMS, Email: *body.Email})
+	if err != nil {
+		refused(w, err, "Kanallar kaydedilemedi.")
+		return
+	}
+	// Read again: the answer is the campaign as the page shows it.
+	campaign, err := c.store.Campaign(ctx, n)
+	if err != nil {
+		refused(w, err, "Kampanya okunamadı.")
+		return
+	}
+	writeJSON(w, http.StatusOK, fullView(campaign))
+}
