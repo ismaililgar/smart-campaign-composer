@@ -10,6 +10,7 @@ git config user.name test
 git config user.email test@example.com
 git config commit.gpgsign false
 git config core.hooksPath "$hooks"
+git symbolic-ref HEAD refs/heads/main
 failed=0
 
 put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "${@:2}" > "$1"; git add -A; }
@@ -23,6 +24,9 @@ expect() {
 echo out.log > .git/info/exclude
 
 put README.md a;                       expect ok "a docs commit is free" "docs: a"
+put internal/a/a.go x;                 expect no "code cannot enter main directly" "chore: a stub"
+put internal/a/a_test.go x;            expect no "a test cannot enter main directly" "test: a"
+git switch -q -c ticket/01
 put internal/a/a.go x;                 expect no "a feat that names no test commit is rejected" "feat: a"
 put internal/a/a.go x;                 expect ok "a stub without behavior enters as chore" "chore: a stub"
 put internal/a/a_test.go one two;      expect no "a test file cannot enter with feat" "feat: a"
@@ -53,4 +57,62 @@ put web/src/V.test.ts a; put web/src/V.vue a; expect no "a Vue test and its comp
 put web/src/V.vue a;                   expect no "an unknown commit type cannot touch production code" "update v"
 put internal/db/migrations/002.sql a;  expect no "a migration is production code too" "feat: m"
 put internal/a/a.go z;                 expect ok "a refactor enters without touching tests" "refactor: a"
+put internal/b/b.go stub; put internal/b/b_test.go one
+                                       expect no "a stub in a test commit must be named" "test: b"
+put internal/b/b.go stub;              expect no "a stub needs its test in the same commit" "test: b
+
+Stub: b"
+put internal/b/b.go stub; put internal/b/b_test.go one
+                                       expect ok "a named stub enters with its test" "test: b
+
+Stub: b"
+put internal/b/b.go x; put internal/b/b_test.go one two
+                                       expect no "a Stub line does not open feat to tests" "feat: b
+
+Red-Test: $red
+Stub: b"
+
+# merge ok|no <name> <message>: merges the ticket branch into main.
+merge() {
+  local got=no
+  git merge -q --no-ff -m "$3" ticket/01 >out.log 2>&1 && got=ok
+  if [[ $got == "$1" ]]; then echo "ok   $2"; else echo "FAIL $2 (want $1, got $got)"; cat out.log; failed=1; fi
+  if [[ $got == no ]]; then git merge --abort 2>/dev/null; fi
+}
+git switch -q main
+put NOTES.md a;                        expect ok "a docs commit can go to main" "docs: notes"
+merge no "a merge needs the subject of a ticket" "Merge branch 'ticket/01'"
+git merge -q --no-ff --no-commit ticket/01 >/dev/null 2>&1; put internal/a/a.go smuggled
+                                       expect no "a merge cannot contain changes of its own" "ticket 01: a works"
+merge ok "a ticket branch enters main by a merge, also when main moved on" "ticket 01: a works"
+
+# guard 0|2 <command>: what the guard answers Claude Code, 2 blocks.
+guard() {
+  local got=0 text="${2//\"/\\\"}"
+  printf '{"tool_input":{"command":"%s"}}' "$text" | "$hooks/../.claude/hooks/tdd-guard.sh" 2>/dev/null || got=$?
+  if [[ $got == "$1" ]]; then echo "ok   guard $1: $2"; else echo "FAIL guard: $2 (want $1, got $got)"; failed=1; fi
+}
+guard 2 'git commit --no-verify -m x'
+guard 2 'git commit -n -m x'
+guard 2 'git config core.hooksPath x'
+guard 2 'git commit --amend'
+guard 2 'git rebase main'
+guard 2 'git reset --hard HEAD~1'
+guard 2 'git -C web/.. reset --hard'
+guard 2 'git pull --rebase'
+guard 2 'git pull -r origin main'
+guard 2 'git pull --ff-only'
+guard 2 'git merge --squash ticket/04'
+guard 2 'git merge --ff-only ticket/04'
+guard 2 'git push --force'
+guard 2 'git push --force-with-lease origin main'
+guard 2 'git push -f origin main'
+guard 0 'git merge --no-ff ticket/04 -m "ticket 04: x"'
+guard 0 'git merge --abort'
+guard 0 'git commit -m "docs: x"'
+guard 0 'git reset internal/a.go'
+guard 0 'git pull'
+guard 0 'git push origin main'
+guard 0 'git switch -c ticket/04'
+guard 0 'git log --first-parent --oneline main'
 exit $failed
