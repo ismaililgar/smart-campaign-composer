@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"campaign-composer/internal/content"
 	"campaign-composer/internal/segment"
 )
 
@@ -34,6 +35,14 @@ type Campaign struct {
 	CreatedAt time.Time
 	// Interrupted: still preparing although its attempt has ended.
 	Interrupted bool
+
+	Version        int
+	Channels       content.Channels
+	Texts          content.Texts
+	Content        ContentState
+	ContentProblem string
+	ContentAttempt int
+	Receipt        *Receipt // of an approved campaign
 }
 
 // Outcome is what an attempt ends with.
