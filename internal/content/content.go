@@ -17,8 +17,3 @@ const (
 	MaxBody     = 2000
 	MaxTemplate = 4000
 )
-
-// Check returns the reasons why t may not be stored; none if it may.
-func Check(t Texts, on Channels, brief string) []Problem {
-	return nil
-}
