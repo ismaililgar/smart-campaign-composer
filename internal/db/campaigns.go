@@ -48,6 +48,8 @@ var (
 	ErrDamagedRule = errors.New("the stored rule is damaged")
 	// ErrNotRetryable: an attempt is running or the campaign is ready.
 	ErrNotRetryable = errors.New("no new attempt for this campaign")
+	// ErrKeyReused: the key of a request belongs to a campaign of another brief.
+	ErrKeyReused = errors.New("the key belongs to another brief")
 	// ErrAttemptOver: the attempt has ended, so its result is not taken.
 	ErrAttemptOver = errors.New("the attempt is over")
 )
@@ -65,12 +67,35 @@ func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 
 // CreateCampaign stores a brief and starts its first attempt.
 func (s *Store) CreateCampaign(ctx context.Context, brief string) (Campaign, error) {
-	c, err := scanCampaign(s.pool.QueryRow(ctx,
-		"INSERT INTO campaigns (brief) VALUES ($1) RETURNING "+campaignColumns, brief))
-	if err != nil {
-		return Campaign{}, fmt.Errorf("create campaign: %w", err)
+	c, _, err := s.CreateCampaignOnce(ctx, brief, "")
+	return c, err
+}
+
+// CreateCampaignOnce is CreateCampaign for a request with a key, a UUID or
+// empty for none. A key that has a campaign gives that one, with created false.
+func (s *Store) CreateCampaignOnce(ctx context.Context, brief, key string) (c Campaign, created bool, err error) {
+	var stored any // NULL: no key
+	if key != "" {
+		stored = key
 	}
-	return c, nil
+	// One statement decides, so that of requests at the same time one stores.
+	c, err = scanCampaign(s.pool.QueryRow(ctx, `INSERT INTO campaigns (brief, request_key) VALUES ($1, $2)
+		ON CONFLICT (request_key) DO NOTHING RETURNING `+campaignColumns, brief, stored))
+	switch {
+	case err == nil:
+		return c, true, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return Campaign{}, false, fmt.Errorf("create campaign: %w", err)
+	}
+	c, err = scanCampaign(s.pool.QueryRow(ctx,
+		"SELECT "+campaignColumns+" FROM campaigns WHERE request_key = $1", stored))
+	switch {
+	case err != nil:
+		return Campaign{}, false, fmt.Errorf("read the campaign of a key: %w", err)
+	case c.Brief != brief:
+		return Campaign{}, false, ErrKeyReused
+	}
+	return c, false, nil
 }
 
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the

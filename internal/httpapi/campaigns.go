@@ -20,7 +20,7 @@ import (
 
 // CampaignStore is the data of the campaigns.
 type CampaignStore interface {
-	CreateCampaign(ctx context.Context, brief string) (db.Campaign, error)
+	CreateCampaignOnce(ctx context.Context, brief, key string) (db.Campaign, bool, error)
 	Campaign(ctx context.Context, id int64) (db.Campaign, error)
 	Campaigns(ctx context.Context) ([]db.Campaign, error)
 	CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (db.RecipientCounts, error)
@@ -173,16 +173,59 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, message)
 		return
 	}
-	ctx, cancel := detached(r)
-	defer cancel()
-	campaign, err := c.store.CreateCampaign(ctx, brief)
-	if err != nil {
-		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Kampanya kaydedilemedi.")
+	key, ok := requestKey(r)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "İstek anahtarı geçersiz.")
 		return
 	}
-	c.prepare(campaign)
-	writeJSON(w, http.StatusCreated, map[string]int64{"id": campaign.ID})
+	ctx, cancel := detached(r)
+	defer cancel()
+	campaign, created, err := c.store.CreateCampaignOnce(ctx, brief, key)
+	switch {
+	case errors.Is(err, db.ErrKeyReused):
+		writeError(w, http.StatusConflict, "Bu istek anahtarı başka bir brief için kullanılmış.")
+	case err != nil:
+		log.Print(err)
+		writeError(w, http.StatusInternalServerError, "Kampanya kaydedilemedi.")
+	case !created:
+		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
+	default:
+		c.prepare(campaign)
+		writeJSON(w, http.StatusCreated, map[string]int64{"id": campaign.ID})
+	}
+}
+
+// requestKey reads the header Idempotency-Key: empty without one, and not ok
+// unless it is a single UUID.
+func requestKey(r *http.Request) (key string, ok bool) {
+	values := r.Header.Values("Idempotency-Key")
+	if len(values) == 0 {
+		return "", true
+	}
+	if len(values) > 1 || !isUUID(values[0]) {
+		return "", false
+	}
+	return values[0], true
+}
+
+// isUUID reports whether s is written as 8-4-4-4-12 hexadecimal digits.
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := range len(s) {
+		switch i {
+		case 8, 13, 18, 23:
+			if s[i] != '-' {
+				return false
+			}
+		default:
+			if !strings.ContainsRune("0123456789abcdefABCDEF", rune(s[i])) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // id reads the campaign number of the path, answering 404 if it is none.
