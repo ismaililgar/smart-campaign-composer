@@ -319,3 +319,20 @@ describe('an approved campaign', () => {
     expect(app.find('[role="alert"]').exists()).toBe(false)
   })
 })
+
+// Row 51: the earlier text can be approved after a failed or cut off production.
+describe('approving the earlier text', () => {
+  it.each(['failed', 'interrupted'])('is open when the content is %s', async (state) => {
+    const content = { ...campaign().content, state, problem: state === 'failed' ? 'Bir sorun var.' : '' }
+    const { posts } = stub({
+      'GET /api/campaigns/3': json(campaign({ version: 5, content })),
+      [`POST ${url}`]: json(receipt),
+    })
+    const app = await page()
+    expect(app.text()).toContain('Önceki metin')
+    expect(closed(app)).toBe(false)
+    await approve(app).trigger('click')
+    await flushPromises()
+    expect(posts()).toEqual([{ url, body: { version: 5, list: 'abc123', repeats: [] } }])
+  })
+})
