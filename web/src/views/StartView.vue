@@ -25,11 +25,18 @@ async function load() {
   }
 }
 
+// The text last sent without a success, and its key: the same text sent again
+// may already be stored.
+let unanswered: { brief: string; key: string } | undefined
+
 async function send() {
   sending.value = true
   sendError.value = ''
   try {
-    const id = await createCampaign(brief.value)
+    const text = brief.value
+    if (unanswered?.brief !== text) unanswered = { brief: text, key: crypto.randomUUID() }
+    const id = await createCampaign(text, unanswered.key)
+    unanswered = undefined
     await router.push(`/campaigns/${id}`)
   } catch (error) {
     sendError.value = (error as Error).message

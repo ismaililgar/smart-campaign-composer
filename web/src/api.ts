@@ -58,11 +58,12 @@ export function fetchLLM(): Promise<LLMInfo> {
   return request<LLMInfo>('Model bilgisi alınamadı.', '/api/llm')
 }
 
-export async function createCampaign(brief: string): Promise<number> {
+// key stands for one wish of one brief: the server keeps one campaign for it.
+export async function createCampaign(brief: string, key: string): Promise<number> {
   const general = 'Kampanya gönderilemedi.'
   const body = await request<{ id?: number }>(general, '/api/campaigns', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
     body: JSON.stringify({ brief }),
   })
   if (typeof body.id !== 'number') throw new ApiError(general)
