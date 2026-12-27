@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/segment"
 )
@@ -15,6 +17,12 @@ type ChannelCounts struct {
 	SMS   int
 	Email int
 	Total int // distinct people with a permission for at least one channel
+}
+
+// querier is the pool or a transaction.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
 // RecipientCounts says how many people a segment rule reaches.
@@ -27,6 +35,10 @@ type RecipientCounts struct {
 // CountRecipients counts the people rule selects at the instant now. Only
 // people who permit a channel are counted for it.
 func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (RecipientCounts, error) {
+	return countRecipients(ctx, s.pool, rule, now)
+}
+
+func countRecipients(ctx context.Context, q querier, rule segment.Rule, now time.Time) (RecipientCounts, error) {
 	root, ok := rule.Root()
 	if !ok {
 		return RecipientCounts{}, errors.New("count recipients: no rule")
@@ -35,7 +47,7 @@ func (s *Store) CountRecipients(ctx context.Context, rule segment.Rule, now time
 	matched := b.group(root)
 
 	var c RecipientCounts
-	err := s.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT count(*) FILTER (WHERE matched AND sms),
 		       count(*) FILTER (WHERE matched AND email),
 		       count(*) FILTER (WHERE matched),

@@ -32,6 +32,7 @@ type CampaignStore interface {
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
+	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
@@ -72,6 +73,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/campaigns/{id}/segment", c.retry)
 	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
+	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
 }
 
 type campaignView struct {
@@ -344,7 +346,5 @@ func (c *Campaigns) recipients(w http.ResponseWriter, r *http.Request, campaign 
 		writeError(w, http.StatusInternalServerError, "Kişi sayısı hesaplanamadı.")
 		return
 	}
-	writeJSON(w, http.StatusOK, recipientsView{
-		Selected: channelView(counts.Selected), Reachable: channelView(counts.Reachable), Everyone: counts.Everyone,
-	})
+	writeJSON(w, http.StatusOK, recipientsOf(counts))
 }
