@@ -358,3 +358,30 @@ describe('the list of campaigns after a failed send', () => {
     expect(keys[1]).toBe(keys[0])
   })
 })
+
+// Row 52: the first read of the list is slow, the one after a failed send fails.
+describe('an older read of the list that succeeds after a newer one failed', () => {
+  it('is shown and takes the error of the list away', async () => {
+    let older: (r: Response) => void = () => {}
+    let reads = 0
+    stub({
+      'GET /api/campaigns': () =>
+        reads++ === 0
+          ? new Promise<Response>((resolve) => (older = resolve))
+          : Response.json({ error: 'Kampanyalar okunamadı.' }, { status: 500 }),
+      'POST /api/campaigns': () => Promise.reject(new TypeError('offline')),
+    })
+    const { app } = await start()
+    const alerts = () => app.findAll('[role="alert"]').map((a) => a.text())
+    await app.get('textarea').setValue('bir brief')
+    await app.get('form').trigger('submit')
+    await flushPromises()
+    expect(alerts()).toEqual(['Kampanya gönderilemedi.', 'Kampanyalar okunamadı.'])
+
+    older(Response.json({ campaigns: [{ id: 4, brief: 'eski brief', state: 'ready', state_text: 'Hazır' }] }))
+    await flushPromises()
+    expect(app.findAll('[data-test="campaign"]').map((r) => r.text())).toHaveLength(1)
+    expect(app.get('[data-test="campaign"]').text()).toContain('eski brief')
+    expect(alerts()).toEqual(['Kampanya gönderilemedi.'])
+  })
+})
