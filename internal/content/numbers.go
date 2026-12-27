@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // number is one number of a text.
@@ -18,7 +20,9 @@ type number struct {
 }
 
 var (
-	token = regexp.MustCompile(`\d+(?:[.,]\d+)*|\p{L}+(?:['’]\p{L}+)?|[%₺]|[^\s\d\p{L}%₺]+`)
+	// A number character of another kind, as ９０, ٩٠, ½ or ①, is a number too. It
+	// is compared as written: one that the brief does not have is refused.
+	token = regexp.MustCompile(`\d+(?:[.,]\d+)*|[^\P{N}0-9]+|\p{L}+(?:['’]\p{L}+)?|[%₺]|[^\s\p{N}\p{L}%₺]+`)
 	// 5.000 or 5.000,50 or 250,50: a point separates thousands, a comma decimals.
 	turkish = regexp.MustCompile(`^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$`)
 	liraly  = regexp.MustCompile(`^(?:tl|lira)(?:lik|lık|ye|ya|yi|yı|den|dan|de|da|e|a|i|ı)?$`)
@@ -55,6 +59,62 @@ func spelled(words []string) int64 {
 	return total + part
 }
 
+// joined splits a word such as "yüzdeelli" or "ellibin" into its number words.
+// It is nil unless the whole word is two or more of them; the last one may have
+// an ending. No number word begins another, so there is only one way to split.
+func joined(word string) []string {
+	var parts []string
+	rest, percent := strings.CutPrefix(word, "yüzde")
+	// "yüzde" is one word, not "yüz" with an ending.
+	if percent {
+		if rest == "" {
+			return nil
+		}
+		parts = []string{"yüzde"}
+	}
+	for rest != "" {
+		if numberWord(rest) || numberWord(ending.ReplaceAllString(rest, "")) {
+			parts = append(parts, rest)
+			break
+		}
+		next := ""
+		for _, set := range []map[string]int64{ones, thousands, {"yüz": 100}} {
+			for w := range set {
+				if strings.HasPrefix(rest, w) {
+					next = w
+				}
+			}
+		}
+		if next == "" {
+			return nil
+		}
+		parts, rest = append(parts, next), rest[len(next):]
+	}
+	if len(parts) < 2 {
+		return nil
+	}
+	return parts
+}
+
+// tokens returns the pieces of s in lower case, without a suffix after an
+// apostrophe, and where each is. The words of a joined number share a place.
+func tokens(s string) (texts []string, at [][]int) {
+	for _, t := range token.FindAllStringIndex(s, -1) {
+		text := lower(s[t[0]:t[1]])
+		if cut := strings.IndexAny(text, "'’ʼ"); cut > 0 {
+			text = text[:cut]
+		}
+		parts := joined(text)
+		if parts == nil {
+			parts = []string{text}
+		}
+		for _, part := range parts {
+			texts, at = append(texts, part), append(at, t)
+		}
+	}
+	return texts, at
+}
+
 // value is the form in which numbers written in digits are compared. Anything
 // else, such as a date, stays as written.
 func value(digits string, times int64) string {
@@ -77,16 +137,15 @@ func value(digits string, times int64) string {
 // numbers returns every number in digits of s, and those in words that stand
 // with a percent sign, an amount or a unit: "bir tıkla" is no number.
 func numbers(s string) []number {
-	at := token.FindAllStringIndex(s, -1)
-	texts := make([]string, len(at)) // in lower case, without a suffix after an apostrophe
-	for i, t := range at {
-		texts[i] = lower(s[t[0]:t[1]])
-		if cut := strings.IndexAny(texts[i], "'’"); cut > 0 {
-			texts[i] = texts[i][:cut]
-		}
-	}
+	texts, at := tokens(s)
 	is := func(i int, words ...string) bool { return i >= 0 && i < len(texts) && slices.Contains(words, texts[i]) }
-	digits := func(i int) bool { return i >= 0 && i < len(texts) && texts[i][0] >= '0' && texts[i][0] <= '9' }
+	digits := func(i int) bool {
+		if i < 0 || i >= len(texts) {
+			return false
+		}
+		first, _ := utf8.DecodeRuneInString(texts[i])
+		return unicode.IsNumber(first)
+	}
 
 	var list []number
 	for i := 0; i < len(texts); i++ {

@@ -23,7 +23,7 @@ type word struct {
 var (
 	spaced = regexp.MustCompile(`[^\s\p{Z}]+`)
 	// A Turkish suffix after an apostrophe is not part of a link or a code.
-	suffix = regexp.MustCompile(`['’]\p{L}{1,6}$`)
+	suffix = regexp.MustCompile(`['’ʼ]\p{L}{1,6}$`)
 )
 
 const (
