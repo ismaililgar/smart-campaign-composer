@@ -75,10 +75,36 @@ export interface Condition {
   children?: Condition[]
 }
 
+export interface Channels {
+  sms: boolean
+  email: boolean
+}
+
+export interface Content {
+  state: 'none' | 'running' | 'interrupted' | 'failed' | 'ready'
+  problem: string
+  sms: string
+  subject: string
+  body: string
+  warnings: string[]
+}
+
+// Receipt is what an approval did.
+export interface Receipt {
+  approved_at: string
+  sms: number
+  email: number
+}
+
 export interface Campaign extends CampaignSummary {
   message: string
   can_retry: boolean
   conditions?: Condition
+  // Of a campaign with a ready segment.
+  version?: number
+  channels?: Channels
+  content?: Content
+  approved?: Receipt
 }
 
 export interface ChannelCounts {
@@ -112,4 +138,35 @@ export async function retryCampaign(id: string): Promise<void> {
   await request('Kampanya yeniden denenemedi.', `/api/campaigns/${encodeURIComponent(id)}/segment`, {
     method: 'POST',
   })
+}
+
+// Approval is what is about to be approved.
+export interface Preview extends Recipients {
+  list: string
+  too_long: Partial<Record<'sms' | 'subject' | 'body', number>>
+  repeats: { id: number; approved_at: string; same_brief: boolean; same_rule: boolean }[]
+}
+
+const campaignURL = (id: string, part: string) => `/api/campaigns/${encodeURIComponent(id)}/${part}`
+
+function send(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+export async function fetchPreview(id: string): Promise<Preview> {
+  const general = 'Onay bilgisi alınamadı.'
+  const body = await request<Partial<Preview>>(general, campaignURL(id, 'approval'))
+  if (!body.selected || typeof body.list !== 'string' || !body.too_long || !body.repeats) {
+    throw new ApiError(general)
+  }
+  return body as Preview
+}
+
+export async function produceContent(id: string, version: number): Promise<void> {
+  await request('İçerik yeniden üretilemedi.', campaignURL(id, 'content'), send('POST', { version }))
+}
+
+export async function saveChannels(id: string, version: number, channels: Channels): Promise<void> {
+  const body = { version, ...channels }
+  await request('Kanallar kaydedilemedi.', campaignURL(id, 'channels'), send('PUT', body))
 }

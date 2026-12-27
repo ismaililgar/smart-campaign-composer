@@ -4,11 +4,17 @@ import { RouterLink, useRoute } from 'vue-router'
 import {
   fetchCampaign,
   fetchLLM,
+  fetchPreview,
   fetchRecipients,
+  produceContent,
   retryCampaign,
+  saveChannels,
   type Campaign,
+  type Channels,
+  type Preview,
   type Recipients,
 } from '../api'
+import CampaignContent from '../components/CampaignContent.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 
@@ -21,7 +27,10 @@ const recipients = ref<Recipients>()
 const examples = ref<string[]>([])
 const error = ref('')
 const countError = ref('')
-const retrying = ref(false)
+const preview = ref<Preview>()
+const previewError = ref('')
+// A change is being sent, or what came of it is being read.
+const sending = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
@@ -31,6 +40,7 @@ const rewrite = ['question', 'unsupported', 'not_recognized']
 
 async function load() {
   clearTimeout(timer)
+  const before = campaign.value?.state
   try {
     campaign.value = await fetchCampaign(id)
     error.value = ''
@@ -43,7 +53,15 @@ async function load() {
     timer = setTimeout(load, pollMillis)
     return
   }
-  if (campaign.value?.state === 'ready') await count()
+  if (campaign.value?.state === 'ready') {
+    await count()
+    await readPreview()
+    // The content starts right after the segment is ready, maybe not yet.
+    const starting = before === 'preparing' && campaign.value.content?.state === 'none'
+    if (!left && (starting || campaign.value.content?.state === 'running')) {
+      timer = setTimeout(load, pollMillis)
+    }
+  }
   if (campaign.value?.state === 'not_recognized') {
     examples.value = await fetchLLM().then(
       (llm) => llm.examples ?? [],
@@ -61,19 +79,49 @@ async function count() {
   }
 }
 
-async function retry() {
-  retrying.value = true
+// readPreview reads what an approval would do, if there can be one now. What was
+// read before is dropped: it may belong to an earlier version.
+async function readPreview() {
+  preview.value = undefined
+  previewError.value = ''
+  const c = campaign.value
+  if (!c?.content || c.content.state === 'running' || c.approved) return
+  try {
+    preview.value = await fetchPreview(id)
+  } catch (e) {
+    previewError.value = (e as Error).message
+  }
+}
+
+// change sends a request that changes the campaign and reads what is stored,
+// whether it was taken, refused or its answer lost.
+async function change(request: () => Promise<void>) {
+  if (sending.value) return
+  sending.value = true
   let refused = ''
   try {
-    await retryCampaign(id)
+    await request()
   } catch (e) {
     refused = (e as Error).message
   }
-  recipients.value = undefined
   await load()
   if (refused) error.value = refused
-  retrying.value = false
+  sending.value = false
 }
+
+const retry = () =>
+  change(async () => {
+    try {
+      await retryCampaign(id)
+    } finally {
+      recipients.value = undefined
+    }
+  })
+
+const produce = () => change(() => produceContent(id, campaign.value!.version!))
+
+const choose = (channels: Channels) =>
+  change(() => saveChannels(id, campaign.value!.version!, channels))
 
 onUnmounted(() => {
   left = true
@@ -99,7 +147,7 @@ void load()
     <ul v-if="campaign.state === 'not_recognized'">
       <li v-for="example in examples" :key="example">{{ example }}</li>
     </ul>
-    <button v-if="campaign.can_retry" type="button" :disabled="retrying" @click="retry">Tekrar dene</button>
+    <button v-if="campaign.can_retry" type="button" :disabled="sending" @click="retry">Tekrar dene</button>
 
     <template v-if="campaign.conditions">
       <h3>Koşullar</h3>
@@ -109,6 +157,17 @@ void load()
       <p v-if="countError" role="alert">{{ countError }}</p>
       <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
       <p v-else>Kişi sayısı hesaplanıyor…</p>
+    </template>
+
+    <template v-if="campaign.content">
+      <p v-if="previewError" role="alert">{{ previewError }}</p>
+      <CampaignContent
+        :campaign="campaign"
+        :preview="preview"
+        :sending="sending"
+        @produce="produce"
+        @choose="choose"
+      />
     </template>
   </template>
 </template>
