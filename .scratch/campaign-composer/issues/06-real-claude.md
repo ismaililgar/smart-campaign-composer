@@ -1,10 +1,12 @@
-# 06: Connecting the real Claude
+# 06: The real Claude and the eval
 
-**What to build:** With an API key the same flow runs with Claude Sonnet 5.6 instead of the mock; Claude's errors are visible to the marketer.
+**What to build:** With an API key the same flow runs with Claude Sonnet 5.6 instead of the mock; Claude's errors are visible to the marketer. `make eval` measures the accuracy of segments, behavior and content with 25 briefs and produces a readable report.
 
-**Blocked by:** 04 (Clarification, defaults and unsupported conditions), 05 (Content generation)
+**Blocked by:** 04 (Clarification, defaults and unsupported conditions), 07 (Streaming content, editing and preview)
 
 **Status:** ready-for-agent
+
+**Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
 
 - [ ] The official Go SDK is used; the key is read from `ANTHROPIC_API_KEY` and the model from `ANTHROPIC_MODEL`
 - [ ] Without a key the mock runs, with a key Claude runs; when Claude gives an error there is no fallback to the mock, and the error and "try again" are shown
@@ -14,3 +16,14 @@
 - [ ] The token usage of every call is recorded
 - [ ] The types of error are tested with fake HTTP responses, without a real key
 - [ ] The example briefs are tried with the real API; the output and the measured cost are kept as evidence
+
+Eval (from 17):
+
+- [ ] The briefs include clear, nested, ambiguous, contradictory, unsupported and injection examples
+- [ ] A segment is compared by the people it selects in a special set of people with boundary cases
+- [ ] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
+- [ ] Content is measured: limits, discount rate, invented code or link
+- [ ] The report shows the result per category, the failed examples, the model, date, tokens and cost
+- [ ] Without a key it runs with the mock, and the report says that it does not measure Claude
+- [ ] The estimated cost is shown before running; total spending on the real API does not exceed $15
+- [ ] The real result is kept as it is, even below the target (target: 100% on injection, at least 90% overall)

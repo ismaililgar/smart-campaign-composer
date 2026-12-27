@@ -2,9 +2,13 @@
 
 **What to build:** On a test screen a random person's permission is withdrawn, and the same screen verifies that the person gets no message.
 
-**Blocked by:** 12 (Errors and retry), 13 (Live dashboard)
+**Blocked by:** 12 (Errors, retry and stopping), 13 (Live dashboard and metrics)
 
 **Status:** ready-for-agent
+
+**Estimate:** 1.25 h. **Actual:** -
+
+Good to have. The behavior itself is tested in 05, 10, 12 and 16.
 
 - [ ] The campaign and channel are chosen; the person is chosen at random. The screen says that this is a test tool
 - [ ] Before approval: someone who matches the segment is chosen and the number of people drops by one; after approval the screen shows that the person is not on the recipient list

@@ -1,10 +1,12 @@
-# 12: Errors and retry
+# 12: Errors, retry and stopping
 
-**What to build:** When the provider gives an error, each message is retried in the way that suits the error or closed with its reason; no message is left hanging.
+**What to build:** When the provider gives an error, each message is retried in the way that suits the error or closed with its reason; no message is left hanging. The marketer can stop a running send for good.
 
-**Blocked by:** 11 (Central rate limit)
+**Blocked by:** 10 (Sending within the rate limit)
 
 **Status:** ready-for-agent
+
+**Estimate:** 2.5 h, 50 min of them the user. **Actual:** -
 
 - [ ] On 429, `Retry-After` is applied in both formats and all workers of that channel wait; the other channel is not affected
 - [ ] A missing or malformed `Retry-After` falls back to a safe default wait
@@ -15,4 +17,13 @@
 - [ ] A message that was accepted but whose connection dropped is retried, and the provider records a single delivery
 - [ ] If permission is withdrawn for a message with an unknown result, it is not sent again; its state is queried. If accepted it becomes "sent", without a record "skipped", without an answer "uncertain"
 - [ ] A message with an unknown result whose retry time has run out is also queried before it is closed
+- [ ] Compose runs the provider with the default error rates of `DECISIONS.md` again
+
+Stopping (from 14):
+
+- [ ] Before stopping, the screen says clearly that sent messages cannot be recalled and asks for confirmation
+- [ ] Waiting messages become "cancelled"; no check made after the stop is recorded results in a send
+- [ ] Messages on their way to the provider are closed with their real result
+- [ ] Messages with an unknown result are not sent again; their state is queried
+- [ ] A repeated stop has no effect; a stopped campaign cannot be resumed
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes

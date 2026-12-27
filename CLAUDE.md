@@ -66,20 +66,23 @@ The main session manages, a subagent writes the code, the user approves every ti
 - **Main session (Opus 5.6):** design note, review, presentation.
 - **Subagent (Sonnet 5.6, started with `model: sonnet`):** tests and code.
 
-1. **Selection:** The main session gives the lowest-numbered ticket under `.scratch/campaign-composer/issues/` whose dependencies are `done` to a single subagent. Tickets are not carried out in parallel.
-2. **Design note (only 02, 03, 08, 10):** Before any code, the main session adds a technical design of at most one page to the ticket file under `## Design`. Implementation does not start until the user approves it. Other tickets are implemented directly.
+1. **Selection:** The main session gives the next ticket in the order of `DECISIONS.md`, "Scope and order until the delivery", to a single subagent. Tickets are not carried out in parallel.
+2. **Design note (only 02, 03, 05, 10):** Before any code, the main session adds a technical design of at most one page to the ticket file under `## Design`. Implementation does not start until the user approves it. Other tickets are implemented directly.
    - 02: the structure of the rule tree and the boundaries of the domain.
    - 03: the LLM interface shared by the mock and the real Claude, and the tool loop.
-   - 08: campaign and message tables, state transitions; able to carry 10-15.
-   - 10: how leases, attempt records and the rate limit row work together; also covers 11 and 12.
-3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and commits as described under "Commits". When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of and the test output.
-   - In 04, 08, 10, 11 and 12 two subagents work, each started with a clean context: one writes the tests of a behavior from the approved scope and the design note, if there is one, without seeing an implementation; the other writes the code and may not change the tests. If they disagree on what the requirement means, the main session takes it to the user.
+   - 05: campaign and message tables, state transitions; able to carry 10-15.
+   - 10: how leases, attempt records and the rate limit row work together; also covers 12.
+3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and commits as described under "Commits". When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of, the test output and the test report (see "Test report").
+   - In 04, 05, 10 and 12 two subagents work, each started with a clean context: one writes the tests of a behavior from the approved scope and the design note, if there is one, without seeing an implementation; the other writes the code and may not change the tests. If they disagree on what the requirement means, the main session takes it to the user.
 4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
-   - **Planted faults:** In every ticket but 20 the main session plants faults of its own where `make test-mutation` does not reach: order of work, limits, rights, what the parts hand to each other, screens. In 16, 17 and 19 it checks that those tests notice them. A fault that goes uncaught gets a test.
-   - **Blind check:** In 04-15 and 18, once the code is finished, a subagent with a clean context (Sonnet 5.6) writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither the code nor the existing tests, and its tests run in a copy outside the repository. The main session reproduces each failure: a bug is fixed test first, an unclear requirement goes to the user. Only tests that protect something new enter the repository.
+   - **Planted faults:** In every ticket but 20 the main session plants faults of its own where `make test-mutation` does not reach: order of work, limits, rights, what the parts hand to each other, screens. In 16, 19 and the eval of 06 it checks that those tests notice them. A fault that goes uncaught gets a test.
+   - **Blind check:** In every ticket but 16, 19 and 20, once the code is finished, a subagent with a clean context (Sonnet 5.6) writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither the code nor the existing tests, and its tests run in a copy outside the repository. The main session reproduces each failure: a bug is fixed test first, an unclear requirement goes to the user. Only tests that protect something new enter the repository.
    - In 20 a subagent with a clean context installs and tries the project with the README alone.
    - The review record says what each of the two checks found and what it cost.
-5. **Presentation:** The main session shares the result openly: what was done, the commit range, the changed files, the test output, how to try it, what was found and fixed in review, the decisions made and the remaining doubts.
+5. **Presentation:** In this order:
+   1. The test report, "Not covered" included (see "Test report"). "The tests pass" is not a presentation.
+   2. If the ticket touches one of the four critical areas (no double sending; the rate limit per channel with several workers; permission before every send, withdrawn after approval included; no unvalidated LLM output in SQL, and prompt injection): the lines the user should read closely, as `file:line`, each with what goes wrong if it is wrong.
+   3. The rest, briefly: what was done, the commit range, how to try it, what was found and fixed in review, the decisions made, the remaining doubts, and the estimated against the actual time.
 6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`; after the handoff is committed, the main session merges the branch.
 7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session, apart from its draft (see below); the user runs `/clear` and pastes the prompt.
    - The handoff holds only what is not written elsewhere in the repository: open decisions, points that affect the next ticket, methods that worked. Decisions and the review record are not repeated.
@@ -103,10 +106,23 @@ The main session manages, a subagent writes the code, the user approves every ti
 
 To keep the context small, subagent reports are short; long output goes to a file and only the needed lines are read. This does not change the rule of reading the whole diff.
 
-The agent review is complete for every ticket. A starting suggestion for the user's review (not binding):
+**Time:** Every ticket file has an estimate and gets the actual time when it is closed. Once a ticket has taken 30% more than its estimate, the main session tells the user at once, with a proposal of what to cut; it does not wait for the end.
 
-- **Line by line:** 02, 03, 08, 09, 10, 11, 12, 16.
-- **By running and trying:** The others.
+### Test report
+
+The user reviews tests before code and must see what is covered, and what is not, without opening a test file and without reading a wall of text.
+
+**In the conversation** (Turkish, fits on one screen):
+
+1. **Not covered**, first: every case without a test, one line each: the case, what would happen, why it has no test. This list is never shortened or summed up. A case covered in one layer only (the rule, but not the mock or the screen) belongs here.
+2. **Covered:** one row per behavior, at most about 12 rows, a short sentence per cell: the case and its expected result, in concrete words ("a brief with a cart condition but no time is refused", not "invalid input"); the fault that breaks the test; the criterion; `file:line`. Similar cases share a row with their count ("all 81 provinces").
+3. One line with the results of `make test` and `make test-mutation`, and the link to the full table.
+
+**In the ticket file**, under `## Test report`: the full table, one row per test, with the same columns and how the fault is known: seen in the red run, seen with a planted fault, or **not tried**. In the critical areas "not tried" is not accepted.
+
+- **Where the cases come from:** Before reading the tests, the main session writes the cases down from the criteria: for every input missing, empty, at and beyond its limits, of the wrong kind, repeated, at the same time, and combined with the others. Then it looks for the test of each. A case without a test gets one or goes to "Not covered".
+- **Subagents:** Every prompt for a subagent that writes or checks tests names this section and asks for the full table and "Not covered". A report that says only that the tests pass is sent back.
+- **Checking:** The main session opens every test named in the report and compares it with its row.
 
 ### TDD
 
@@ -121,7 +137,7 @@ It holds for every session and subagent throughout development. Only the user de
 
 `.githooks/commit-msg` enforces the commit order of 2-4 and the ticket branches (see "Commits"); `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it and from rewriting the history. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
 
-**Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 08, 10, 11, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
+**Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 05, 10, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
 
 ### Recording decisions and changes of direction
 

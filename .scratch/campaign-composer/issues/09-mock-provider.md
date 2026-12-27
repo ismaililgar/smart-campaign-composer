@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Estimate:** 1 h, 25 min of them the user. **Actual:** -
+
 - [ ] The idempotency key is required; check and record are one atomic step. Even if the same key arrives concurrently, a single message is delivered and the first result is returned
 - [ ] The same key with different content is rejected
 - [ ] The key records are in their own separate database and are not lost on restart

@@ -1,10 +1,12 @@
-# 07: Editing and preview
+# 07: Streaming content, editing and preview
 
-**What to build:** The marketer edits the texts, can turn a channel off, and sees before approval how the message will look for real recipients.
+**What to build:** The content streams to the screen live. The marketer edits the texts, can turn a channel off, and sees before approval how the message will look for real recipients.
 
-**Blocked by:** 05 (Content generation)
+**Blocked by:** 05 (Content and approval)
 
 **Status:** ready-for-agent
+
+**Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
 
 - [ ] Every save creates a new version; a save based on an old version is rejected and a refresh is requested
 - [ ] The preview is shown with 3 real recipients, including the one who gets the longest message
@@ -13,3 +15,8 @@
 - [ ] A percentage or amount typed by hand that is not in the brief only produces a warning
 - [ ] The segment cannot be edited; the screen points to changing the brief and producing a new campaign
 - [ ] The text is shown as plain text; HTML does not run
+
+Streaming (from 05):
+
+- [ ] The LLM streams JSON bound to a schema; the browser receives the SMS, subject and body field by field over SSE
+- [ ] The content is stored only when the stream has ended and the whole has been validated; content cut off midway never becomes approvable

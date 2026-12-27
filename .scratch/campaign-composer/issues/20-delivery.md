@@ -2,9 +2,11 @@
 
 **What to build:** Someone seeing the project for the first time installs it, tries it and learns its limits from the README alone.
 
-**Blocked by:** 01-19 and 21 (all of them; a ticket we decide not to do is written in the README)
+**Blocked by:** every must have ticket (`DECISIONS.md`, "Scope and order until the delivery"); a ticket not done is written in the README
 
 **Status:** ready-for-agent
+
+**Estimate:** 2 h, 60 min of them the user; target Friday 2027-01-01 15:00, deadline 17:00. **Actual:** -
 
 - [ ] In a clean copy, `docker compose up` and `make test` work without `.env`; their output is verified
 - [ ] The README covers setup, a short architecture, the flows to try and the known limitations; it explains why the case's brief starts with a question

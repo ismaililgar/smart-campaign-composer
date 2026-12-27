@@ -330,7 +330,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Tests and code by separate agents where a fault is expensive
 
-- **Choice:** In tickets 04, 08, 10, 11 and 12 one subagent writes the tests and another the code, each with a clean context. In the other tickets one subagent writes both, as before.
+- **Choice:** In tickets 04, 05, 10 and 12 (05 and 10 took over 08 and 11) one subagent writes the tests and another the code, each with a clean context. In the other tickets one subagent writes both, as before.
 - **Why:** An agent that writes both can carry the same wrong assumption into both. In ticket 21 the tests covered the role, the settings and the seed one by one, but not that `main.go` puts them together correctly: the main session had left it out of the scope, and the subagent did not notice.
 - **Alternative:** Two agents in every ticket: more time and cost where a fault is cheap.
 - **Limitation:** The main session writes the scope both agents work from, so a case missing there is missed by both. The user's approval of the scope and the planted faults are the check on that.
@@ -341,7 +341,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** Every ticket that changes behavior is reviewed with faults planted by the main session and with tests by an agent that sees neither code nor tests. Which ticket gets which check: `CLAUDE.md`, "Agent review".
 - **Why:** In ticket 03 they found different things. 32 planted faults showed 5 gaps in the tests, while the code was right. The blind check (49 tests, about 6 minutes, 122,000 tokens) found a bug in the mock and an unclear requirement; its tests caught 3 of those 5 faults.
 - **Alternative:** Two agents from the start in every ticket: a clean view too, but more coordination, and not measured yet. It stays where a fault is expensive.
-- **Limitation:** The numbers come from one ticket. After 04, 05 and 06 they are looked at with the user; a check that finds nothing in three tickets is dropped or narrowed. That the agent does not look at the code is an instruction, not a barrier.
+- **Limitation:** The numbers come from one ticket. After the next three tickets (05, 09, 10) they are looked at with the user; a check that finds nothing in three tickets is dropped or narrowed. That the agent does not look at the code is an instruction, not a barrier.
 - **User steered:** The AI wanted both checks for 04 only. The user objected: if a benefit was seen and measured, it should be weighed for all other processes too. The AI proposed this rule and a blind check of the finished ticket 02, whose rule everything rests on; the user approved both.
 
 ## Commit size: one behavior, about 200 lines
@@ -405,7 +405,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** A separate command that plants faults in the code, with the list kept in the repository. A fault the tests miss, or a line of the list that no longer matches the code, makes the command fail.
 - **Why:** In ticket 02, while all tests passed, only 73 of 161 faults planted by field and operator were caught. The tests were largely built around the "last 30 days" example.
 - **Alternatives:** A one-time trial: the gaps come back as fields are added. A ready-made tool: it changes Go operators but does not produce faults in SQL text or in the field-operator table.
-- **Growth:** The list grows in the tickets where a fault is expensive: 08, 10, 11, 12 and 15. In tickets about screens and text the cost outweighs the benefit.
+- **Growth:** The list grows in the tickets where a fault is expensive: 05, 10, 12 and 15. In tickets about screens and text the cost outweighs the benefit.
 - **Cost:** The list is updated as the code changes. It runs separately so as not to slow `make test` down.
 - **User steered:** The user said that the tests must not be tailored to a single brief, asked for mutation tests by field and operator, and decided to make them permanent. The AI proposed the separate command.
 
@@ -485,3 +485,38 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Why:** The session records of 2026-12-26 showed about 3.5 hours of the user reading, deciding and writing, against about 2 hours of subagents writing code; the two overlapped for only 20 minutes. Part of the user's time went into extra rounds opened by incomplete or changing AI proposals: the fields of the segment rule, and two withdrawn proposals for `segment.New`.
 - **Alternative:** Starting the next ticket in full while the current one is under review. Findings of the review could then invalidate finished work.
 - **User steered:** The user asked what takes most of our time. The AI proposed the four measures. The user accepted the first three and limited the fourth: only a draft (list of gaps and questions, no code), not presented before the review of N is closed, updated with the findings of N, then presented. The user also asked for a plan of how the main sessions fit in. The AI proposed that the session of N updates the draft, because it knows the findings, and the session of N+1 presents it, because it will apply the answers; the user approved.
+
+## Scope and order until the delivery
+
+- **Situation on 2026-12-27:** The delivery is due on Friday 2027-01-01 at 17:00. The user has 5-6 hours a day: 23-28 hours. 01, 02 and 21 are done, 03 awaits the user's review, 17 tickets are left.
+- **Choice:** A thin flow from the brief to the mock provider first, then depth. Tickets that touch the same code are merged. The critical areas are never cut: no double sending (D), the rate limit per channel with several workers (R), permission before every send, withdrawn after approval included (P), and no unvalidated LLM output in SQL and prompt injection (L).
+
+| Order | Must have | Areas | Estimate | Planned |
+|---|---|---|---|---|
+| 0 | 03: closing | L | 0.5 h | Sun |
+| 1 | 05: content and approval (with 08) | D P L | 2.5 h | Mon |
+| 2 | 09: mock provider | D R | 1 h | Mon |
+| 3 | 10: sending within the rate limit (with 11) | D R P | 3 h | Mon-Tue |
+| 4 | 12: errors, retry and stopping (with a part of 14) | D R P | 2.5 h | Tue |
+| 5 | 16: chaos test | D R P | 1.5 h | Tue-Wed |
+| 6 | 04: clarification | L | 2 h | Wed |
+| 7 | 07: streaming content, editing and preview | L | 2.5 h | Wed |
+| 8 | 13: live dashboard and metrics (with 18) | | 1.5 h | Thu |
+| 9 | 06: the real Claude and the eval (with 17) | L | 2.5 h | Thu |
+| 10 | 20: delivery | | 2 h | Fri, target 15:00 |
+
+- **Good to have, in this order:** 15 (permission withdrawal screen), 19 (browser test), 14 (editing after approval). **If time is left:** 22 (leftovers).
+- **Why:** The must haves take about 21.5 hours, so at 5 hours a day about 2 are left. The estimates come from the commit times of the first tickets: 01 and 21 took about 1 h 15 min, 03 2 h 15 min, 02 about 3 h 20 min. In 03 the code took 22 minutes; the rest was scope, review and fixes.
+- **What the thin flow leaves out:** streaming, editing, retry and the questions, so it is shown with a clear brief. Unique messages, the idempotency key, the permission check and the rate limit are in from the start.
+- **When we fall behind:** If the thin flow does not work by the end of Tuesday, everything but the must haves is dropped. If 07 is not done by the end of Wednesday, 13 is made smaller first, then the eval. The critical areas, the chaos test and the 2 hours of the delivery stay.
+- **Alternative:** The order of the ticket numbers. The first message would have been sent on the seventh ticket, and a delay would have hit sending, the chaos test and the delivery.
+- **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, the browser test, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
+- **User steered:** In the first round of questions the user had answered "as much time as needed"; now they gave the real time and the deadline, asked for the three groups, merged tickets and the thin flow first, and named the four areas that are never cut. The decisions, TDD, the chaos and mutation tests and the hook were not to change. The AI proposed the groups, the order, the estimates and the thresholds; the user found them sensible.
+
+## Review starts with the tests, and with what they do not cover
+
+- **Choice:** The user gets a report of the tests before any code, on one screen: first every case without a test, then one row per behavior with the concrete case, the fault that breaks it and its criterion. The full table is in the ticket file. For the four critical areas the lines to read closely follow, with file and line. The full rule: `CLAUDE.md`, "Test report".
+- **Why:** "The tests pass" says nothing about a case nobody tested. The main session collects the cases from the criteria before it reads the tests, because a list made from the tests can only show what is there.
+- **Alternative:** Only the table of tests: a missing case would stay invisible in it.
+- **Limitation:** The list of cases is written by the AI; a case it does not think of is missing from both parts. The blind check and the user's reading are the check on that.
+- **User steered:** The user asked for the list of tests before the code and for the lines to read in the critical areas. After the AI's proposal they asked for more detail: they could be told that the tests pass and only find out by opening them that a case, such as a cart condition without a date, is not covered. They also asked that the main sessions know this when they give work to subagents. The AI added the list of uncovered cases and how it is made. Its first form was a table with five columns for every test; the user said that bulk output distracts and breaks the focus, and asked for output that is readable and sufficient. Now the conversation gets one screen and the ticket file the full table.

@@ -191,11 +191,11 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 
 ## Handoff
 
-- **State:** built and reviewed by the agent, `c5e8916..1ffb30e`; the hooks `1a2e6d7` and `c83b243` are apart from the ticket. Nothing is pushed. **The user has not reviewed yet** and does so on their own, so the criteria are unticked and the status is not `done`.
+- **State:** built and reviewed by the agent, `c5e8916..1ffb30e`; the hooks `1a2e6d7` and `c83b243` are apart from the ticket. `make test` and `make test-mutation` pass on `main` (2026-12-27 evening). **The user has not reviewed yet** and does so on their own, so the criteria are unticked and the status is not `done`.
 - **Start of the review:** `docker compose up --build`, then "Try it" in `README.md`. For line by line: `internal/composer`, `internal/httpapi/jobs.go`, `internal/db/campaigns.go`, `internal/db/segment_sql.go`.
 - **A finding of the user:** fixed test first by a new Sonnet subagent on a branch `ticket/03` made from `main` and merged with `--no-ff`; the hook refuses tests and code on `main`. Then `make test` and `make test-mutation`.
-- **On approval:** tick the criteria, set `done`, add the user's findings to `## Comments` and to `README.md` where needed, bring the draft of 04 up to date, shorten this section to what 04 needs, one `docs:` commit, starting prompt for 04. Do not start 04.
+- **On approval:** tick the criteria, set `done`, add the user's findings to `## Comments` and to `README.md` where needed, shorten this section to what 05 needs, one `docs:` commit, starting prompt for 05, which is next in the new order. Do not start 05.
 - **Worth a look, not decided:** the reference of the comparison test (`lastDaysStart` in `internal/db/compare_reference_test.go`) has no upper bound for "the last N days". It never matters with the seed; adding it changes an existing test line.
-- **For 04, first ticket under the new rules:** branch `ticket/04`, a scope of behaviors, two subagents, planted faults, blind check. A test commit contains the stub, so the scope or design has to give the signatures: the agent that writes the tests sees no code.
+- **For 05, first ticket under the new rules:** branch `ticket/05`, a design note, a scope of behaviors, two subagents, planted faults, blind check. A test commit contains the stub, so the scope or design has to give the signatures: the agent that writes the tests sees no code.
 - **Blind check, how it worked:** a folder outside the repository with the ticket (without its review record), `DECISIONS.md`, `GLOSSARY.md`, the output of `go doc -all` and a script that copies the tests into a hidden clone without the existing tests and runs them. The faults that had gone uncaught are not told to the agent.
 - **Versions waiting for their 7 days:** `vue-router` 5.7.7 from 2026-12-31, `pgx` 5.14.1 from 2027-01-02.

@@ -1,10 +1,12 @@
-# 10: Sending
+# 10: Sending within the rate limit
 
-**What to build:** Two workers send the messages of the approved campaign; even if a worker crashes, every message is completed and reaches the person once.
+**What to build:** Two workers send the messages of the approved campaign; even if a worker crashes, every message is completed and reaches the person once. However many workers run, the provider receives no more than 100 requests per second on a channel.
 
-**Blocked by:** 08 (Approval), 09 (Mock provider)
+**Blocked by:** 05 (Content and approval), 09 (Mock provider)
 
 **Status:** ready-for-agent
+
+**Estimate:** 3 h, 60 min of them the user. **Actual:** -
 
 - [ ] 2 workers run in compose; they cannot lease the same message at the same time
 - [ ] The lease is 60 seconds and the provider timeout 10 seconds; no transaction is open while waiting for the provider's answer
@@ -15,4 +17,14 @@
 - [ ] Every attempt is recorded with its time, result and reason
 - [ ] On a shutdown signal the worker takes no new work and finishes what it has
 - [ ] When all messages have reached a final state, the campaign is completed
+- [ ] Until 12 brings the retry, compose runs the provider without random errors
+
+Rate limit (from 11):
+
+- [ ] Every attempt, retries included, takes a time slot from the channel's single row in the database
+- [ ] The SMS and email limits are independent of each other
+- [ ] With 1, 2 and 4 workers, no 1-second window in the provider's records exceeds 100
+- [ ] A worker that misses its slot takes a new one; accumulated slots do not cause a burst
+- [ ] Adding and killing workers during the test does not break the limit
+- [ ] The slot interval is chosen by measurement; the value, the measurement and the speed reached are written to `DECISIONS.md`
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes

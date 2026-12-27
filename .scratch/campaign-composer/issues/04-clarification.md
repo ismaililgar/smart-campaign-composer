@@ -6,15 +6,20 @@
 
 **Status:** ready-for-agent
 
+**Estimate:** 2 h, 40 min of them the user. **Actual:** -
+
 - [ ] The case's example brief opens the question "Alışveriş yapmayan ile hangisini kastediyorsunuz?" (which meaning of "did not shop" is intended) with two readings and a free text option
 - [ ] A different rule results from each reading, and the flow goes on by itself
-- [ ] A missing time range and a contradiction produce a question
+- [ ] A missing time range produces a question
 - [ ] All questions come at once; if the brief is still ambiguous after 2 rounds, the marketer is asked to rewrite it
 - [ ] The answers are passed as untrusted data too
 - [ ] The brief "İstanbul'daki kadın kullanıcılar" (women in İstanbul) stops and says that gender is not supported; no partial segment is produced
 - [ ] An unstated channel, tone or language comes from the closed list in the backend and is shown as a default that was used; a default that is not on the list is rejected
 - [ ] If the brief asks for one channel, only that channel is proposed
 - [ ] The screen has two ready example briefs, one that leads to a question and one that does not
+- [ ] With an API key at hand, the schema of the tools is tried once against the real Claude, outside the repository; the result is written here for 06
+
+Contradictions and a choice of tones moved to `22-leftovers.md`.
 
 ## Draft
 

@@ -1,13 +1,5 @@
 # 18: Metrics
 
-**What to build:** `/metrics` shows the total of all workers in Prometheus format.
+**Status:** merged into 13
 
-**Blocked by:** 12 (Errors and retry)
-
-**Status:** ready-for-agent
-
-- [ ] The message totals by state and channel, the retry and 429 totals and the queue length are read from the database
-- [ ] The totals stay correct even if a worker restarts
-- [ ] The duration of provider and Claude calls is visible
-- [ ] Labels contain no personal data and no value that grows without limit per campaign
-- [ ] The output is tested to conform to the Prometheus format
+The criteria moved to `13-live-dashboard.md`, the duration of calls to `22-leftovers.md`. Why: `DECISIONS.md`, "Scope and order until the delivery".

@@ -7,7 +7,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`. They are c
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
-- State is a `Status:` line near the top of each file: `ready-for-agent`, then `done` once every acceptance criterion is met and checked off
+- State is a `Status:` line near the top of each file: `ready-for-agent`, then `done` once every acceptance criterion is met and checked off; `merged into NN` if another ticket took over its criteria
 - Comments append to the bottom of the file under a `## Comments` heading
 
 ## When a skill says "publish to the issue tracker"
