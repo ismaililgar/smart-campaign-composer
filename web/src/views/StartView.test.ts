@@ -145,3 +145,91 @@ describe('start page', () => {
     expect(router.currentRoute.value.path).toBe('/')
   })
 })
+
+// Row 46: the key of a brief, so that a repeated request makes no second campaign.
+describe('the key of a brief', () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  const lost: Answer = () => Promise.reject(new TypeError('offline'))
+
+  const sent = (fetch: ReturnType<typeof stub>) =>
+    fetch.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => new Headers(init!.headers).get('Idempotency-Key')!)
+
+  async function send(app: Awaited<ReturnType<typeof start>>['app'], brief?: string) {
+    if (brief !== undefined) await app.get('textarea').setValue(brief)
+    await app.get('form').trigger('submit')
+    await flushPromises()
+  }
+
+  it.each([
+    ['the answer is lost', lost],
+    ['the server fails', json({ error: 'Kampanya kaydedilemedi.' }, 500)],
+    ['the answer is no JSON', () => new Response('<html>', { status: 502 })],
+    ['the answer has no id', json({}, 201)],
+  ])('stays for the same text when %s', async (_, answer) => {
+    const fetch = stub({ 'POST /api/campaigns': answer })
+    const { app } = await start()
+    await send(app, 'bir brief')
+    await send(app)
+    await send(app)
+    const keys = sent(fetch)
+    expect(keys).toHaveLength(3)
+    expect(keys[0]).toMatch(uuid)
+    expect(new Set(keys).size).toBe(1)
+  })
+
+  it('stays when the text is changed and changed back without being sent', async () => {
+    const fetch = stub({ 'POST /api/campaigns': lost })
+    const { app } = await start()
+    await send(app, 'bir brief')
+    await app.get('textarea').setValue('başka bir brief')
+    await send(app, 'bir brief')
+    const keys = sent(fetch)
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it.each(['başka bir brief', 'bir brief ', 'Bir brief'])('is new for the changed text %j', async (changed) => {
+    const fetch = stub({ 'POST /api/campaigns': lost })
+    const { app } = await start()
+    await send(app, 'bir brief')
+    await send(app, changed)
+    await send(app)
+    const keys = sent(fetch)
+    expect(keys[1]).toMatch(uuid)
+    expect(keys[1]).not.toBe(keys[0])
+    expect(keys[2]).toBe(keys[1])
+  })
+
+  it.each([
+    ['a new campaign', 201],
+    ['the campaign stored before', 200],
+  ])('ends with a success, which gave %s', async (_, status) => {
+    let fail = true
+    const fetch = stub({
+      'POST /api/campaigns': () => (fail ? lost() : Response.json({ id: 7 }, { status })),
+    })
+    const { app, router } = await start()
+    await send(app, 'bir brief')
+    fail = false
+    await send(app)
+    expect(router.currentRoute.value.path).toBe('/campaigns/7')
+
+    await router.push('/')
+    await flushPromises()
+    await send(app, 'bir brief') // the same text, wished again
+    const keys = sent(fetch)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).toMatch(uuid)
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
+  it('shows the refusal of a key and keeps the text', async () => {
+    const message = 'Bu istek anahtarı başka bir brief için kullanılmış.'
+    stub({ 'POST /api/campaigns': json({ error: message }, 409) })
+    const { app } = await start()
+    await send(app, 'bir brief')
+    expect(app.get('[role="alert"]').text()).toContain(message)
+    expect((app.get('textarea').element as HTMLTextAreaElement).value).toBe('bir brief')
+  })
+})
