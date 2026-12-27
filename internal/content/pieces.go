@@ -93,6 +93,11 @@ func shouted(s string) bool {
 	return len([]rune(s)) >= 3 && !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsUpper(r) })
 }
 
+const quotes = " \t\r\n\u00a0\"'“”‘’«»"
+
+// entering are the words that ask for a code to be typed or said.
+var entering = []string{"girin", "yazın", "kullanın", "söyleyin", "uygulayın"}
+
 // codes returns where the discount codes of s are: letters mixed with digits, the
 // word after "kod:" and the word before "koduyla" or "kodunu".
 func codes(s string) [][]int {
@@ -123,10 +128,15 @@ func codes(s string) [][]int {
 		if i+1 < len(list) && (w.colon || shouted(list[i+1].text) && !shouted(w.text)) {
 			add(list[i+1])
 		}
+		// "Kodu girin: BAHAR".
+		if i+2 < len(list) && list[i+1].colon &&
+			(shouted(list[i+2].text) || slices.Contains(entering, lower(list[i+1].text))) {
+			add(list[i+2])
+		}
 		switch form[1] {
 		case "u", "unu", "uyla":
-			// Only the word right before, with nothing but a space between.
-			if i > 0 && strings.TrimSpace(s[list[i-1].to:w.from]) == "" && hasLetter.MatchString(list[i-1].text) &&
+			// Only the word right before, with nothing but spaces and quotes between.
+			if i > 0 && strings.Trim(s[list[i-1].to:w.from], quotes) == "" && hasLetter.MatchString(list[i-1].text) &&
 				!slices.Contains(ordinary, lower(list[i-1].text)) {
 				add(list[i-1])
 			}
