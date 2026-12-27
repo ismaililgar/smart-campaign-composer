@@ -22,8 +22,15 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 
-FROM go-deps AS go-test
-CMD ["sh", "-c", "go vet ./... && go test ./..."]
+# The race detector needs cgo and a C compiler, which the alpine image does not have.
+FROM golang:1.26.12-bookworm AS go-test
+WORKDIR /src
+ENV CGO_ENABLED=1
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
 
 FROM go-deps AS go-mutation
 COPY tools ./tools
