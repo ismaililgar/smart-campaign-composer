@@ -1,3 +1,5 @@
+-- The content of a campaign, its channels, its approval and the messages that
+-- the approval queues.
 ALTER TABLE campaigns
     ADD COLUMN version         integer NOT NULL DEFAULT 1,
     ADD COLUMN sms_on          boolean NOT NULL DEFAULT true,
@@ -21,3 +23,18 @@ CREATE TABLE messages (
     state       text NOT NULL DEFAULT 'queued',
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- An approved campaign is what the marketer approved, for good: also for the
+-- owner of the tables.
+CREATE FUNCTION refuse_approved_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'campaign % is approved', OLD.id;
+END $$;
+
+CREATE TRIGGER campaigns_approved_is_final BEFORE UPDATE OR DELETE ON campaigns
+    FOR EACH ROW WHEN (OLD.approved_at IS NOT NULL) EXECUTE FUNCTION refuse_approved_change();
+
+GRANT UPDATE (version, sms_on, email_on, sms_text, email_subject, email_body, content_attempt, content_ends_at,
+    content_problem, approved_at) ON campaigns TO campaign_app;
+-- The app queues messages; it changes and deletes none.
+GRANT SELECT, INSERT ON messages TO campaign_app;
