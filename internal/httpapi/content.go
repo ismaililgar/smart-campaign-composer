@@ -192,6 +192,11 @@ var refusals = map[error]string{
 	db.ErrContentRunning: "Metin şu anda hazırlanıyor.",
 	db.ErrNoChannel:      "En az bir kanal açık olmalı.",
 	db.ErrApproved:       "Kampanya onaylandı, artık değiştirilemez.",
+	db.ErrNoText:         "Açık olan bir kanalın metni yok.",
+	db.ErrTooLong:        "Bazı alıcılar için metin sınırı aşıyor.",
+	db.ErrNobody:         "Bu kampanyayı alacak kimse yok.",
+	db.ErrListChanged:    "Alıcı listesi değişti. Güncel sayılara bakıp yeniden onaylayın.",
+	db.ErrRepeat:         "Aynı brief ya da segmentle onaylanmış bir kampanya var. Ayrıca onaylamanız gerekiyor.",
 }
 
 // versionBody reads a request body that names the version the marketer saw.

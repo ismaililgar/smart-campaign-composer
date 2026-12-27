@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -180,9 +181,97 @@ func sameBrief(a, b string) bool {
 	return turkish(a) == turkish(b) || strings.ToLower(a) == strings.ToLower(b)
 }
 
-var errNotImplemented = errors.New("not implemented")
+// approvalLock is the key of the lock that lets one approval run at a time: two
+// campaigns of one wish then see each other.
+const approvalLock = 5_000_001
 
-// Approve approves the campaign and queues its messages.
+// Approve approves the campaign and queues its messages at the instant now, all
+// or nothing. Approved already with the same version, it gives the first receipt.
 func (s *Store) Approve(ctx context.Context, id int64, a Approval, now time.Time) (Receipt, error) {
-	return Receipt{}, errNotImplemented
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	defer tx.Rollback(ctx) // of no effect after the commit
+
+	// Always the shared lock first, then the row.
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", approvalLock); err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	c, err := campaignForApproval(ctx, tx, id, "FOR UPDATE")
+	switch {
+	case err != nil:
+		return Receipt{}, err
+	case c.Receipt != nil && a.Version == c.Version:
+		return *c.Receipt, nil
+	case c.Receipt != nil:
+		return Receipt{}, ErrApproved
+	case c.Content == ContentRunning:
+		return Receipt{}, ErrContentRunning
+	case a.Version != c.Version:
+		return Receipt{}, ErrOldVersion
+	case !c.Channels.SMS && !c.Channels.Email:
+		return Receipt{}, ErrNoChannel
+	case c.Channels.SMS && c.Texts.SMS == "",
+		c.Channels.Email && (c.Texts.Subject == "" || c.Texts.Body == ""):
+		return Receipt{}, ErrNoText
+	}
+
+	// Before the messages are written: the database refuses a text over a limit.
+	_, tooLong, err := measure(ctx, tx, c, now)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	if len(tooLong) > 0 {
+		return Receipt{}, ErrTooLong
+	}
+	found, err := repeats(ctx, tx, c)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	for _, r := range found {
+		if !slices.Contains(a.Repeats, r.ID) {
+			return Receipt{}, ErrRepeat
+		}
+	}
+
+	receipt, list, err := queue(ctx, tx, c, now)
+	switch {
+	case err != nil:
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	case receipt.SMS+receipt.Email == 0:
+		return Receipt{}, ErrNobody
+	// What was written is compared, not what was counted before it.
+	case list != a.List:
+		return Receipt{}, ErrListChanged
+	}
+	err = tx.QueryRow(ctx, "UPDATE campaigns SET approved_at = now() WHERE id = $1 RETURNING approved_at", id).
+		Scan(&receipt.ApprovedAt)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	}
+	return receipt, nil
+}
+
+// queue writes the messages of c, and returns how many of each channel and the
+// name of the list that was written.
+func queue(ctx context.Context, tx pgx.Tx, c Campaign, now time.Time) (receipt Receipt, list string, err error) {
+	query, args, err := recipientList(c, now)
+	if err != nil {
+		return Receipt{}, "", err
+	}
+	args = append(args, c.ID)
+	err = tx.QueryRow(ctx, fmt.Sprintf(`WITH added AS (
+			INSERT INTO messages (campaign_id, person_id, channel, address, subject, body)
+			SELECT $%d, person_id, channel, address, subject, body FROM (%s) AS listed
+			RETURNING person_id, channel)
+		SELECT %s, count(*) FILTER (WHERE channel = 'sms'), count(*) FILTER (WHERE channel = 'email') FROM added`,
+		len(args), query, listName), args...).Scan(&list, &receipt.SMS, &receipt.Email)
+	if err != nil {
+		return Receipt{}, "", fmt.Errorf("queue the messages: %w", err)
+	}
+	return receipt, list, nil
 }

@@ -21,7 +21,15 @@ CREATE TABLE messages (
     subject     text NOT NULL DEFAULT '',
     body        text NOT NULL,
     state       text NOT NULL DEFAULT 'queued',
-    created_at  timestamptz NOT NULL DEFAULT now()
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    -- One message for a campaign, a person and a channel, whatever the code does.
+    CONSTRAINT messages_once UNIQUE (campaign_id, person_id, channel),
+    CONSTRAINT messages_channel CHECK (channel IN ('sms', 'email')),
+    CONSTRAINT messages_state CHECK (state IN ('queued')),
+    CONSTRAINT messages_filled CHECK (address <> '' AND body <> ''),
+    CONSTRAINT messages_sms CHECK (channel <> 'sms' OR subject = '' AND char_length(body) <= 160),
+    CONSTRAINT messages_email CHECK (channel <> 'email'
+        OR subject <> '' AND char_length(subject) <= 80 AND char_length(body) <= 2000)
 );
 
 -- An approved campaign is what the marketer approved, for good: also for the

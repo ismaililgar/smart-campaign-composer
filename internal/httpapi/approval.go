@@ -52,3 +52,33 @@ func (c *Campaigns) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, v)
 }
+
+func (c *Campaigns) approve(w http.ResponseWriter, r *http.Request) {
+	n, ok := id(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Version int     `json:"version"`
+		List    string  `json:"list"`
+		Repeats []int64 `json:"repeats"`
+	}
+	if !versionBody(w, r, &body, func() int {
+		if body.List == "" || body.Repeats == nil {
+			return 0
+		}
+		return body.Version
+	}) {
+		return
+	}
+	// The browser may leave; what it asked for is done or not as a whole.
+	ctx, cancel := detached(r)
+	defer cancel()
+	receipt, err := c.store.Approve(ctx, n,
+		db.Approval{Version: body.Version, List: body.List, Repeats: body.Repeats}, time.Now())
+	if err != nil {
+		refused(w, err, "Kampanya onaylanamadı.")
+		return
+	}
+	writeJSON(w, http.StatusOK, receiptView(receipt))
+}

@@ -33,6 +33,7 @@ type CampaignStore interface {
 	EndContent(ctx context.Context, id int64, attempt int) error
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
 	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
+	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
@@ -74,6 +75,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
+	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
 }
 
 type campaignView struct {
