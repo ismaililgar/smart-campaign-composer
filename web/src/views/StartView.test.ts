@@ -385,3 +385,68 @@ describe('an older read of the list that succeeds after a newer one failed', () 
     expect(alerts()).toEqual(['Kampanya gönderilemedi.'])
   })
 })
+
+// Row 53: sent twice before the first answer.
+describe('the form sent twice before the first answer', () => {
+  // open mounts the page in the document, where a click on the button submits.
+  async function open() {
+    const fetch = stub({ 'POST /api/campaigns': () => new Promise<Response>(() => {}) })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    router.push('/')
+    await router.isReady()
+    const app = mount(App, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    await app.get('textarea').setValue('bir brief')
+    const keys = () =>
+      fetch.mock.calls
+        .filter(([, init]) => init?.method === 'POST')
+        .map(([, init]) => new Headers(init!.headers).get('Idempotency-Key'))
+    return { app, keys }
+  }
+
+  function twiceWithTheSameKey(keys: (string | null)[]) {
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+  }
+
+  it('gives both requests of two clicks the same key', async () => {
+    const { app, keys } = await open()
+    const button = app.get('form button').element as HTMLButtonElement
+    button.click()
+    button.click()
+    await flushPromises()
+    twiceWithTheSameKey(keys())
+    app.unmount()
+  })
+
+  // What a browser does for Enter on the button, twice.
+  it('gives both requests of two submits the same key', async () => {
+    const { app, keys } = await open()
+    const form = app.get('form').element
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    twiceWithTheSameKey(keys())
+    app.unmount()
+  })
+
+  it('sends once when the second click finds the button disabled', async () => {
+    const { app, keys } = await open()
+    await app.get('form button').trigger('click')
+    await app.get('form button').trigger('click')
+    await flushPromises()
+    expect(keys()).toHaveLength(1)
+    app.unmount()
+  })
+
+  it('sends nothing for Enter in the text', async () => {
+    const { app, keys } = await open()
+    await app.get('textarea').trigger('keydown', { key: 'Enter' })
+    await app.get('textarea').trigger('keydown', { key: 'Enter' })
+    await app.get('textarea').trigger('keyup', { key: 'Enter' })
+    await flushPromises()
+    expect(keys()).toHaveLength(0)
+    app.unmount()
+  })
+})
