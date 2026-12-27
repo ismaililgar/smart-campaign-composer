@@ -2,9 +2,12 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -148,19 +151,29 @@ func measure(ctx context.Context, q querier, c Campaign, now time.Time) (list st
 
 // repeats returns the approved campaigns with the brief or the rule of c.
 func repeats(ctx context.Context, q querier, c Campaign) ([]Repeat, error) {
-	rule, err := encodeRule(c.Rule)
+	encoded, err := encodeRule(c.Rule)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `SELECT id, approved_at, brief, rule = $2::jsonb FROM campaigns
-		WHERE approved_at IS NOT NULL AND id <> $1 ORDER BY id`, c.ID, rule)
+	rule, err := canonicalRule(encoded)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.Query(ctx, `SELECT id, approved_at, brief, rule FROM campaigns
+		WHERE approved_at IS NOT NULL AND id <> $1 ORDER BY id`, c.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the approved campaigns: %w", err)
 	}
 	var found []Repeat
 	var r Repeat
 	var brief string
-	_, err = pgx.ForEachRow(rows, []any{&r.ID, &r.ApprovedAt, &brief, &r.SameRule}, func() error {
+	var stored []byte
+	_, err = pgx.ForEachRow(rows, []any{&r.ID, &r.ApprovedAt, &brief, &stored}, func() error {
+		other, err := canonicalRule(stored)
+		if err != nil {
+			return fmt.Errorf("campaign %d: %w", r.ID, err)
+		}
+		r.SameRule = other == rule
 		r.SameBrief = sameBrief(brief, c.Brief)
 		if r.SameBrief || r.SameRule {
 			found = append(found, r)
@@ -171,6 +184,36 @@ func repeats(ctx context.Context, q querier, c Campaign) ([]Repeat, error) {
 		return nil, fmt.Errorf("read the approved campaigns: %w", err)
 	}
 	return found, nil
+}
+
+// canonicalRule writes a stored rule so that the order of the conditions, groups
+// and cities makes no difference: every list in it is sorted, the inner ones
+// first. It is for comparing only; rules are stored as they were proposed.
+func canonicalRule(stored []byte) (string, error) {
+	var rule any
+	if err := json.Unmarshal(stored, &rule); err != nil {
+		return "", fmt.Errorf("read a rule: %w", err)
+	}
+	var write func(any) string
+	write = func(v any) string {
+		switch v := v.(type) {
+		case []any:
+			parts := make([]string, len(v))
+			for i, item := range v {
+				parts[i] = write(item)
+			}
+			slices.Sort(parts)
+			return "[" + strings.Join(parts, ",") + "]"
+		case map[string]any:
+			parts := make([]string, 0, len(v))
+			for _, key := range slices.Sorted(maps.Keys(v)) {
+				parts = append(parts, strconv.Quote(key)+":"+write(v[key]))
+			}
+			return "{" + strings.Join(parts, ",") + "}"
+		}
+		return fmt.Sprintf("%#v", v)
+	}
+	return write(rule), nil
 }
 
 // sameBrief compares two briefs without their case and spaces. Both ways of
