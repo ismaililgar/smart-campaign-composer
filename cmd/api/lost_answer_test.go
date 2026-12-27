@@ -132,7 +132,7 @@ func TestLoginOfTheProcessThatLosesTheAnswerToABrief(t *testing.T) {
 type failsFirst struct{ asked *atomic.Int32 }
 
 func (f failsFirst) Respond(ctx context.Context, r llm.Request) (llm.Response, error) {
-	if f.asked.Add(1) == 1 {
+	if r.Output == nil && f.asked.Add(1) == 1 { // not the content call
 		return llm.Response{}, errors.New("no answer")
 	}
 	return mockllm.New().Respond(ctx, r)
