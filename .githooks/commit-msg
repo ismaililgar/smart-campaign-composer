@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
-# Checks the TDD order (see CLAUDE.md, "TDD"). Setup: git config core.hooksPath .githooks
+# Checks the TDD order and the ticket branches (see CLAUDE.md, "TDD" and "Commits").
+# Setup: git config core.hooksPath .githooks
 # It cannot prove that a test really failed; it makes the order and changed expectations visible in the history.
 set -uo pipefail
 
 message="$1"
 subject="$(grep -v '^#' "$message" | head -n 1)"
 type="$(sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p' <<<"$subject")"
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
 
-reject() { printf 'TDD: %s\nSee CLAUDE.md, "TDD".\n' "$1" >&2; exit 1; }
+reject() { printf 'TDD: %s\nSee CLAUDE.md, "TDD" and "Commits".\n' "$1" >&2; exit 1; }
 trailer() { git interpret-trailers --parse "$message" | sed -nE "s/^$1:[[:space:]]*(.*[^[:space:]]).*$/\1/p" | tail -n 1; }
+
+# A merge brings in commits that were checked one by one; it may not add anything itself.
+if git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+  clean="$(git merge-tree --write-tree HEAD MERGE_HEAD 2>/dev/null)" || reject "the merge has conflicts; merge main into the ticket branch and resolve them there."
+  [[ "$(git write-tree)" == "$clean" ]] || reject "a merge commit cannot contain changes of its own; commit them on the ticket branch."
+  [[ "$branch" != main || "$subject" =~ ^ticket\ [0-9]{2}:\ . ]] || reject "the subject of a merge into main is 'ticket NN: <what works now>'."
+  exit 0
+fi
 
 is_test='(_test\.go|\.(test|spec)\.ts)$|/(persontest|dbtest|testdata)/|^e2e/|^\.githooks/test\.sh$'
 is_code='^(cmd|internal|web/src)/'
@@ -18,9 +28,13 @@ changed="$(git -c core.quotePath=false diff --cached --no-renames --name-only)"
 tests="$(grep -E "$is_test" <<<"$changed")"
 code="$(grep -E "$is_code" <<<"$changed" | grep -vE "$is_test")"
 
+if [[ "$branch" == main && -n "$tests$code" ]]; then
+  reject "tests and production code enter main only by merging a ticket branch."
+fi
+
 if [[ -n "$tests" ]]; then
-  [[ -z "$code" ]] || reject "tests and production code cannot share a commit; commit the test first."
   [[ "$type" == test ]] || reject "test files change only in a 'test:' commit."
+  [[ -z "$code" || -n "$(trailer Stub)" ]] || reject "tests and production code cannot share a commit, except a stub without behavior named in a line 'Stub: <what>'."
   removed=0
   while IFS=$'\t' read -r _ minus path; do
     if grep -qE "$is_test" <<<"$path" && [[ "$minus" != 0 ]]; then removed=1; fi
@@ -38,8 +52,9 @@ if [[ -n "$code" ]]; then
       git merge-base --is-ancestor "$red^{commit}" HEAD 2>/dev/null || reject "Red-Test '$red' is not in the history of this branch."
       git log -1 --format=%s "$red" | grep -qE '^test(\([^)]*\))?: ' || reject "Red-Test '$red' is not a 'test:' commit."
       ;;
+    test) [[ -n "$tests" ]] || reject "a stub enters together with the test that needs it." ;;
     refactor | chore | build) ;; # These do not change behavior.
-    *) reject "production code changes only in a feat, fix, refactor, chore or build commit." ;;
+    *) reject "production code changes only in a feat, fix, refactor, chore or build commit, or as a stub in a test commit." ;;
   esac
 fi
 exit 0
