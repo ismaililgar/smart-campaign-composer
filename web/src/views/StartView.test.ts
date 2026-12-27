@@ -233,3 +233,128 @@ describe('the key of a brief', () => {
     expect((app.get('textarea').element as HTMLTextAreaElement).value).toBe('bir brief')
   })
 })
+
+// Row 51: a brief may be stored although its answer was lost, so the list is
+// read again when sending fails.
+describe('the list of campaigns after a failed send', () => {
+  const lost: Answer = () => Promise.reject(new TypeError('offline'))
+  const campaign = (id: number, brief: string) => ({ id, brief, state: 'preparing', state_text: 'Hazırlanıyor' })
+  const list = (...campaigns: ReturnType<typeof campaign>[]) => json({ campaigns })
+  const reads = (fetch: ReturnType<typeof stub>) =>
+    fetch.mock.calls.filter(([url, init]) => url === '/api/campaigns' && !init?.method).length
+
+  // answering gives each call the next of answers, the last one again and again.
+  const answering = (...answers: Answer[]) => {
+    let next = 0
+    return () => answers[Math.min(next++, answers.length - 1)]!()
+  }
+
+  type App = Awaited<ReturnType<typeof start>>['app']
+  const rows = (app: App) => app.findAll('[data-test="campaign"]').map((r) => r.text())
+  const alerts = (app: App) => app.findAll('[role="alert"]').map((a) => a.text())
+  const textarea = (app: App) => (app.get('textarea').element as HTMLTextAreaElement).value
+
+  async function send(app: App, brief = 'bir brief') {
+    await app.get('textarea').setValue(brief)
+    await app.get('form').trigger('submit')
+    await flushPromises()
+  }
+
+  it.each([
+    ['the answer is lost', lost, 'Kampanya gönderilemedi.'],
+    ['the brief is refused', json({ error: 'Brief boş olamaz.' }, 400), 'Brief boş olamaz.'],
+    ['the key is refused', json({ error: 'Anahtar kullanılmış.' }, 409), 'Anahtar kullanılmış.'],
+    ['the server fails', json({ error: 'Kampanya kaydedilemedi.' }, 500), 'Kampanya kaydedilemedi.'],
+  ])('is read again when %s', async (_, answer, message) => {
+    const fetch = stub({
+      'GET /api/campaigns': answering(list(), list(campaign(9, 'bir brief'))),
+      'POST /api/campaigns': answer,
+    })
+    const { app, router } = await start()
+    await send(app)
+    expect(reads(fetch)).toBe(2)
+    expect(rows(app)).toHaveLength(1)
+    expect(rows(app)[0]).toContain('Kampanya 9')
+    expect(rows(app)[0]).toContain('bir brief')
+    expect(alerts(app)).toEqual([message])
+    expect(textarea(app)).toBe('bir brief')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it.each([
+    ['the network fails', lost],
+    ['the server fails', json({ error: 'Kampanyalar okunamadı.' }, 500)],
+    ['the answer holds no list', json({})],
+  ])('keeps the list shown and the error of sending when %s', async (_, failing) => {
+    const fetch = stub({
+      'GET /api/campaigns': answering(list(campaign(4, 'eski brief')), failing),
+      'POST /api/campaigns': json({ error: 'Kampanya kaydedilemedi.' }, 500),
+    })
+    const { app } = await start()
+    await send(app)
+    expect(reads(fetch)).toBe(2)
+    expect(rows(app)).toHaveLength(1)
+    expect(rows(app)[0]).toContain('eski brief')
+    expect(alerts(app)).toEqual(['Kampanya kaydedilemedi.'])
+  })
+
+  it('loses the error of a first read that failed once it is read', async () => {
+    stub({
+      'GET /api/campaigns': answering(
+        json({ error: 'Kampanyalar okunamadı.' }, 500),
+        list(campaign(9, 'bir brief')),
+      ),
+      'POST /api/campaigns': lost,
+    })
+    const { app } = await start()
+    expect(alerts(app)).toEqual(['Kampanyalar okunamadı.'])
+    await send(app)
+    expect(rows(app)).toHaveLength(1)
+    expect(alerts(app)).toEqual(['Kampanya gönderilemedi.'])
+  })
+
+  it.each([
+    ['holds less', (answer: (r: Response) => void) => answer(Response.json({ campaigns: [] }))],
+    ['fails', (answer: (r: Response) => void) => answer(Response.json({ error: 'Kampanyalar okunamadı.' }, { status: 500 }))],
+  ])('is not replaced by an older read that arrives later and %s', async (_, arrive) => {
+    let older: (r: Response) => void = () => {}
+    stub({
+      'GET /api/campaigns': answering(
+        () => new Promise<Response>((resolve) => (older = resolve)),
+        list(campaign(9, 'bir brief')),
+      ),
+      'POST /api/campaigns': lost,
+    })
+    const { app } = await start()
+    await send(app)
+    expect(rows(app)).toHaveLength(1)
+    arrive(older)
+    await flushPromises()
+    expect(rows(app)).toHaveLength(1)
+    expect(alerts(app)).toEqual(['Kampanya gönderilemedi.'])
+  })
+
+  it('is not read again after a success', async () => {
+    const fetch = stub({ 'POST /api/campaigns': json({ id: 7 }, 201) })
+    const { app, router } = await start()
+    await send(app)
+    expect(router.currentRoute.value.path).toBe('/campaigns/7')
+    expect(reads(fetch)).toBe(1)
+  })
+
+  it('keeps the key when the page cannot be changed after a success', async () => {
+    const fetch = stub({ 'POST /api/campaigns': json({ id: 7 }, 201) })
+    const { app, router } = await start()
+    const change = vi.spyOn(router, 'push').mockRejectedValueOnce(new Error('the page is not loaded'))
+    await send(app)
+    expect(textarea(app)).toBe('bir brief')
+    await send(app)
+    expect(change).toHaveBeenCalledTimes(2)
+    const keys = fetch.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => new Headers(init!.headers).get('Idempotency-Key'))
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+  })
+})
