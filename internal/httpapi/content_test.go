@@ -526,4 +526,3 @@ func TestSQLAndHTMLInABriefAndItsTextsStayText(t *testing.T) {
 		}
 	}
 }
-
