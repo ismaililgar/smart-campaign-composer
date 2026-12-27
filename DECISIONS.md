@@ -520,3 +520,25 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Only the table of tests: a missing case would stay invisible in it.
 - **Limitation:** The list of cases is written by the AI; a case it does not think of is missing from both parts. The blind check and the user's reading are the check on that.
 - **User steered:** The user asked for the list of tests before the code and for the lines to read in the critical areas. After the AI's proposal they asked for more detail: they could be told that the tests pass and only find out by opening them that a case, such as a cart condition without a date, is not covered. They also asked that the main sessions know this when they give work to subagents. The AI added the list of uncovered cases and how it is made. Its first form was a table with five columns for every test; the user said that bulk output distracts and breaks the focus, and asked for output that is readable and sufficient. Now the conversation gets one screen and the ticket file the full table.
+
+## A brief sent again opens no second campaign
+
+- **Choice:** The page makes a key for each brief it is about to send; the key is unique in the database. The same key again gives the first campaign and starts nothing. It is built in ticket 03.
+- **Why:** A brief can be stored while its answer is lost. The page then shows an error and keeps the text, and sending it again opened a second campaign. The idempotency key of a message is campaign + person + channel, so it does not protect across two campaigns: with both approved, a person gets the message twice.
+- **Alternative:** Treating the same text as the same campaign. The marketer may want the same brief again on purpose.
+- **Limitation:** Two tabs or browsers have two keys and open two campaigns. A warning at approval was proposed for ticket 05 and is not decided yet.
+- **User found the gap:** The AI had listed the case as "not covered" with the remark that nothing is sent without an approval. The user asked whether we have no idempotency check or an open race condition; only then did the AI follow the case to the person who gets the message. The user had the key added in 03 and asked how it could be missed.
+
+## An upper limit on segments prepared at the same time
+
+- **Choice:** At most 5 at once; a brief above that is refused before it is stored, with a text that says so. It is built in ticket 06, where a call starts to cost money.
+- **Alternative:** A queue in front of the preparation: the wait would use up the 60 s of an attempt.
+- **User accepted:** The user asked for details of the missing limit; the AI explained the cost and proposed the limit, the user placed it in 06.
+
+## Comments are not evidence
+
+- **Choice:** What code does is read from its statements or seen by running it, never from a comment; a review names the line of the statement. The full rule: `CLAUDE.md`, "Comments are not evidence". Reviews get a list of precise criteria.
+- **Measured on 2026-12-27:** In a copy of the code eight places were broken while their comments stayed as they were. Four agents (Sonnet 5.6) checked 12 criteria, two of them knowing the rule. All four found 8 of 8 and raised no false alarm. The two with the rule also listed the comments that no longer matched the code.
+- **Limitation:** Four runs, with precise criteria. A vague request for a review was not measured.
+- **Alternative:** A hook that matches the comments read with the output: it cannot see what a model relied on. If a review ever misses a fault because of a comment, reviewers get a copy with the comments blanked out.
+- **User steered:** The user saw a comment in `loop.go` that says the brief is kept apart, asked that no session or subagent pass over code because of a comment, and that we measure whether a rule is enough or a hook is needed.

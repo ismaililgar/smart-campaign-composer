@@ -137,6 +137,20 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 | 43 | HTML in a question, a reason and the text of a condition on the campaign page | Shown as text, no element is made | K7, user |
 | 44 | The database refuses the result of an attempt; it blocks the result for longer than the write may take | `api` goes on serving; the campaign is `preparing`, no half result is stored; once the attempt has ended it is interrupted and a new attempt gives the rule | K12, user |
 | 45 | The process is killed (SIGKILL) in the middle of an attempt and started again | The brief is there; before the end of the attempt a new one is refused (409); after it the campaign is interrupted and a new attempt gives the rule | K12, user |
+| 46 | A key for each brief: the page sends a UUID in the header `Idempotency-Key`; it is stored with the campaign (migration 005) and unique. The cases are below | A marketer who wants one campaign gets one, however often the request arrives | User; no double sending |
+| 47 | The reference of the comparison test: an event after today and "the last N days", for every field that takes them | Not counted, as in the rule; existing lines change with `Test-Change-Approved` | User |
+
+| 46: the same request | Expected |
+|---|---|
+| Again with the same key and brief, after the answer was lost | 200 with the id of the first campaign (the first time 201); one campaign, the LLM is asked once |
+| 20 at the same time with the same key | One campaign, one attempt, every answer has its id |
+| Again after the first one has failed, has a question or was interrupted | The first campaign, unchanged; no new attempt |
+| The same key with another brief | 409 with a Turkish text; nothing is stored, the first campaign does not change |
+| Another key with the same brief | A second campaign: this may be on purpose |
+| No key | As before: stored. The page always sends one |
+| A key that is no UUID | 400 with a Turkish text; nothing is stored |
+| The page: sent again after an error with the same text; with changed text; a new brief after a success | The same key; a new key; a new key |
+| A database that already has campaigns | Migrated, they stay as they are. The app may add a key but not change it |
 
 **Checked by running:** the flow in a browser with `docker compose up`, a restart in the middle of an attempt, an existing volume, `make test`, `make test-mutation`. The mutation list gets the changed lines of `internal/segment` and the faults of the flat list (a value under the wrong key, a cycle, a dropped key).
 
@@ -199,7 +213,8 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 | Many different briefs at the same time over HTTP | Each keeps its own rule (48 at once, tried by hand); the tests cover `ParseRule` only | One layer only |
 | The database fails while a result is stored | The campaign is interrupted after at most 70 s | Not in the scope |
 | `api` is killed, not stopped | The same; the state after it is tested, the kill is not | Checked by hand only |
-| The same brief sent twice at once | Two campaigns; the screen disables its button | Nothing is sent without an approval |
+| The same brief sent again after its answer was lost | **Gap.** A second campaign; with both approved a person gets the message twice | Missed; closed in this ticket with a key for each brief (user) |
+| The same brief sent from two tabs or browsers | Two campaigns; the same effect if both are approved | May be on purpose; a warning at approval is proposed for 05 |
 | Very many briefs at once | No upper limit on preparations | Not in the scope; costs money from 06 on |
 | HTML in a question or a reason on the screen | Not tried; only the brief is tested | One layer only |
 | The real Claude: does it obey an injection, does it take our schema | Unknown | 04 (trial) and 06 (eval) |
@@ -266,6 +281,8 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 - **2026-12-27, the example brief of the case** stays word for word in the test of the mock; the user approved.
 - **2026-12-27, events after today:** The AI proposed to write the missing upper bound of "in the last N days" down as a known limit only. The user wanted it weighed. The AI tried the bound in a clone (10 lines, every test of the database passes) and proposed to add it; the user approved, test first (`cfc652e`, `c11d830`, `1ffb30e`). Conditions without a period still count a future event. The hour before autumn 2016 stays a known limit.
 - **2026-12-27, closing session, found while writing the test report:** A NUL in a question or a reason of the LLM cannot be stored: the campaign stays "preparing" for up to 70 s (reproduced over HTTP). The text has no upper limit either; 500,000 characters were stored. The AI proposes to treat both like any invalid input of a tool: the error goes back to the LLM, at most 1,000 characters. Tried in a copy: after five such answers the campaign is "failed" and can be tried again. Awaits the user.
+- **2026-12-27, a brief sent again:** The AI had called a second campaign harmless because nothing is sent without an approval. The user questioned it, and it turned out to be a gap: see `DECISIONS.md`, "A brief sent again opens no second campaign".
+- **2026-12-27, the reference of the comparison test:** It counted events after today in "the last N days", which the code no longer does. The AI proposed to correct it; the user approved the change of these existing test lines.
 
 ## Handoff
 

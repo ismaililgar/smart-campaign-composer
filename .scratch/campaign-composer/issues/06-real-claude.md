@@ -16,6 +16,7 @@
 - [ ] The token usage of every call is recorded
 - [ ] The types of error are tested with fake HTTP responses, without a real key
 - [ ] The example briefs are tried with the real API; the output and the measured cost are kept as evidence
+- [ ] At most 5 segments are prepared at the same time; a brief above that is refused with an understandable text before it is stored
 
 Recordings of real answers for the mock and the tests: see the note in `04-clarification.md`.
 
