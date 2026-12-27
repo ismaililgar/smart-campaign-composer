@@ -59,7 +59,7 @@ async function page() {
   const router = createRouter({ history: createMemoryHistory(), routes })
   router.push('/campaigns/3')
   await router.isReady()
-  const app = mount(App, { global: { plugins: [router] } })
+  const app = mount(App, { attachTo: document.body, global: { plugins: [router] } })
   await flushPromises()
   return app
 }
