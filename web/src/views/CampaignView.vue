@@ -2,6 +2,7 @@
 import { onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import {
+  approveCampaign,
   fetchCampaign,
   fetchLLM,
   fetchPreview,
@@ -123,6 +124,16 @@ const produce = () => change(() => produceContent(id, campaign.value!.version!))
 const choose = (channels: Channels) =>
   change(() => saveChannels(id, campaign.value!.version!, channels))
 
+const approve = () =>
+  change(() =>
+    approveCampaign(
+      id,
+      campaign.value!.version!,
+      preview.value!.list,
+      preview.value!.repeats.map((repeat) => repeat.id),
+    ),
+  )
+
 onUnmounted(() => {
   left = true
   clearTimeout(timer)
@@ -167,6 +178,7 @@ void load()
         :sending="sending"
         @produce="produce"
         @choose="choose"
+        @approve="approve"
       />
     </template>
   </template>

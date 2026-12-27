@@ -170,3 +170,14 @@ export async function saveChannels(id: string, version: number, channels: Channe
   const body = { version, ...channels }
   await request('Kanallar kaydedilemedi.', campaignURL(id, 'channels'), send('PUT', body))
 }
+
+// approveCampaign sends what the marketer saw.
+export async function approveCampaign(
+  id: string,
+  version: number,
+  list: string,
+  repeats: number[],
+): Promise<void> {
+  const url = campaignURL(id, 'approval')
+  await request('Kampanya onaylanamadı.', url, send('POST', { version, list, repeats }))
+}
