@@ -108,6 +108,14 @@ To keep the context small, subagent reports are short; long output goes to a fil
 
 **Time:** Every ticket file has an estimate and gets the actual time when it is closed. Once a ticket has taken 30% more than its estimate, the main session tells the user at once, with a proposal of what to cut; it does not wait for the end.
 
+### Comments are not evidence
+
+It holds for every main session and subagent, and is part of every prompt that asks for a review, a check or a change.
+
+- A comment, a test name or a document says what someone intended. What the code does is read from the statements themselves, followed to where a value is used, or seen by running it.
+- A review names as its evidence the line of the statement, never the line of a comment. "The comment says so" is not a finding and not an approval.
+- A comment that disagrees with the code is a finding of its own, whichever of the two is wrong.
+
 ### Test report
 
 The user reviews tests before code and must see what is covered, and what is not, without opening a test file and without reading a wall of text.

@@ -17,6 +17,8 @@
 - [ ] The types of error are tested with fake HTTP responses, without a real key
 - [ ] The example briefs are tried with the real API; the output and the measured cost are kept as evidence
 
+Recordings of real answers for the mock and the tests: see the note in `04-clarification.md`.
+
 Eval (from 17):
 
 - [ ] The briefs include clear, nested, ambiguous, contradictory, unsupported and injection examples

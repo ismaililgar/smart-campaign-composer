@@ -57,6 +57,14 @@ Written while ticket 03 was in progress and updated after its agent review. Not 
 | Q12 | Answers and a second open tab? | Answers carry the round they belong to; those of an earlier round are refused |
 | Q13 | Does 04 need a design note? | `CLAUDE.md` names only 02, 03, 08 and 10. The table and the tool schema change, so half a page is proposed |
 
+**Note from the closing of 03: the mock fed by real answers**
+
+- The user has an API key with $15 of credit. Their view: testing with a mock alone is expensive, because it rests on guesses; testing with the real LLM alone burns credit. They want the mock to be fed by real answers of the LLM. Not decided how; the session of 04 proposes it.
+- Idea of the AI, not tried: a client in front of Claude that stores each request with its response as a file (no key, no headers). `make test` plays the files back: they show that our loop, schema and validation handle what Claude really sends, without a key and without cost. A recording is found by the exact request, so a changed prompt or schema makes it stale; that must fail loudly and never fall back to a guess.
+- The mock in the running app stays honest: it may answer a recorded brief with the recorded answer, every other brief as today. The screen goes on saying that it is a mock.
+- A recorded answer shows what Claude said once, not that it says so again: the eval of 06 stays.
+- The trial of the schema in this ticket is the first recording. Before it: an estimate of its cost, and `./scripts/set-api-key.sh`; the key is never pasted into a conversation, because the session records are published.
+
 **From the review of 03**
 - "Son 90 günde en az 3 sipariş veren ve en az 5.000 TL harcayan": it is unclear whether the period holds for the spending too. The mock of 03 refuses it (user's decision); here it becomes a question, like the example brief of the case.
 - The mock of 03 also refuses "3'ten fazla sipariş" and "5.000 TL'den az": safe, but a marketer is likely to write so.

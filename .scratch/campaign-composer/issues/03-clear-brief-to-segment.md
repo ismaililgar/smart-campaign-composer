@@ -125,6 +125,19 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 | 37 | Everyone, by mark and by result; almost everyone; nobody | Prominent warning; no warning, both numbers; a clear "0 kişi" notice with the advice to change the brief | K10, Q6 |
 | 38 | Opened while preparing | Refreshes itself until there is a result | K12 |
 
+### Added when the ticket was closed
+
+**Status:** approved by the user (2026-12-27). 40 is a fix, test first. 41-45 protect behavior that is there (pinning): each is shown to fail with a planted fault. If one fails on the code as it is, work stops and the main session is asked.
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| 40 | The LLM sends a question or a reason with NUL, U+FFFD, invalid UTF-8 or a lone surrogate, or with 1,001 characters; 1,000 characters (Turkish letters, emoji) | An error for the call goes back to the LLM and a corrected text is accepted; 1,000 are accepted and shown whole. An LLM that never corrects it: after 5 steps the campaign is `failed` and can be tried again, never stuck in `preparing` | K5, user |
+| 41 | Conditions without a time in the mock, through the loop and over HTTP: cart (added, not added), purchase (did, did not), order (gave, did not give), cart and no purchase; each alone, with a city, and beside a condition with a time | Never "all time" in silence and no rule: not recognized, or the question for "did not shop" after a cart with a time. Order count and spending without a time: a rule whose text says "Tüm zamanlarda" | K8, user |
+| 42 | 48 different briefs at the same time over HTTP | Each campaign has the conditions of its own brief | K4 |
+| 43 | HTML in a question, a reason and the text of a condition on the campaign page | Shown as text, no element is made | K7, user |
+| 44 | The database refuses the result of an attempt; it blocks the result for longer than the write may take | `api` goes on serving; the campaign is `preparing`, no half result is stored; once the attempt has ended it is interrupted and a new attempt gives the rule | K12, user |
+| 45 | The process is killed (SIGKILL) in the middle of an attempt and started again | The brief is there; before the end of the attempt a new one is refused (409); after it the campaign is interrupted and a new attempt gives the rule | K12, user |
+
 **Checked by running:** the flow in a browser with `docker compose up`, a restart in the middle of an attempt, an existing volume, `make test`, `make test-mutation`. The mutation list gets the changed lines of `internal/segment` and the faults of the flat list (a value under the wrong key, a cycle, a dropped key).
 
 **Expected commits, about 26:** documents (2); `run()` takes its settings (refactor, pinning test); then a test and a code commit each for: rule texts (3-4), flat list (5-11), loop (12-19), mock (20-23), stored rule and table (24-26), attempts (27-28), endpoints with the wiring (2, 30, 33), limits (29, 31, 32, 34), start page (35), campaign page (36-38); stubs (1), mutation list (1). This is above the guide of 20: see Q14.
@@ -172,6 +185,70 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 | Q14 | About 26 commits against a guide of 20? | Decided by the user: one ticket |
 | Q15 | When is a segment final? | Decided by the user: the first rule the backend finds valid |
 
+## Test report
+
+Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": the main session put the fault into a copy outside the repository on that day and saw the test fail. "Not tried": the fault was not planted; the test was committed before its code (`Red-Test`).
+
+**Not covered**
+
+| Case | What happens | Why there is no test |
+|---|---|---|
+| The LLM sends a NUL in a question or a reason | **Bug.** PostgreSQL refuses the text, the campaign stays "preparing" for up to 70 s, then "interrupted" | Missed; found while this report was written |
+| The LLM sends a very long question (500,000 characters tried) | It is stored and shown in full | Missed; no limit was decided |
+| A purchase without a time ("Alışveriş yapan müşterilere") in the mock | Not recognized (tried by hand); only the cart is in the test list | Missed; the rule itself refuses it (`flat_test.go:276`) |
+| Many different briefs at the same time over HTTP | Each keeps its own rule (48 at once, tried by hand); the tests cover `ParseRule` only | One layer only |
+| The database fails while a result is stored | The campaign is interrupted after at most 70 s | Not in the scope |
+| `api` is killed, not stopped | The same; the state after it is tested, the kill is not | Checked by hand only |
+| The same brief sent twice at once | Two campaigns; the screen disables its button | Nothing is sent without an approval |
+| Very many briefs at once | No upper limit on preparations | Not in the scope; costs money from 06 on |
+| HTML in a question or a reason on the screen | Not tried; only the brief is tested | One layer only |
+| The real Claude: does it obey an injection, does it take our schema | Unknown | 04 (trial) and 06 (eval) |
+
+**Covered**
+
+| Test | Case and expected result | Breaks when | Criterion |
+|---|---|---|---|
+| `composer/flat_test.go:179` | Every field with every operator and period gives the rule built by hand | A pair is missing or read wrongly (not tried) | 3 |
+| `composer/flat_test.go:229` | Nested groups, parent anywhere in the list | Order or nesting is lost (not tried) | 3 |
+| `composer/flat_test.go:253` | Several roots, no root, cycles, missing parent, repeated or empty id: refused, item named | mutation list: cycle | 3 |
+| `composer/flat_test.go:276` | A key that does not belong, no value ("cart in the last days" without days), two values, unknown key: refused, nothing dropped | An extra key is dropped (planted); a missing value is let through (planted) | 3, 5 |
+| `composer/flat_test.go:348` | 500 and 10.55 lira become cents; 10.555, 1e9, -1, above the limit are refused | Lira are taken as cents (not tried) | 3 |
+| `composer/flat_test.go:370` | Everyone only if said; with items or as an empty list refused | An empty list means everyone (not tried) | 10 |
+| `composer/flat_test.go:383` | A problem deep in the tree carries the id of the LLM | The wrong item is named (not tried) | 5 |
+| `composer/flat_test.go:408` | 64 lists at once, 200 times: no rule mixes with another | State is shared (not tried) | 4 |
+| `composer/loop_test.go:76` | An invalid rule goes back with its error and is corrected | An invalid rule is accepted (planted) | 5 |
+| `composer/loop_test.go:108` | Ends after 5 answers; the first valid rule is final | 6 steps (planted) | 5 |
+| `composer/loop_test.go:138` | An answer without a call: told to call a tool | The hint is missing (not tried) | 5 |
+| `composer/loop_test.go:149` | Two calls, a sending tool, unreadable input: none is run | The first of two calls is run (planted) | 1, 2 |
+| `composer/loop_test.go:189` | A question or a reason ends the loop, without a rule | An invalid rule is accepted (planted) | 5 |
+| `composer/loop_test.go:268` | Exactly three tools, the schema lists every field and operator | A fourth tool is offered (not tried) | 2 |
+| `composer/loop_test.go:303` | A brief with instructions changes neither the system prompt nor the tools | The brief goes into the system prompt (planted) | 7 |
+| `composer/loop_test.go:340`, `:384` | No name, email, phone or count in a request; no import of the database | An invalid rule is accepted (planted) | 6 |
+| `composer/loop_test.go:416` | An error or a late answer of the LLM ends the loop | A late answer is taken (planted) | 5 |
+| `mockllm/mock_test.go:61`, `:70`, `:129` | 81 provinces, every phrase, everyone | A phrase is read wrongly (not tried) | 8 |
+| `mockllm/mock_test.go:143` | 29 briefs are not recognized: women, a cart without a time, "or", injections | A word is ignored (not tried) | 8 |
+| `mockllm/mock_test.go:186`, `:203` | The brief of the case gives a question; every example gives a segment | Not tried | 8 |
+| `mockllm/audience_test.go:44`, `:56`, `:70`, `:84` | "Herkese" beside a condition and a total with an unclear period are refused, clear ones accepted | Failed in the blind check before the fix (`08d3643`) | 8 |
+| `segment/ranges_test.go:25`, `segment/one_day_test.go` | An error names the accepted range; one day reads as one day | mutation list | 5 |
+| `db/campaigns_test.go:103` | Every kind of rule is read back as stored | A value is lost (not tried) | 11 |
+| `db/campaigns_test.go:128` | The list shows every campaign, newest first | Not tried | 12 |
+| `db/campaigns_test.go:155` | 19 damaged rules: an error, nobody selected, never everyone | A damaged rule becomes everyone (planted) | 11 |
+| `db/campaigns_test.go:212`, `db/role_test.go:76` | The app cannot change a brief or delete a campaign | A right too many (not tried) | rights |
+| `db/parameters_test.go:51` | Values of a rule reach the database as parameters only | A city is written into the SQL (planted) | 1 |
+| `db/attempts_test.go:43`, `:91` | Which states may be tried again; one of 20 claims wins | A claim while one runs (planted) | 12 |
+| `db/attempts_test.go:125`, `:148`, `db/new_attempt_test.go:9` | An ended attempt can be repeated at once; a late result is refused; 70 s | A late result is stored (planted) | 12 |
+| `db/blocked_test.go:18`, `httpapi/limits_test.go:160` | A blocked count ends, also in the database; the screen gets an error, no number | Not tried | 15 |
+| `db/upper_bound_test.go:59` | The last N days end with today | mutation list | review |
+| `httpapi/limits_test.go:35` | Another site or port gets 403 on both routes and changes nothing; the app works | Other sites are let in (planted) | 13 |
+| `httpapi/limits_test.go:94` | 2,000 characters pass, 2,001 do not; 16 KB; not JSON; the LLM is not asked | The length is not checked (planted) | 14 |
+| `httpapi/blank_test.go:46`, `:94` | Invisible or broken text is refused before the LLM; visible text is stored unchanged | A blank brief is let through (planted) | 14 |
+| `httpapi/campaigns_test.go:136`, `:173` | Every state with its text and its endpoints; an error of the LLM is not shown word for word | Not tried | 12 |
+| `httpapi/pins_test.go` | 60 s of work, the mark of everyone, today's date, a brief after the stop | Planted in the agent review of 03 | 5, 10 |
+| `cmd/api/campaigns_test.go:75` | The real process: brief, conditions, 269 of 4,418, list | Not tried | 1, 8, 9, 12 |
+| `cmd/api/campaigns_test.go:173`, `:197`, `:244` | The browser leaves; the process stops; the LLM code panics | The panic is not caught (planted) | 12 |
+| `web/src/views/StartView.test.ts` | List, mock notice, sending, every error keeps the text | Not tried | 9, 12, 14 |
+| `web/src/views/CampaignView.test.ts` | Every state, conditions with both numbers, warning of everyone, "0 kişi", refreshing | Not tried | 5, 8, 10, 12, 15 |
+
 ## Comments
 
 - **2026-12-27, when a segment is final (Q15):** The AI first proposed that the LLM sees the number of people and decides itself when it is done. When the user asked to discuss it, the AI saw that an LLM could loosen a correct rule that selects nobody, and changed its proposal to "the first rule the backend finds valid is final". The user accepted: the marketer decides, and the LLM deciding that it is done was what had made them doubt the first proposal.
@@ -188,6 +265,7 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 - **2026-12-27, blind check of 02:** 600 random rules agreed person by person with an oracle written from the documents alone (93,000 tokens, about 3 minutes). Two findings, neither reachable with the data of today: "in the last N days" has no upper bound, so an event dated after today would count, and the days before autumn 2016 start at UTC+3 too, an hour off in winter.
 - **2026-12-27, the example brief of the case** stays word for word in the test of the mock; the user approved.
 - **2026-12-27, events after today:** The AI proposed to write the missing upper bound of "in the last N days" down as a known limit only. The user wanted it weighed. The AI tried the bound in a clone (10 lines, every test of the database passes) and proposed to add it; the user approved, test first (`cfc652e`, `c11d830`, `1ffb30e`). Conditions without a period still count a future event. The hour before autumn 2016 stays a known limit.
+- **2026-12-27, closing session, found while writing the test report:** A NUL in a question or a reason of the LLM cannot be stored: the campaign stays "preparing" for up to 70 s (reproduced over HTTP). The text has no upper limit either; 500,000 characters were stored. The AI proposes to treat both like any invalid input of a tool: the error goes back to the LLM, at most 1,000 characters. Tried in a copy: after five such answers the campaign is "failed" and can be tried again. Awaits the user.
 
 ## Handoff
 
