@@ -29,3 +29,26 @@ Approval (from 08):
 - [ ] An approved campaign cannot be changed
 - [ ] The result of the approval shows the number of recipients per channel
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
+
+Paths found by the look from outside (2026-12-27); the scope settles each, and the estimate is given again with it:
+
+- [ ] A content call that ends after the approval, or after a newer one, changes nothing: checked in the same write
+- [ ] If a campaign with the same brief is already approved, the approval needs a separate confirmation; the backend refuses it without one, also when both are approved at the same time
+- [ ] If the number of recipients at the approval differs from the one the marketer saw, they are told and decide again; from which difference on is a question to the user
+- [ ] "Produce again" sent twice or at the same time makes one call of the LLM; one that was cut off does not block the campaign
+- [ ] An email subject with a line break or another control character is rejected
+
+## Draft
+
+Written at the closing of 03. Not presented to the user, nothing tried; the session of 05 checks it against the code.
+
+| # | Question | Proposed answer |
+|---|---|---|
+| Q1 | From which difference in the number of recipients is the marketer asked again? | From any difference: the approval names the numbers per channel it saw, and a mismatch is refused with the new ones |
+| Q2 | When are two briefs the same for the separate confirmation? | Equal after ignoring case and spaces; the same rule with other words is shown as a hint only |
+| Q3 | What does the confirmation compare with? | Campaigns already approved, whatever their age; the screen shows which one and when |
+| Q4 | Channel turned off: who turns it off in 05? | The marketer, on the campaign page before the approval; both are on at first. Reading it from the brief comes with 04 |
+| Q5 | "Produce again" after the marketer has seen a text? | It replaces the text and raises the version; an approval of the old version is refused |
+| Q6 | What does the mock write? | A fixed text per channel with the discount and the links of the brief and `{{first_name}}`; the screen says it is a mock |
+
+**Gaps:** the exact 160 characters with Turkish letters (characters or SMS segments); a person whose name makes the text too long; what the screen shows while the recipients are queued; a campaign whose content fails twice.

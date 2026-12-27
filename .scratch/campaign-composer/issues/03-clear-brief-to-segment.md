@@ -4,23 +4,25 @@
 
 **Blocked by:** 02 (Segment rule), 21 (Database role, seed switch and audit)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] When the brief is sent, the backend opens the campaign record; Claude has no tool for creating a campaign or sending
-- [ ] The LLM interface is shared by the mock and the real implementation; in the segment stage only `propose_segment`, `ask_clarification` and `report_unsupported` are defined
-- [ ] The LLM produces a flat list; the connecting layer turns it into a tree. Several roots, a cycle and a missing parent are rejected
-- [ ] The tree is built anew for every LLM response, stays inside the function that builds it and is not used after `segment.New`; the rest of the code sees only a `segment.Rule`. Two briefs handled at the same time do not affect each other's rule, and this is tested
-- [ ] The first rule the backend finds valid is final. For an invalid rule the errors go back to the LLM, which can correct it; the loop ends after 5 steps and the screen shows an understandable error
-- [ ] Neither personal data nor a number of people goes to the LLM, and this is tested
-- [ ] The brief is passed as untrusted data, separately from the system instructions
-- [ ] The mock LLM recognizes patterns for city, number of days, cart, purchase, number of orders, spending and discount rate; when it does not recognize a brief it invents no segment and shows example briefs
-- [ ] The screen says that the mock LLM is in use
-- [ ] A rule that covers everyone (without conditions, or with the `Everyone` mark of 02) shows a prominent "everyone" warning; the numbers of selected and reachable people are shown together
-- [ ] A stored rule is validated again every time it is read; an invalid record gives an error, selects nobody and does not become "everyone"
-- [ ] Campaigns appear in the list and reopen where they left off when the page is refreshed
-- [ ] A request that changes data and comes from another website is rejected; since there is no login, any page open in the browser could otherwise send one. Requests from the app itself work
-- [ ] The size of a request body and the length of a brief are limited; above the limit nothing is stored, the LLM is not called and the screen shows an understandable error
-- [ ] Counting people has a time limit; when it is exceeded, the query is cancelled in the database too and the screen shows an understandable error instead of a number
+**Actual:** 2 h 15 min to build and review, 2 h 30 min to close (estimate of the closing: 0.5 h; the rest was the user's review, 16 more rows of tests and the rules that came from them)
+
+- [x] When the brief is sent, the backend opens the campaign record; Claude has no tool for creating a campaign or sending
+- [x] The LLM interface is shared by the mock and the real implementation; in the segment stage only `propose_segment`, `ask_clarification` and `report_unsupported` are defined
+- [x] The LLM produces a flat list; the connecting layer turns it into a tree. Several roots, a cycle and a missing parent are rejected
+- [x] The tree is built anew for every LLM response, stays inside the function that builds it and is not used after `segment.New`; the rest of the code sees only a `segment.Rule`. Two briefs handled at the same time do not affect each other's rule, and this is tested
+- [x] The first rule the backend finds valid is final. For an invalid rule the errors go back to the LLM, which can correct it; the loop ends after 5 steps and the screen shows an understandable error
+- [x] Neither personal data nor a number of people goes to the LLM, and this is tested
+- [x] The brief is passed as untrusted data, separately from the system instructions
+- [x] The mock LLM recognizes patterns for city, number of days, cart, purchase, number of orders, spending and discount rate; when it does not recognize a brief it invents no segment and shows example briefs
+- [x] The screen says that the mock LLM is in use
+- [x] A rule that covers everyone (without conditions, or with the `Everyone` mark of 02) shows a prominent "everyone" warning; the numbers of selected and reachable people are shown together
+- [x] A stored rule is validated again every time it is read; an invalid record gives an error, selects nobody and does not become "everyone"
+- [x] Campaigns appear in the list and reopen where they left off when the page is refreshed
+- [x] A request that changes data and comes from another website is rejected; since there is no login, any page open in the browser could otherwise send one. Requests from the app itself work
+- [x] The size of a request body and the length of a brief are limited; above the limit nothing is stored, the LLM is not called and the screen shows an understandable error
+- [x] Counting people has a time limit; when it is exceeded, the query is cancelled in the database too and the screen shows an understandable error instead of a number
 
 ## Design
 
@@ -139,6 +141,14 @@ Whether the number of people is right is the marketer's decision. An LLM that sa
 | 45 | The process is killed (SIGKILL) in the middle of an attempt and started again | The brief is there; before the end of the attempt a new one is refused (409); after it the campaign is interrupted and a new attempt gives the rule | K12, user |
 | 46 | A key for each brief: the page sends a UUID in the header `Idempotency-Key`; it is stored with the campaign (migration 005) and unique. The cases are below | A marketer who wants one campaign gets one, however often the request arrives | User; no double sending |
 | 47 | The reference of the comparison test: an event after today and "the last N days", for every field that takes them | Not counted, as in the rule; existing lines change with `Test-Change-Approved` | User |
+| 48 | The LLM sends a question or a reason of invisible characters only: one of every kind that a brief is refused for (row 32), alone, with spaces, all together; a visible text that holds such characters | An error goes back to the LLM, as in row 40; the visible text is kept | User: the marketer would see an empty question |
+| 49 | The process is killed after the brief is stored and before its preparation starts; the page sends the brief again with the same key, before and after the restart | One campaign, the brief is kept, the LLM is not asked before; 200 with the same id; after the attempt it can be tried again and becomes ready | User |
+| 50 | The connection to the database is lost while a result is stored: before the write arrives, and after it is stored but before the answer comes; also all connections at once | The app goes on. Not arrived: nothing is stored, "interrupted" after the attempt, trying again works. Stored: the campaign is ready with its own conditions, and nothing overwrites it | User |
+| 51 | Sending fails on the start page (answer lost, 400, 409, 500); the change of page fails after a success | The list of campaigns is loaded again, so a stored brief is seen; text and error stay. The key of the brief stays | User: otherwise the marketer writes it again |
+| 52 | The process goes on, but the answer of the database is lost after it stored (a) a brief, (b) a "try again"; the connection is cut, or stays open and silent | (a) An error; the same request again gives the first campaign, still one; it can be tried again after the attempt. (b) An error; again while the attempt runs 409, afterwards it works; the LLM is asked once per attempt that really runs. The app goes on | Found by the subagent of 49-51; tested because it leads to "sent twice" |
+| 53 | The form is sent twice before the first answer (button, Enter) | Both requests carry the same key, so one campaign | Sent twice |
+| 54 | SQL as text in a brief, a question, a reason and a city of the LLM | Kept and shown word for word, or refused (city); the tables stay | Steered |
+| 55 | The numbers of several campaigns read many times at once, while campaigns change | Each answer has the numbers of its own rule | Wrong people: the marketer approves by these numbers |
 
 | 46: the same request | Expected |
 |---|---|
@@ -207,17 +217,20 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 
 | Case | What happens | Why there is no test |
 |---|---|---|
-| The LLM sends a NUL in a question or a reason | **Bug.** PostgreSQL refuses the text, the campaign stays "preparing" for up to 70 s, then "interrupted" | Missed; found while this report was written |
-| The LLM sends a very long question (500,000 characters tried) | It is stored and shown in full | Missed; no limit was decided |
-| A purchase without a time ("Alışveriş yapan müşterilere") in the mock | Not recognized (tried by hand); only the cart is in the test list | Missed; the rule itself refuses it (`flat_test.go:276`) |
-| Many different briefs at the same time over HTTP | Each keeps its own rule (48 at once, tried by hand); the tests cover `ParseRule` only | One layer only |
-| The database fails while a result is stored | The campaign is interrupted after at most 70 s | Not in the scope |
-| `api` is killed, not stopped | The same; the state after it is tested, the kill is not | Checked by hand only |
-| The same brief sent again after its answer was lost | **Gap.** A second campaign; with both approved a person gets the message twice | Missed; closed in this ticket with a key for each brief (user) |
-| The same brief sent from two tabs or browsers | Two campaigns; the same effect if both are approved | May be on purpose; a warning at approval is proposed for 05 |
-| Very many briefs at once | No upper limit on preparations | Not in the scope; costs money from 06 on |
-| HTML in a question or a reason on the screen | Not tried; only the brief is tested | One layer only |
-| The real Claude: does it obey an injection, does it take our schema | Unknown | 04 (trial) and 06 (eval) |
+| The page is loaded again before a brief that was not stored is sent again | The marketer has to write the brief again; nobody gets anything | The text lives in the page only; a known limitation |
+| `api` is stopped while the database is silent | It needs up to 20 s, Docker kills it after 10 s. The brief stays; "interrupted" after the attempt, then try again; nothing half written | Measured by hand on 2026-12-28 with the real program, killed and not killed |
+| The change to the campaign page fails | The error is shown in English; the brief is stored and in the list | Seen in the test of the key; the text itself is not checked |
+| The page over plain http on another host name | The brief cannot be sent: `crypto.randomUUID` is missing there | Accepted by the user; `compose.yaml` listens on 127.0.0.1 only |
+| The page in a real browser | The page tests run in a simulated one | Ticket 19 is good to have only; the user tries it in the review |
+
+Closed by another ticket:
+
+| Case | What happens | Closed by |
+|---|---|---|
+| The answer to a brief is lost and the brief is written again after a reload, in another tab, with a space more or after another brief | Two campaigns; if both are approved a person gets the message twice | 05: a separate confirmation at the approval |
+| Everyday wordings in the mock | "Not recognized" for 84 of 86 clear briefs; no wrong rule in 150 | 04: a wider mock that asks about unknown words |
+| Very many briefs at once | No upper limit on preparations; costs money from 06 on | 06: at most 5 |
+| The real Claude: does it obey an injection, does it take our schema | It could propose a wrong, but valid, segment; the marketer sees the conditions | 04 (trial) and 06 (eval) |
 
 **Covered**
 
@@ -228,7 +241,7 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 | `composer/flat_test.go:253` | Several roots, no root, cycles, missing parent, repeated or empty id: refused, item named | mutation list: cycle | 3 |
 | `composer/flat_test.go:276` | A key that does not belong, no value ("cart in the last days" without days), two values, unknown key: refused, nothing dropped | An extra key is dropped (planted); a missing value is let through (planted) | 3, 5 |
 | `composer/flat_test.go:348` | 500 and 10.55 lira become cents; 10.555, 1e9, -1, above the limit are refused | Lira are taken as cents (not tried) | 3 |
-| `composer/flat_test.go:370` | Everyone only if said; with items or as an empty list refused | An empty list means everyone (not tried) | 10 |
+| `composer/flat_test.go:370` | Everyone only if said; with items or as an empty list refused | An empty list means everyone; everyone wins over items (both planted) | 10 |
 | `composer/flat_test.go:383` | A problem deep in the tree carries the id of the LLM | The wrong item is named (not tried) | 5 |
 | `composer/flat_test.go:408` | 64 lists at once, 200 times: no rule mixes with another | State is shared (not tried) | 4 |
 | `composer/loop_test.go:76` | An invalid rule goes back with its error and is corrected | An invalid rule is accepted (planted) | 5 |
@@ -236,7 +249,7 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 | `composer/loop_test.go:138` | An answer without a call: told to call a tool | The hint is missing (not tried) | 5 |
 | `composer/loop_test.go:149` | Two calls, a sending tool, unreadable input: none is run | The first of two calls is run (planted) | 1, 2 |
 | `composer/loop_test.go:189` | A question or a reason ends the loop, without a rule | An invalid rule is accepted (planted) | 5 |
-| `composer/loop_test.go:268` | Exactly three tools, the schema lists every field and operator | A fourth tool is offered (not tried) | 2 |
+| `composer/loop_test.go:268` | Exactly three tools, the schema lists every field and operator | A fourth tool is offered (planted) | 2 |
 | `composer/loop_test.go:303` | A brief with instructions changes neither the system prompt nor the tools | The brief goes into the system prompt (planted) | 7 |
 | `composer/loop_test.go:340`, `:384` | No name, email, phone or count in a request; no import of the database | An invalid rule is accepted (planted) | 6 |
 | `composer/loop_test.go:416` | An error or a late answer of the LLM ends the loop | A late answer is taken (planted) | 5 |
@@ -248,7 +261,7 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 | `db/campaigns_test.go:103` | Every kind of rule is read back as stored | A value is lost (not tried) | 11 |
 | `db/campaigns_test.go:128` | The list shows every campaign, newest first | Not tried | 12 |
 | `db/campaigns_test.go:155` | 19 damaged rules: an error, nobody selected, never everyone | A damaged rule becomes everyone (planted) | 11 |
-| `db/campaigns_test.go:212`, `db/role_test.go:76` | The app cannot change a brief or delete a campaign | A right too many (not tried) | rights |
+| `db/campaigns_test.go:212`, `db/role_test.go:76` | The app cannot change a brief or delete a campaign | The app may change a brief, or delete a campaign (both planted) | rights |
 | `db/parameters_test.go:51` | Values of a rule reach the database as parameters only | A city is written into the SQL (planted) | 1 |
 | `db/attempts_test.go:43`, `:91` | Which states may be tried again; one of 20 claims wins | A claim while one runs (planted) | 12 |
 | `db/attempts_test.go:125`, `:148`, `db/new_attempt_test.go:9` | An ended attempt can be repeated at once; a late result is refused; 70 s | A late result is stored (planted) | 12 |
@@ -263,6 +276,27 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 | `cmd/api/campaigns_test.go:173`, `:197`, `:244` | The browser leaves; the process stops; the LLM code panics | The panic is not caught (planted) | 12 |
 | `web/src/views/StartView.test.ts` | List, mock notice, sending, every error keeps the text | Not tried | 9, 12, 14 |
 | `web/src/views/CampaignView.test.ts` | Every state, conditions with both numbers, warning of everyone, "0 kişi", refreshing | Not tried | 5, 8, 10, 12, 15 |
+| `composer/text_test.go:21`, `:60`, `:78`, `httpapi/text_test.go:12`, `:28` | NUL, broken UTF-8 or more than 1,000 characters in a question or a reason goes back to the LLM; if it never corrects it the campaign fails and can be tried again; 1,000 are shown whole | Red run; NUL is let through (planted) | 40 |
+| `mockllm/timeless_test.go:41`, `:49`, `:71`, `httpapi/briefs_test.go:20`, `:50` | 9 cart and purchase conditions without a time, alone and beside others: never a rule. A total without a time says "Tüm zamanlarda" | A time is borrowed or made up (planted by the subagent) | 41 |
+| `httpapi/briefs_test.go:68` | 48 briefs inside the LLM at the same time keep their own conditions | A shared buffer, a result under the wrong campaign (planted by the subagent) | 42 |
+| `web CampaignView.test.ts:321`, `:331` | HTML in a question, a reason or a condition is shown as text | `v-html` (planted by the subagent) | 43 |
+| `httpapi/unstored_test.go:93`, `:107` | The database refuses or blocks the write of a result: the app goes on, nothing is half stored, trying again works | Panic; no time limit (planted by the subagent) | 44 |
+| `cmd/api/kill_test.go:51` | SIGKILL during a preparation: the brief is kept, trying again works after the attempt | Startup ends running attempts (planted by the subagent) | 45 |
+| `httpapi/key_test.go:62`, `:168`, `cmd/api/key_test.go:16` | The same request again, in all 7 states: 200, the first campaign unchanged, the LLM asked once | Red run; answered with 201, not prepared the first time (planted) | 46 |
+| `httpapi/key_test.go:83` | The same request 20 times at once, with one or two briefs: one campaign, one attempt | Red run (20 campaigns); look first and write later (planted by the subagent) | 46 |
+| `httpapi/key_test.go:206`, `:226`, `:241`, `:270` | The key with another brief 409; another or no key a new campaign; 14 bad keys 400; a refused brief leaves its key free | The brief is not compared, a bad key is ignored (planted) | 46 |
+| `db/request_key_test.go:26`, `:65` | Unique in the database, the app cannot change it; old campaigns stay on the upgrade | Red run; the app may change the key (planted) | 46 |
+| `web StartView.test.ts:165`-`:227` | The page keeps the key for the same text after an error; changed text or a success gives a new one | Red run; key dropped after an error, kept for a changed text (planted) | 46 |
+| `db/reference_today_test.go:12` | The reference counts nothing after today in the last N days, for all 7 fields | Red run with the old reference | 47 |
+| `composer/invisible_test.go:46`, `:78`, `httpapi/invisible_test.go:12` | A question or a reason of invisible characters goes back; visible text that holds them is kept | Red run; only spaces count as invisible (planted) | 48 |
+| `cmd/api/killed_stored_test.go:46` | Killed after the brief is stored, before its preparation: sent again it gives the first campaign, the LLM is not asked, trying again works | A repeat prepares again, the key is ignored (planted) | 49 |
+| `cmd/api/lost_connection_test.go:112`, `:134`, `:221` | The connection is lost before the result arrives, after it is stored, and all at once: nothing half stored, nothing written twice, the app goes on | Panic on a failed write, no check of the state (planted by the subagent) | 50 |
+| `cmd/api/lost_connection_test.go:166` | The late result of an old attempt does not replace the new one | The attempt is not compared: the brief for İzmir gets the conditions of Van (planted) | 50 |
+| `web StartView.test.ts:268`-`:364` | After a failed send the list is read again, text and error stay, an older answer does not win; the key stays if the page cannot be changed | Red run; list not read, key per click (planted) | 51, 52 |
+| `cmd/api/lost_answer_test.go:96`, `:141` | The answer to a stored brief or to "try again" is lost, cut or silent: one campaign, one attempt | The key is ignored, a claim while one runs, no time limit (planted by the subagent) | 52 |
+| `web StartView.test.ts:413`-`:443` | Sent twice before the first answer: the same key | A new key per send (planted by the subagent) | 53 |
+| `httpapi/sql_text_test.go:72`, `:84`, `:102` | SQL in a brief, a question or a reason stays text; as a city it is refused | Text joined into the SQL, cities not checked (planted by the subagent) | 54 |
+| `httpapi/counts_test.go:40` | 400 reads of the numbers of 5 campaigns by 10 readers while campaigns change: each its own | Shared rule, stored numbers (planted by the subagent) | 55 |
 
 ## Comments
 
@@ -284,13 +318,21 @@ Written on 2026-12-27, after the rule "Test report" of `CLAUDE.md`. "Planted": t
 - **2026-12-27, a brief sent again:** The AI had called a second campaign harmless because nothing is sent without an approval. The user questioned it, and it turned out to be a gap: see `DECISIONS.md`, "A brief sent again opens no second campaign".
 - **2026-12-27, the reference of the comparison test:** It counted events after today in "the last N days", which the code no longer does. The AI proposed to correct it; the user approved the change of these existing test lines.
 
+Closing review (2026-12-27), rows 40-48:
+
+- **Subagent (Sonnet 5.6):** rows 40-48 test first, and five paths to a second campaign outside the rows.
+- **Main session:** read the diff; ran the tests of `940f1c1`, `8416018`, `f2523b1` and `e1ac683` before their code, and row 47 with the old reference: all fail for the expected reason. Planted 16 faults, 15 caught. The one that was not is no fault: `unanswered = undefined` in `StartView.vue` changes nothing, because the page is built anew when it is opened again. `make test` and `make test-mutation`: exit 0.
+- **Rows 49-55:** added after the user rejected three proposed limits, and after the rule that a gap on the way to a critical outcome is tested. All but 51 passed on the code as it was. The main session read the tests, ran `6fb0acf` before its code and planted the late result, the missing read of the list, the key per click and the repeat that prepares again: all caught. `make test` with the race detector and `make test-mutation`: exit 0 on `efa390d`.
+- **Tried with the real process:** a volume with a campaign of `main` was upgraded and kept it; one key sent 10 times at once gave one campaign.
+
+**Cases the AI proposed to accept without a test (2026-12-27):** The AI listed five untested cases and proposed to accept four as known limits: wordings the mock does not know, a kill before the preparation starts, a lost connection during the write, plain http. For data races it had written "caught only by chance" and ran the race detector only after the user asked for a list of what is really not tested. The user accepted plain http only. They want a solution for the mock, because no API key is handed over and the evaluators will most probably try the project with it; tests for the kill and the lost connection (rows 49, 50); and the races settled in ticket 10 for certain, because a message to the wrong people, or one brief with the conditions of another, is a very big problem. They also asked whether the AI gives too little weight to what matters, since these tests came only after they asked.
+
 ## Handoff
 
-- **State:** built and reviewed by the agent, `c5e8916..1ffb30e`; the hooks `1a2e6d7` and `c83b243` are apart from the ticket. `make test` and `make test-mutation` pass on `main` (2026-12-27 evening). **The user has not reviewed yet** and does so on their own, so the criteria are unticked and the status is not `done`.
-- **Start of the review:** `docker compose up --build`, then "Try it" in `README.md`. For line by line: `internal/composer`, `internal/httpapi/jobs.go`, `internal/db/campaigns.go`, `internal/db/segment_sql.go`.
-- **A finding of the user:** fixed test first by a new Sonnet subagent on a branch `ticket/03` made from `main` and merged with `--no-ff`; the hook refuses tests and code on `main`. Then `make test` and `make test-mutation`.
-- **On approval:** tick the criteria, set `done`, add the user's findings to `## Comments` and to `README.md` where needed, shorten this section to what 05 needs, one `docs:` commit, starting prompt for 05, which is next in the new order. Do not start 05.
-- **Worth a look, not decided:** the reference of the comparison test (`lastDaysStart` in `internal/db/compare_reference_test.go`) has no upper bound for "the last N days". It never matters with the seed; adding it changes an existing test line.
-- **For 05, first ticket under the new rules:** branch `ticket/05`, a design note, a scope of behaviors, two subagents, planted faults, blind check. A test commit contains the stub, so the scope or design has to give the signatures: the agent that writes the tests sees no code.
+- **For 05, the first ticket under the new rules:** branch `ticket/05` from `main`, look from outside (done once on 2026-12-27, its paths are criteria in 05), one screen with the most serious paths, design note, scope, two subagents, planted faults, blind check. The agent that writes the tests sees no code, so the design has to give the signatures.
+- **To reuse:** `CreateCampaignOnce` and `internal/httpapi/key_test.go` show how a repeated request is made harmless and how 20 requests are held until they overlap. `cmd/api/proxy_test.go` cuts or silences the connection to the database at a chosen statement; made for the approval, whose answer can be lost too.
+- **The mutation list** does not contain the request key, the attempts or the texts of the LLM; they were tried with planted faults only.
 - **Blind check, how it worked:** a folder outside the repository with the ticket (without its review record), `DECISIONS.md`, `GLOSSARY.md`, the output of `go doc -all` and a script that copies the tests into a hidden clone without the existing tests and runs them. The faults that had gone uncaught are not told to the agent.
+- **Copies for trials:** `git clone` into the scratchpad and `docker compose -p <own name>`; zsh does not split a variable that holds a command, so such scripts run with `bash`.
+- **Time:** about 1 h of spare time is left in the plan. If 05 and 09 are not done by Monday evening, 13 is made smaller first.
 - **Versions waiting for their 7 days:** `vue-router` 5.7.7 from 2026-12-31, `pgx` 5.14.1 from 2027-01-02.

@@ -267,7 +267,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 **Rules that must hold under all conditions:**
 
-1. The provider does not deliver the same idempotency key more than once; there is a single message per campaign + person + channel.
+1. What the marketer wanted once, a person gets once: also when the same brief request or approval arrives again or at the same time. The provider does not deliver the same idempotency key more than once; there is a single message per campaign + person + channel.
 2. No check made after a permission is withdrawn results in a send.
 3. No check made after a stop is recorded results in a send.
 4. The provider receives no more than 100 requests on a channel in any 1-second window.
@@ -499,14 +499,14 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 3 | 10: sending within the rate limit (with 11) | D R P | 3 h | Mon-Tue |
 | 4 | 12: errors, retry and stopping (with a part of 14) | D R P | 2.5 h | Tue |
 | 5 | 16: chaos test | D R P | 1.5 h | Tue-Wed |
-| 6 | 04: clarification | L | 2 h | Wed |
+| 6 | 04: clarification and the mock for people without a key | L | 3 h | Wed |
 | 7 | 07: streaming content, editing and preview | L | 2.5 h | Wed |
 | 8 | 13: live dashboard and metrics (with 18) | | 1.5 h | Thu |
 | 9 | 06: the real Claude and the eval (with 17) | L | 2.5 h | Thu |
 | 10 | 20: delivery | | 2 h | Fri, target 15:00 |
 
 - **Good to have, in this order:** 15 (permission withdrawal screen), 19 (browser test), 14 (editing after approval). **If time is left:** 22 (leftovers).
-- **Why:** The must haves take about 21.5 hours, so at 5 hours a day about 2 are left. The estimates come from the commit times of the first tickets: 01 and 21 took about 1 h 15 min, 03 2 h 15 min, 02 about 3 h 20 min. In 03 the code took 22 minutes; the rest was scope, review and fixes.
+- **Why:** The must haves take about 22.5 hours (21.5 before the mock was added to 04), so at 5 hours a day about 1 is left. If 04 takes longer, 14 is dropped first, then 19. The estimates come from the commit times of the first tickets: 01 and 21 took about 1 h 15 min, 03 2 h 15 min, 02 about 3 h 20 min. In 03 the code took 22 minutes; the rest was scope, review and fixes.
 - **What the thin flow leaves out:** streaming, editing, retry and the questions, so it is shown with a clear brief. Unique messages, the idempotency key, the permission check and the rate limit are in from the start.
 - **When we fall behind:** If the thin flow does not work by the end of Tuesday, everything but the must haves is dropped. If 07 is not done by the end of Wednesday, 13 is made smaller first, then the eval. The critical areas, the chaos test and the 2 hours of the delivery stay.
 - **Alternative:** The order of the ticket numbers. The first message would have been sent on the seventh ticket, and a delay would have hit sending, the chaos test and the delivery.
@@ -526,7 +526,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** The page makes a key for each brief it is about to send; the key is unique in the database. The same key again gives the first campaign and starts nothing. It is built in ticket 03.
 - **Why:** A brief can be stored while its answer is lost. The page then shows an error and keeps the text, and sending it again opened a second campaign. The idempotency key of a message is campaign + person + channel, so it does not protect across two campaigns: with both approved, a person gets the message twice.
 - **Alternative:** Treating the same text as the same campaign. The marketer may want the same brief again on purpose.
-- **Limitation:** Two tabs or browsers have two keys and open two campaigns. A warning at approval was proposed for ticket 05 and is not decided yet.
+- **Limitation:** Two tabs or browsers have two keys and open two campaigns. So does writing the brief again after a refresh. Ticket 05 asks for a separate confirmation when a campaign with the same brief is already approved.
 - **User found the gap:** The AI had listed the case as "not covered" with the remark that nothing is sent without an approval. The user asked whether we have no idempotency check or an open race condition; only then did the AI follow the case to the person who gets the message. The user had the key added in 03 and asked how it could be missed.
 
 ## An upper limit on segments prepared at the same time
@@ -542,3 +542,26 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** Four runs, with precise criteria. A vague request for a review was not measured.
 - **Alternative:** A hook that matches the comments read with the output: it cannot see what a model relied on. If a review ever misses a fault because of a comment, reviewers get a copy with the comments blanked out.
 - **User steered:** The user saw a comment in `loop.go` that says the brief is kept apart, asked that no session or subagent pass over code because of a comment, and that we measure whether a rule is enough or a hook is needed.
+
+## Outcomes instead of mechanisms, and a look from outside
+
+- **Choice:** What must never happen is written as an outcome for the person who gets the message. Before the test scope of a ticket, an agent that knows only the case and the purpose of the ticket looks for paths to such an outcome; each path is settled by a test, a line of code or the user. The full rule: `CLAUDE.md`, "Outcomes, and a look from outside".
+- **Why:** The requirement "nobody gets the same message twice" had become "campaign + person + channel is unique", and from then on only the mechanism was checked. Scope, tests, blind check and the rules of the chaos test came from that sentence, so all of them would have passed with two campaigns from one brief. The user had raised "both campaigns" in the first rounds; the AI applied it only to editing after approval.
+- **Tried on 2026-12-27:** Two such agents looked at ticket 03 as it was planned. Both found the missed gap: first of 12 paths with the list of questions, seventh with an open question. Each took 12 seconds and about 48,000 tokens. A third found 5 paths for ticket 05 that our plan did not name.
+- **Alternatives:** A fixed list of questions for the main session only: it would still answer from its own design. More tests or a second blind check: they start from the same scope.
+- **Limitation:** Tried on one known gap. The agent can miss paths too, and it cannot see what is already closed, so the main session has to sort. If it finds nothing new in 09, 10 and 12, it is dropped.
+- **User steered:** The user asked how the gap was missed, and rejected a list of repairs for single tickets as the answer: they wanted a general change that lowers the chance of the user, the main session and the subagents missing something critical. The AI named the cause, tried this method and proposed it; the user approved.
+
+## Gaps are tested, not offered for acceptance
+
+- **Choice:** A gap that can lead to a critical outcome gets a test before the ticket is presented. Any other gap reaches the user only after a test was tried. "Nobody outside the approved audience gets the message, and no brief gets the conditions of another" is the fifth critical outcome.
+- **Why:** At the closing of 03 the AI proposed to accept four untested cases as known limits. It had weighed them by how likely they were and by similar tests, not by what the person who gets the message would experience, and "wrong people" was missing from its list of outcomes. Trying them took minutes: the whole Go suite passes under the race detector in 48 s, and 150 briefs showed that the mock refuses 84 of 86 clear ones.
+- **Alternative:** Leaving the list as it was, with the user deciding on each case: it hands over a decision without the measurement it needs.
+- **User steered:** The user rejected three of the four proposals, asked why the races had not been tested before, and named the pattern: the tests came only after they had asked. The AI named the causes and proposed the rule, the user approved.
+
+## Race detector in `make test`
+
+- **Choice:** The Go tests run with `-race`, on `golang:1.26.12-bookworm`. The built programs stay on the alpine image without cgo.
+- **Why:** Two briefs that share memory could give one the audience of the other. The detector needs a C compiler; this official image of the same Go version has one, so no package is added. A race planted on purpose is found.
+- **Alternative:** `gcc` and `musl-dev` on the alpine image: works too (tried), but installs two packages whose versions are not pinned. A separate command: it would be forgotten.
+- **Limitation:** It finds only races that a test runs into. `make test-mutation` runs without it.

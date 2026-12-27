@@ -12,3 +12,4 @@ Good to have. Stopping moved to `12-errors-and-retry.md`.
 
 - [ ] Editing an approved campaign opens a new campaign that carries the segment and texts; the first one does not change
 - [ ] When the new campaign is approved, the marketer is told that recipients may get the messages of both campaigns and confirms this separately; without that confirmation the backend does not accept it either
+- [ ] The same request to edit an approved campaign, sent again or at the same time, opens one new campaign

@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-**Estimate:** 2 h, 40 min of them the user. **Actual:** -
+**Estimate:** 3 h, 40 min of them the user (was 2 h; the mock was added). **Actual:** -
 
 - [ ] The case's example brief opens the question "Alışveriş yapmayan ile hangisini kastediyorsunuz?" (which meaning of "did not shop" is intended) with two readings and a free text option
 - [ ] A different rule results from each reading, and the flow goes on by itself
@@ -18,6 +18,14 @@
 - [ ] If the brief asks for one channel, only that channel is proposed
 - [ ] The screen has two ready example briefs, one that leads to a question and one that does not
 - [ ] With an API key at hand, the schema of the tools is tried once against the real Claude, outside the repository; the result is written here for 06
+
+The mock for people without an API key (approved by the user on 2026-12-27; measurements at the end of this file):
+
+- [ ] It knows a wider language: weeks, months and years, number words, verb forms, registration, "never ordered", excluded cities, "more than" and "less than", text without Turkish letters
+- [ ] If the audience is understood but a word is not, it asks whether the word changes who is meant, and the question shows the conditions it understood
+- [ ] A leftover word that may say who is meant ("hariç", "çıkarıp", "veya", "kadın", a number, a verb in the negative) stops the brief; the screen names the word
+- [ ] The example briefs can be clicked into the text field
+- [ ] Measured with a third set of briefs that nobody working on the mock has seen: no wrong rule without a question, and a rule or a question for at least 75% of the clear briefs; the result is written in the README
 
 Contradictions and a choice of tones moved to `22-leftovers.md`.
 
@@ -70,3 +78,12 @@ Written while ticket 03 was in progress and updated after its agent review. Not 
 - The mock of 03 also refuses "3'ten fazla sipariş" and "5.000 TL'den az": safe, but a marketer is likely to write so.
 - An empty or broken text is refused before the LLM is called, because each call costs money (user's decision). The same holds for a free text answer (Q4).
 - Q13: the tests come from an agent that sees no code, so it needs at least the signatures; one more reason for the half page.
+
+**The mock for people without an API key (2026-12-27, approved by the user)**
+
+- The user: no API key is handed over, so the evaluators will most probably use the mock; both a wrong rule and "not recognized" are bad there. The AI had proposed to accept the gap.
+- Measured with briefs written by two agents that saw neither the code nor the example list (`.scratch/campaign-composer/mock-briefs/`). The mock of 03 on `first.jsonl` (150): no wrong rule, but 84 of the 86 clear briefs are not recognized; the other 2 end in the question.
+- Tried with a prototype outside the repository: a wider language (folded Turkish letters, number words, weeks, months and years, verb forms, registration, "never", excluded cities, "more than"), and a question when the audience is understood but a word is not: "I understood ...; I do not know 'VIP': does it change who is meant?". A leftover word that may say who is meant ("hariç", "veya", a number, a verb in the negative) still stops the brief.
+- Result on `second.jsonl` (100), which the prototype was not adjusted to: of 70 clear briefs 6 give a rule, 8 the question about "did not shop", 16 the question about a word, 40 are not recognized. No wrong rule without a question. In 3 questions the audience shown was wrong ("çıkarıp", "ne ... ne", "urfa ve antepte"), so the question must show the conditions, and these words belong to those that stop.
+- Most frequent reasons for the 40: "6 aydır", "bu hafta" and "geçen hafta", "kayıt olup", "never ordered" beside a cart, nouns with other endings, "daha önce" with a number.
+- Both sets have now been seen. The finished mock is measured with a third one.

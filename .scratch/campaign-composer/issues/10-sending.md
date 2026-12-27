@@ -28,3 +28,5 @@ Rate limit (from 11):
 - [ ] Adding and killing workers during the test does not break the limit
 - [ ] The slot interval is chosen by measurement; the value, the measurement and the speed reached are written to `DECISIONS.md`
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
+- [ ] The tests of the worker, with several workers at once, run under the race detector of `make test` (on since 03); a race planted in the worker makes them fail (user: a message to the wrong people is a very big problem)
+- [ ] With several campaigns sent at the same time by several workers, every person gets the text of a campaign they were a recipient of, with their own name and address, and nobody else gets anything

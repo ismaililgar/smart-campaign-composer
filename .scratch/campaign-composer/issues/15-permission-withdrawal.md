@@ -17,3 +17,4 @@ Good to have. The behavior itself is tested in 05, 10, 12 and 16.
 - [ ] When there is nobody left to choose, an understandable message appears
 - [ ] There is no searching for people, editing them or giving permission back
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
+- [ ] The same request to withdraw a permission, sent again or at the same time, withdraws it for one person only
