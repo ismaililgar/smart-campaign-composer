@@ -21,13 +21,17 @@ var listed = []mutant{
 	{"days are capped at a year", sqlFile, "AddDays(-n)", "AddDays(-min(n, 365))"},
 	{"not in last days is ignored", sqlFile, "c.Operator == segment.NotInLastDays,", "false,"},
 
+	{"the last days have no upper bound", sqlFile, "return segment.DateRange{From: &first, To: &today}", "return segment.DateRange{From: &first}"},
+	{"the last days end before today", sqlFile, "return segment.DateRange{From: &first, To: &today}", "today = today.AddDays(-1)\n\treturn segment.DateRange{From: &first, To: &today}"},
+	{"the last days end a day late", sqlFile, "return segment.DateRange{From: &first, To: &today}", "today = today.AddDays(1)\n\treturn segment.DateRange{From: &first, To: &today}"},
+
 	// Fields.
 	{"city in and not_in swapped", sqlFile, "c.Operator == segment.NotIn,", "c.Operator == segment.In,"},
 	{"only the first city counts", sqlFile, "[]string(c.Value.(segment.Cities))", "[]string(c.Value.(segment.Cities))[:1]"},
-	{"recent cart reads orders", sqlFile, "FROM cart_additions c WHERE c.person_id = p.id AND c.added_at >= %s", "FROM orders c WHERE c.person_id = p.id AND c.ordered_at >= %s"},
-	{"recent purchase reads carts", sqlFile, "FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s", "FROM cart_additions o WHERE o.person_id = p.id AND o.added_at >= %s"},
-	{"recent cart of any person", sqlFile, "FROM cart_additions c WHERE c.person_id = p.id AND c.added_at", "FROM cart_additions c WHERE c.added_at"},
-	{"recent purchase of any person", sqlFile, "FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s", "FROM orders o WHERE o.ordered_at >= %s"},
+	{"recent cart reads orders", sqlFile, `b.lastDays(c, "c.added_at", "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id%s)")`, `b.lastDays(c, "c.ordered_at", "EXISTS (SELECT FROM orders c WHERE c.person_id = p.id%s)")`},
+	{"recent purchase reads carts", sqlFile, `b.lastDays(c, "o.ordered_at", "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id%s)")`, `b.lastDays(c, "o.added_at", "EXISTS (SELECT FROM cart_additions o WHERE o.person_id = p.id%s)")`},
+	{"recent cart of any person", sqlFile, `"EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id%s)"`, `"EXISTS (SELECT FROM cart_additions c WHERE TRUE%s)"`},
+	{"recent purchase of any person", sqlFile, `"EXISTS (SELECT FROM orders o WHERE o.person_id = p.id%s)"`, `"EXISTS (SELECT FROM orders o WHERE TRUE%s)"`},
 	{"totals over everyone's orders", sqlFile, `" FROM " + table + " WHERE o.person_id = p.id"`, `" FROM " + table + " WHERE true"`},
 
 	// Ever and never.
@@ -52,7 +56,7 @@ var listed = []mutant{
 	{"on_or_before includes the next instant", sqlFile, `"p.registered_at < " +`, `"p.registered_at <= " +`},
 	{"on_or_before excludes the day", sqlFile, "day.AddDays(1).Start()", "day.Start()"},
 	{"on_or_after and on_or_before swapped", sqlFile, "c.Operator == segment.OnOrAfter", "c.Operator == segment.OnOrBefore"},
-	{"recent registration excludes the first instant", sqlFile, `"p.registered_at >= %s"`, `"p.registered_at > %s"`},
+	{"recent registration excludes the first instant", sqlFile, `b.lastDays(c, "p.registered_at", "(TRUE%s)")`, `strings.Replace(b.lastDays(c, "p.registered_at", "(TRUE%s)"), ">=", ">", 1)`},
 
 	// Totals and comparisons. Summing in whole lira is left out: it was judged
 	// equivalent to the real code.
