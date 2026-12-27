@@ -55,7 +55,8 @@ async function load() {
     return
   }
   if (campaign.value?.state === 'ready') {
-    await count()
+    // An approved campaign has its own numbers, not those of today.
+    if (!campaign.value.approved) await count()
     await readPreview()
     // The content starts right after the segment is ready, maybe not yet.
     const starting = before === 'preparing' && campaign.value.content?.state === 'none'
@@ -165,9 +166,11 @@ void load()
       <ul data-test="conditions">
         <ConditionList :condition="campaign.conditions" />
       </ul>
-      <p v-if="countError" role="alert">{{ countError }}</p>
-      <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
-      <p v-else>Kişi sayısı hesaplanıyor…</p>
+      <template v-if="!campaign.approved">
+        <p v-if="countError" role="alert">{{ countError }}</p>
+        <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
+        <p v-else>Kişi sayısı hesaplanıyor…</p>
+      </template>
     </template>
 
     <template v-if="campaign.content">

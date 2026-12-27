@@ -22,7 +22,10 @@ const written = computed(
     (stored.value.sms && content.value.sms !== '') ||
     (stored.value.email && content.value.body !== ''),
 )
-const earlier = computed(() => written.value && content.value.state !== 'ready')
+// What was approved is the text of the campaign, however a later production ended.
+const earlier = computed(
+  () => !props.campaign.approved && written.value && content.value.state !== 'ready',
+)
 const produceText = computed(() =>
   written.value || content.value.problem ? 'Yeniden üret' : 'İçerik üret',
 )
@@ -106,7 +109,7 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
   </p>
 
   <p v-if="running">{{ written ? 'Yeni metin hazırlanıyor…' : 'Metin hazırlanıyor…' }}</p>
-  <p v-if="content.problem" role="alert" data-test="content-problem">{{ content.problem }}</p>
+  <p v-if="content.problem && !campaign.approved" role="alert" data-test="content-problem">{{ content.problem }}</p>
   <template v-if="written">
     <p v-if="earlier"><strong>Önceki metin</strong></p>
     <template v-if="stored.sms">
