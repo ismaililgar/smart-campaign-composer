@@ -23,6 +23,14 @@ func referenceStart(year int, month time.Month, day int) time.Time {
 // lastDaysStart starts "the last n days" of 15 March 2026: today and n days back.
 func lastDaysStart(n int) time.Time { return referenceStart(2026, time.March, 15-n) }
 
+// endOfToday is the first instant after "the last n days" of that day.
+var endOfToday = referenceStart(2026, time.March, 16)
+
+// inLastDays reports whether at falls in "the last n days".
+func inLastDays(at time.Time, n int) bool {
+	return !at.Before(lastDaysStart(n)) && at.Before(endOfToday)
+}
+
 func inRange(at time.Time, from, to *calendar.Date) bool {
 	if from != nil && at.Before(referenceStart(from.Year, from.Month, from.Day)) {
 		return false
@@ -79,8 +87,8 @@ func happened(c segment.Condition, times []time.Time) bool {
 	case segment.Never:
 		return len(times) == 0
 	case segment.InLastDays, segment.NotInLastDays:
-		start := lastDaysStart(int(c.Value.(segment.Number)))
-		found := slices.ContainsFunc(times, func(at time.Time) bool { return !at.Before(start) })
+		n := int(c.Value.(segment.Number))
+		found := slices.ContainsFunc(times, func(at time.Time) bool { return inLastDays(at, n) })
 		return found == (c.Operator == segment.InLastDays)
 	}
 	r := c.Value.(segment.DateRange)
@@ -93,7 +101,7 @@ func total(c segment.Condition, p seed.Person) int64 {
 	counts := func(at time.Time) bool {
 		switch {
 		case c.LastDays != nil:
-			return !at.Before(lastDaysStart(*c.LastDays))
+			return inLastDays(at, *c.LastDays)
 		case c.Dates != nil:
 			return inRange(at, c.Dates.From, c.Dates.To)
 		}
