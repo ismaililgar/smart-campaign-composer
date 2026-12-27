@@ -31,10 +31,12 @@ func (b *sqlBuilder) arg(value any) string {
 	return fmt.Sprintf("$%d", len(b.args))
 }
 
-// since is the start of the period "the last n days": today and the n calendar
-// days before it.
-func (b *sqlBuilder) since(n int) string {
-	return b.arg(b.today.AddDays(-n).Start())
+// since is the period "the last n days": today and the n calendar days before
+// it.
+func (b *sqlBuilder) since(n int) segment.DateRange {
+	today := b.today
+	first := today.AddDays(-n)
+	return segment.DateRange{From: &first, To: &today}
 }
 
 // during limits the column at to the days of r, both ends included.
@@ -84,14 +86,14 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 			added := "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id)"
 			return negateIf(c.Operator == segment.Never, added)
 		}
-		return b.lastDays(c, "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id AND c.added_at >= %s)")
+		return b.lastDays(c, "c.added_at", "EXISTS (SELECT FROM cart_additions c WHERE c.person_id = p.id%s)")
 	case segment.Purchased:
 		if c.Operator == segment.InDates || c.Operator == segment.NotInDates {
 			ordered := "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id" +
 				b.during("o.ordered_at", c.Value.(segment.DateRange)) + ")"
 			return negateIf(c.Operator == segment.NotInDates, ordered)
 		}
-		return b.lastDays(c, "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id AND o.ordered_at >= %s)")
+		return b.lastDays(c, "o.ordered_at", "EXISTS (SELECT FROM orders o WHERE o.person_id = p.id%s)")
 	case segment.Registered:
 		if day, exact := c.Value.(calendar.Date); exact {
 			if c.Operator == segment.OnOrAfter {
@@ -99,7 +101,7 @@ func (b *sqlBuilder) condition(c segment.Condition) string {
 			}
 			return "p.registered_at < " + b.arg(day.AddDays(1).Start())
 		}
-		return b.lastDays(c, "p.registered_at >= %s")
+		return b.lastDays(c, "p.registered_at", "(TRUE%s)")
 	case segment.PurchasedAfterLastCart:
 		if c.Operator == segment.Yes {
 			return orderedAfterLastCart // false without a cart: max is NULL
@@ -133,7 +135,7 @@ var comparisons = map[segment.Operator]string{
 func (b *sqlBuilder) total(c segment.Condition, aggregate, table, at string) string {
 	sql := "(SELECT " + aggregate + " FROM " + table + " WHERE o.person_id = p.id"
 	if c.LastDays != nil {
-		sql += " AND " + at + " >= " + b.since(*c.LastDays)
+		sql += b.during(at, b.since(*c.LastDays))
 	}
 	if c.Dates != nil {
 		sql += b.during(at, *c.Dates)
@@ -147,10 +149,10 @@ func (b *sqlBuilder) total(c segment.Condition, aggregate, table, at string) str
 const orderedAfterLastCart = `EXISTS (SELECT FROM orders o WHERE o.person_id = p.id
 	AND o.ordered_at > (SELECT max(c.added_at) FROM cart_additions c WHERE c.person_id = p.id))`
 
-// lastDays fills happened, a condition on something since a time, for a "did or
-// did not in the last N days" condition.
-func (b *sqlBuilder) lastDays(c segment.Condition, happened string) string {
-	sql := fmt.Sprintf(happened, b.since(int(c.Value.(segment.Number))))
+// lastDays fills happened, a condition that takes the limits of the column at,
+// for a "did or did not in the last N days" condition.
+func (b *sqlBuilder) lastDays(c segment.Condition, at, happened string) string {
+	sql := fmt.Sprintf(happened, b.during(at, b.since(int(c.Value.(segment.Number)))))
 	return negateIf(c.Operator == segment.NotInLastDays, sql)
 }
 
