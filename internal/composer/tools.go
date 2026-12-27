@@ -86,7 +86,7 @@ var tools = []llm.Tool{
 			"items": schema{"type": "array", "items": itemSchema()},
 		})),
 	textTool(AskClarification, "Ask the marketer when the brief has several meanings or contradicts itself.",
-		"question", "The question, in Turkish."),
+		"question", "The question, in Turkish, at most 1,000 characters."),
 	textTool(ReportUnsupported, "Stop when the brief asks for a condition that the fields cannot express.",
-		"reason", "What is not supported, in Turkish."),
+		"reason", "What is not supported, in Turkish, at most 1,000 characters."),
 }

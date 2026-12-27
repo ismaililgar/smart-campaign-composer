@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/llm"
@@ -114,6 +115,9 @@ func run(call llm.ToolCall) (result Result, wrong string) {
 	return Result{}, fmt.Sprintf("There is no tool %q.", call.Name)
 }
 
+// maxText is the number of characters a question or a reason may have.
+const maxText = 1000
+
 // textResult reads the input of a tool that takes one non-empty text.
 func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
 	var values map[string]string
@@ -124,6 +128,14 @@ func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
 	text := strings.TrimSpace(values[key])
 	if err != nil || len(values) != 1 || text == "" {
 		return Result{}, fmt.Sprintf("The input must be an object with one non-empty string, %s.", key)
+	}
+	// The database takes no NUL, and the decoder writes U+FFFD for invalid UTF-8
+	// and a lone surrogate.
+	if strings.ContainsAny(text, "\x00\ufffd") {
+		return Result{}, fmt.Sprintf("The %s holds an invalid character; write it again as plain text.", key)
+	}
+	if utf8.RuneCountInString(text) > maxText {
+		return Result{}, fmt.Sprintf("The %s is too long: at most 1,000 characters.", key)
 	}
 	return Result{Kind: kind, Text: text}, ""
 }
