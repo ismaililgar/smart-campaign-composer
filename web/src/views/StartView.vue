@@ -18,28 +18,43 @@ async function load() {
     (info) => (llm.value = info),
     () => {},
   )
+  await loadCampaigns()
+}
+
+let readsStarted = 0
+let readShown = 0
+
+// loadCampaigns never replaces the list with the answer of an older read, and a
+// read that fails leaves a list that is already shown.
+async function loadCampaigns() {
+  const read = ++readsStarted
   try {
-    campaigns.value = await fetchCampaigns()
+    const list = await fetchCampaigns()
+    if (read < readShown) return
+    readShown = read
+    campaigns.value = list
+    listError.value = ''
   } catch (error) {
-    listError.value = (error as Error).message
+    if (!campaigns.value && read === readsStarted) listError.value = (error as Error).message
   }
 }
 
-// The text last sent without a success, and its key: the same text sent again
-// may already be stored.
-let unanswered: { brief: string; key: string } | undefined
+// The text last sent and its key: the same text sent again may already be
+// stored. Only opening the page anew forgets it.
+let lastSent: { brief: string; key: string } | undefined
 
 async function send() {
   sending.value = true
   sendError.value = ''
   try {
     const text = brief.value
-    if (unanswered?.brief !== text) unanswered = { brief: text, key: crypto.randomUUID() }
-    const id = await createCampaign(text, unanswered.key)
-    unanswered = undefined
+    if (lastSent?.brief !== text) lastSent = { brief: text, key: crypto.randomUUID() }
+    const id = await createCampaign(text, lastSent.key)
     await router.push(`/campaigns/${id}`)
   } catch (error) {
     sendError.value = (error as Error).message
+    // The brief may be stored although its answer was lost.
+    void loadCampaigns()
   } finally {
     sending.value = false
   }
