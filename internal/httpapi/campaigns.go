@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"campaign-composer/internal/db"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
+	"campaign-composer/internal/visible"
 )
 
 // CampaignStore is the data of the campaigns.
@@ -123,14 +123,6 @@ func detached(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(r.Context()), queryTimeout)
 }
 
-// visible reports whether r shows anything by itself. Spaces, control and format
-// characters, marks without a letter and the ignorable code points do not, and
-// neither does the blank braille pattern, a symbol to Unicode.
-func visible(r rune) bool {
-	return !unicode.IsSpace(r) && r != '\u2800' &&
-		!unicode.In(r, unicode.Cc, unicode.Cf, unicode.M, unicode.Other_Default_Ignorable_Code_Point)
-}
-
 // readBrief reads and checks the brief of a request. If it cannot be taken, it
 // returns the status and what the screen says.
 func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int, message string) {
@@ -159,7 +151,7 @@ func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int
 	case strings.ContainsAny(body.Brief, "\x00\ufffd"):
 		return "", http.StatusBadRequest, "Brief geçersiz bir karakter içeriyor."
 	// Every call of the LLM costs money, so it gets nothing that reads as empty.
-	case strings.IndexFunc(body.Brief, visible) < 0:
+	case !visible.Any(body.Brief):
 		return "", http.StatusBadRequest, "Brief boş olamaz."
 	case utf8.RuneCountInString(body.Brief) > maxBrief:
 		return "", http.StatusBadRequest, "Brief en fazla 2.000 karakter olabilir."
