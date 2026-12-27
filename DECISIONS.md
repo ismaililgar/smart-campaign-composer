@@ -180,6 +180,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Continuing in the same campaign. One campaign would then have sent two different texts, and those who got the first could not get the new one.
 - **Why:** A double click must not cause a second send, and nobody should approve content they have not seen.
 - **User steered:** The AI proposed tying the approval to a version. The user accepted, and asked that editing after approval create a new campaign and that the approval screen ask clearly about recipients possibly getting both messages.
+- **Added in ticket 05:** The approval also names the recipient list the marketer saw, as a fingerprint; any difference refuses it and shows the new numbers, also when the numbers are equal but the people are not. It needs a separate confirmation when an approved campaign has the same brief (case and spaces ignored) or the same segment rule. Approvals run one after the other, so that two at the same time see each other. The text and address of a message are stored with it at the approval, so every attempt sends the same.
 
 ## A campaign can be stopped
 
@@ -213,6 +214,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 - **Choice:** If percentages or amounts in Claude's text are not in the brief or the clarification answers, the content is produced once more; if it still does not match, an error is shown. A different number typed by the marketer only produces a warning.
 - **Why:** A wrong discount rate is a false promise to the customer. With a manual change, the decision is the marketer's.
+- **Extended in ticket 05:** Every number written in digits is looked for in the brief, not only percentages and amounts, because "48 saat" is a promise too; percentages, amounts and numbers with a unit are also compared when written in words. Links and codes that are not in the brief are refused, also a link made with a variable (`{{first_name}}.com`). A bad answer is asked for once more, then an error is shown and the earlier text stays. A number that the brief has only as a condition, and words such as "ücretsiz" that are not in the brief, give a warning: a true sentence can hold them.
+- **Limitation:** Promises in words that are not on the list pass. "bitti.Hemen" is taken for a link, "Posta kodunu" for a code.
+- **User rejected the AI's proposal:** The AI had listed a number used in another meaning, numbers in words, and links and codes in the mock as out of scope. The user asked to weigh them, sent back two rules the AI had not tried and asked for a solution for links without `https://`. The trial found two leaks the AI had not named.
 
 ## Live tracking: full summary over SSE
 
