@@ -12,6 +12,7 @@ import (
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
+	"campaign-composer/internal/visible"
 )
 
 // The tools of the segment stage. None of them creates or sends a campaign.
@@ -133,6 +134,9 @@ func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
 	// and a lone surrogate.
 	if strings.ContainsAny(text, "\x00\ufffd") {
 		return Result{}, fmt.Sprintf("The %s holds an invalid character; write it again as plain text.", key)
+	}
+	if !visible.Any(text) {
+		return Result{}, fmt.Sprintf("The %s shows nothing; write it in visible characters.", key)
 	}
 	if utf8.RuneCountInString(text) > maxText {
 		return Result{}, fmt.Sprintf("The %s is too long: at most 1,000 characters.", key)
