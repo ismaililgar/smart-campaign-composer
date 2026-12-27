@@ -308,3 +308,35 @@ describe('going from one campaign page to another', () => {
     app.unmount()
   })
 })
+
+// Row 43: what comes from the LLM or the rule is text, never markup.
+describe('HTML in what the campaign page is given', () => {
+  const html = '<img src=x onerror="alert(1)"><b>kalın</b><script>alert(2)</script><a href="javascript:alert(3)">tıkla</a>'
+  const noElement = (app: Page) => {
+    for (const element of ['img', 'b', 'script', 'a[href^="javascript"]']) {
+      expect(app.find(element).exists(), element).toBe(false)
+    }
+  }
+
+  it.each([
+    ['a question', 'question'],
+    ['a reason', 'unsupported'],
+  ])('shows %s as text', async (_, state) => {
+    stub({ 'GET /api/campaigns/3': json(campaign(state, { message: html })) })
+    const app = await page()
+    expect(app.text()).toContain(html)
+    noElement(app)
+  })
+
+  it('shows the text of a group and of a condition as text', async () => {
+    const tree = {
+      text: `grup ${html}`,
+      children: [{ text: `koşul ${html}` }, { text: 'İç grup', children: [{ text: `iç koşul ${html}` }] }],
+    }
+    stub({ 'GET /api/campaigns/3': json(campaign('ready', { conditions: tree })) })
+    const app = await page()
+    const shown = app.get('[data-test="conditions"]').text()
+    for (const text of [`grup ${html}`, `koşul ${html}`, `iç koşul ${html}`]) expect(shown).toContain(text)
+    noElement(app)
+  })
+})

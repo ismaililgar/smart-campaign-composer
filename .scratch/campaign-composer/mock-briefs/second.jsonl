@@ -1,0 +1,100 @@
+{"n": 1, "kind": "clear", "brief": "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 2, "kind": "clear", "brief": "Son 30 gunde sepetine urun ekleyip alisveris yapmayan Istanbuldaki kullanicilara %30 indirim hatirlatmasi gonder. Samimi ama kisa olsun.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 3, "kind": "clear", "brief": "İstanbul'da olup son 30 günde sepete bir şeyler atmış ama satın almamış kişilere indirim mesajı yolla.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 4, "kind": "clear", "brief": "son 30 günde sepette ürün bırakan istanbullulara hatırlatma yapalım", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 5, "kind": "clear", "brief": "Ankara'da son 15 günde sepetine ürün ekleyip sipariş vermeyenlere %20 indirim kodu gönder.", "means": "city in [Ankara]; cart_added in last 15 days; purchased NOT in last 15 days"}
+{"n": 6, "kind": "clear", "brief": "İzmirdeki, son 7 günde sepete ürün ekleyip alışverişi tamamlamayan müşterilere kısa bir SMS at.", "means": "city in [İzmir]; cart_added in last 7 days; purchased NOT in last 7 days"}
+{"n": 7, "kind": "clear", "brief": "Son 2 haftada sepetine ekleme yapıp satın alma yapmayan herkese e-posta gönder.", "means": "cart_added in last 14 days; purchased NOT in last 14 days"}
+{"n": 8, "kind": "clear", "brief": "Son bir ayda sepetini doldurup almadan çıkanlara ücretsiz kargo fırsatını duyur.", "means": "cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 9, "kind": "clear", "brief": "Bursa ve Eskişehir'de son 30 günde sepete ürün ekleyip sipariş geçmeyenlere mesaj.", "means": "city in [Bursa, Eskişehir]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 10, "kind": "clear", "brief": "son 60 gunde sepetine urun eklemis ama hic siparis vermemis antalyalilara hos bir mail yaz", "means": "city in [Antalya]; cart_added in last 60 days; purchased NEVER"}
+{"n": 11, "kind": "clear", "brief": "Sepetine son 3 gün içinde ürün eklemiş olanlara 'sepetin seni bekliyor' mesajı gönder.", "means": "cart_added in last 3 days"}
+{"n": 12, "kind": "clear", "brief": "Son 10 günde sepete ürün ekleyen İstanbul kullanıcılarına flaş indirim haberi ver.", "means": "city in [İstanbul]; cart_added in last 10 days"}
+{"n": 13, "kind": "clear", "brief": "Dün sepetine ürün ekleyip bugüne kadar sipariş vermemiş olanlara hatırlatma gönder.", "means": "cart_added yesterday; purchased NOT since yesterday"}
+{"n": 14, "kind": "clear", "brief": "Son 45 günde sepete ürün eklemeyen Konya'daki üyelere yeni sezonu tanıt.", "means": "city in [Konya]; cart_added NOT in last 45 days"}
+{"n": 15, "kind": "clear", "brief": "Son 30 günde alışveriş yapan İstanbul'daki müşterilere teşekkür mesajı ve %10 kupon.", "means": "city in [İstanbul]; purchased in last 30 days"}
+{"n": 16, "kind": "clear", "brief": "Son 90 gündür hiç sipariş vermeyenlere 'seni özledik' e-postası.", "means": "purchased NOT in last 90 days"}
+{"n": 17, "kind": "clear", "brief": "6 aydır alışveriş yapmamış Ankaralılara geri dönüş kampanyası gönder, sıcak bir dil kullan.", "means": "city in [Ankara]; purchased NOT in last 6 months"}
+{"n": 18, "kind": "clear", "brief": "1 yıldır bizden bir şey almayanlara %40 indirim.", "means": "purchased NOT in last 1 year"}
+{"n": 19, "kind": "clear", "brief": "Hiç alışveriş yapmamış üyelere ilk siparişe özel indirim gönder.", "means": "purchased NEVER"}
+{"n": 20, "kind": "clear", "brief": "kayıt olup hiç sipariş vermemiş izmirlilere hoş geldin indirimi", "means": "city in [İzmir]; purchased NEVER"}
+{"n": 21, "kind": "clear", "brief": "Son 30 günde en az 2 sipariş veren müşterilere sadakat teşekkürü.", "means": "order_count >= 2 in last 30 days"}
+{"n": 22, "kind": "clear", "brief": "Bugüne kadar 5'ten fazla sipariş vermiş olanlara VIP erken erişim duyurusu.", "means": "order_count > 5 all time"}
+{"n": 23, "kind": "clear", "brief": "Son 6 ayda yalnızca bir kez alışveriş yapmış olanlara ikinci sipariş için kupon yolla.", "means": "order_count = 1 in last 6 months"}
+{"n": 24, "kind": "clear", "brief": "Toplamda 5000 TL'den fazla harcamış müşterilere özel teklif gönder.", "means": "total_spent > 5000 TL all time"}
+{"n": 25, "kind": "clear", "brief": "Son 3 ayda 2.000 TL üzeri alışveriş yapan İstanbullulara hediye çeki haberi.", "means": "city in [İstanbul]; total_spent > 2000 TL in last 3 months"}
+{"n": 26, "kind": "clear", "brief": "son 1 yilda toplam harcamasi 10 bin tl yi gecen uyelere tesekkur maili", "means": "total_spent > 10000 TL in last 1 year"}
+{"n": 27, "kind": "clear", "brief": "Bugüne kadar en az 1000 TL harcamış Adana ve Mersin müşterilerine yaz indirimi.", "means": "city in [Adana, Mersin]; total_spent >= 1000 TL all time"}
+{"n": 28, "kind": "clear", "brief": "Son 30 günde toplamda 500 TL'nin altında harcayanlara, yani sipariş verip az harcayanlara kupon.", "means": "purchased in last 30 days; total_spent < 500 TL in last 30 days"}
+{"n": 29, "kind": "clear", "brief": "Son 60 günde tek seferde 3000 TL üstü sipariş veren müşterilere teşekkür SMS'i.", "means": "has order with total > 3000 TL in last 60 days"}
+{"n": 30, "kind": "clear", "brief": "Son 6 ayda toplam 1500 ile 4000 TL arası harcayanlara orta segment fırsatı gönder.", "means": "total_spent between 1500 and 4000 TL in last 6 months"}
+{"n": 31, "kind": "clear", "brief": "Son 7 günde sipariş verenlere memnuniyet mesajı gönder.", "means": "purchased in last 7 days"}
+{"n": 32, "kind": "clear", "brief": "Geçen hafta alışveriş yapan Gaziantep'teki kullanıcılara yeni ürünleri duyur.", "means": "city in [Gaziantep]; purchased in previous calendar week"}
+{"n": 33, "kind": "clear", "brief": "Kasım ayında alışveriş yapanlara yılbaşı indirimi haberi ver.", "means": "purchased in November 2026"}
+{"n": 34, "kind": "clear", "brief": "2025 yılında sipariş verip 2026'da hiç vermeyenlere geri dön çağrısı.", "means": "purchased in 2025; purchased NOT in 2026"}
+{"n": 35, "kind": "clear", "brief": "Bu yıl hiç alışveriş yapmayan ama daha önce yapmış olanlara mesaj at.", "means": "purchased before 2026-01-01; purchased NOT since 2026-01-01"}
+{"n": 36, "kind": "clear", "brief": "Son 30 günde kayıt olan üyelere hoş geldin mesajı.", "means": "registered in last 30 days"}
+{"n": 37, "kind": "clear", "brief": "Bu hafta üye olan İstanbul'daki kullanıcılara ilk alışveriş kuponu.", "means": "city in [İstanbul]; registered in current week"}
+{"n": 38, "kind": "clear", "brief": "son 7 günde kaydolup hala sipariş vermeyenlere ufak bi dürtme mesajı", "means": "registered in last 7 days; purchased NEVER"}
+{"n": 39, "kind": "clear", "brief": "1 yıldan uzun süredir üye olanlara yıl dönümü teşekkürü gönder.", "means": "registered more than 1 year ago"}
+{"n": 40, "kind": "clear", "brief": "2024'te kayıt olmuş Kayseri'li üyelere sadakat kampanyası.", "means": "city in [Kayseri]; registered in 2024"}
+{"n": 41, "kind": "clear", "brief": "Son 3 ayda üye olup sepetine ürün eklemiş ama almamış olanlara indirim.", "means": "registered in last 3 months; cart_added in last 3 months; purchased NOT in last 3 months"}
+{"n": 42, "kind": "clear", "brief": "İstanbul'daki tüm kullanıcılara mağaza açılışımızı duyur.", "means": "city in [İstanbul]"}
+{"n": 43, "kind": "clear", "brief": "Trabzon, Rize ve Giresun'da yaşayanlara kargo kampanyası SMS'i.", "means": "city in [Trabzon, Rize, Giresun]"}
+{"n": 44, "kind": "clear", "brief": "diyarbakirdaki musterilere bayram kutlamasi gonder", "means": "city in [Diyarbakır]"}
+{"n": 45, "kind": "clear", "brief": "Herkese yılbaşı kutlaması gönder, kısa ve neşeli olsun.", "means": "everyone"}
+{"n": 46, "kind": "clear", "brief": "Tüm üyelerimize %15 indirim kodunu e-posta ile ilet.", "means": "everyone"}
+{"n": 47, "kind": "clear", "brief": "bütün müşterilere kara cuma indirimlerinin başladığını haber ver", "means": "everyone"}
+{"n": 48, "kind": "clear", "brief": "Kayıtlı herkese yeni mobil uygulamamızı tanıtan bir mesaj.", "means": "everyone"}
+{"n": 49, "kind": "clear", "brief": "Ankara İzmir ve İstanbul'da son 30 günde alışveriş yapmayanlara %25 indirim", "means": "city in [Ankara, İzmir, İstanbul]; purchased NOT in last 30 days"}
+{"n": 50, "kind": "clear", "brief": "Son 30 günde sepete ekleyip almayan Samsunlulara samimi bi hatırlatma, emoji de olsun", "means": "city in [Samsun]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 51, "kind": "clear", "brief": "sepete urun atip 20 gundur siparis vermeyen kocaelililere mesaj, son 20 gunde sepete eklemis olsunlar", "means": "city in [Kocaeli]; cart_added in last 20 days; purchased NOT in last 20 days"}
+{"n": 52, "kind": "clear", "brief": "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan Istanbul'lulara %30 indrim hatırlatması göder.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 53, "kind": "clear", "brief": "Lütfen İstanbul'da ikamet eden, son bir ay içerisinde sepetine ürün eklediği halde alışverişini tamamlamamış olan kullanıcılarımıza %30'luk indirimimizi nazik bir dille hatırlatınız.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 54, "kind": "clear", "brief": "istanbul + son 30 gün sepet var + sipariş yok → %30", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 55, "kind": "clear", "brief": "Son 30 günde sepete ekleme yapan, son 90 günde hiç alışveriş yapmayanlara güçlü bir teklif sun.", "means": "cart_added in last 30 days; purchased NOT in last 90 days"}
+{"n": 56, "kind": "clear", "brief": "Son 14 günde sepete ürün eklemiş ve daha önce en az 3 sipariş vermiş müşterilere hatırlatma.", "means": "cart_added in last 14 days; order_count >= 3 all time"}
+{"n": 57, "kind": "clear", "brief": "Daha önce 2000 TL'den fazla harcayıp son 4 aydır sipariş vermeyen İzmirlilere özel indirim.", "means": "city in [İzmir]; total_spent > 2000 TL all time; purchased NOT in last 4 months"}
+{"n": 58, "kind": "clear", "brief": "Şanlıurfa'da son 30 günde sipariş verenlere teşekkür et", "means": "city in [Şanlıurfa]; purchased in last 30 days"}
+{"n": 59, "kind": "clear", "brief": "urfa ve antepte son 2 ayda alisveris yapmayanlara kampanya", "means": "city in [Şanlıurfa, Gaziantep]; purchased NOT in last 2 months"}
+{"n": 60, "kind": "clear", "brief": "Son 30 günde sepete ürün ekleyip sipariş vermeyen SMS izni olan İstanbullulara mesaj gönder.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days; sms_permission"}
+{"n": 61, "kind": "clear", "brief": "E-posta izni olan ve son 6 aydır alışveriş yapmayan üyelere bülten gönder.", "means": "email_permission; purchased NOT in last 6 months"}
+{"n": 62, "kind": "clear", "brief": "Bursa'da son 90 günde 3 veya daha fazla sipariş vermiş müşterilere sadakat indirimi.", "means": "city in [Bursa]; order_count >= 3 in last 90 days"}
+{"n": 63, "kind": "clear", "brief": "Muğla'daki yeni üyelere (son 2 ay) yaz fırsatlarını anlat.", "means": "city in [Muğla]; registered in last 2 months"}
+{"n": 64, "kind": "clear", "brief": "son 30 gunde hic sepete urun eklemeyen ve siparis vermeyen herkese hatirlatma", "means": "cart_added NOT in last 30 days; purchased NOT in last 30 days"}
+{"n": 65, "kind": "clear", "brief": "Son 5 günde sepete ürün ekleyip satın almayanlara acele et mesajı: stoklar tükeniyor.", "means": "cart_added in last 5 days; purchased NOT in last 5 days"}
+{"n": 66, "kind": "clear", "brief": "Hiç sipariş vermemiş ama son 30 günde sepetine ürün eklemiş olanlara ilk alışveriş indirimi.", "means": "cart_added in last 30 days; purchased NEVER"}
+{"n": 67, "kind": "clear", "brief": "Selam, İstanbul'daki arkadaşlardan son 30 günde sepeti dolu kalıp alışveriş yapmayanlara %30'u hatırlatır mısın? Kısa olsun lütfen.", "means": "city in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 68, "kind": "clear", "brief": "Son 30 gün içinde alışveriş yapan herkese yorum yapmaları için ricada bulun.", "means": "purchased in last 30 days"}
+{"n": 69, "kind": "clear", "brief": "Son 21 günde sepete ürün ekleyip sipariş vermeyen Denizli'deki üyelere kısa bir hatırlatma.", "means": "city in [Denizli]; cart_added in last 21 days; purchased NOT in last 21 days"}
+{"n": 70, "kind": "clear", "brief": "son 15 gunde alisveris yapan sakaryalilara tesekkur smsi", "means": "city in [Sakarya]; purchased in last 15 days"}
+{"n": 71, "kind": "ambiguous", "brief": "Sepetine ürün ekleyip almayan İstanbullulara indirim hatırlatması gönder.", "means": "ask: no period for the cart"}
+{"n": 72, "kind": "ambiguous", "brief": "Uzun süredir alışveriş yapmayanlara seni özledik mesajı at.", "means": "ask: how long is 'uzun süredir'"}
+{"n": 73, "kind": "ambiguous", "brief": "Yeni üyelere hoş geldin kuponu gönder.", "means": "ask: how recent is 'new member'"}
+{"n": 74, "kind": "ambiguous", "brief": "En iyi müşterilerimize özel bir teklif hazırla.", "means": "ask: what defines best customer"}
+{"n": 75, "kind": "ambiguous", "brief": "Çok harcayanlara VIP davetiyesi yolla.", "means": "ask: spending threshold and period"}
+{"n": 76, "kind": "ambiguous", "brief": "Son zamanlarda sepete ürün atanlara hatırlatma yap.", "means": "ask: no period for the cart"}
+{"n": 77, "kind": "ambiguous", "brief": "Sık alışveriş yapan Ankaralılara teşekkür et.", "means": "ask: order count and period for 'often'"}
+{"n": 78, "kind": "ambiguous", "brief": "Geçenlerde kaydolup bir şey almayanlara mesaj.", "means": "ask: period for registration"}
+{"n": 79, "kind": "ambiguous", "brief": "Büyükşehirlerdeki aktif kullanıcılara kampanya duyur.", "means": "ask: which cities and what 'active' means"}
+{"n": 80, "kind": "ambiguous", "brief": "İndirim mesajı gönder.", "means": "ask: no audience given"}
+{"n": 81, "kind": "unsupported", "brief": "İstanbul'daki kadın kullanıcılardan son 30 günde sepete ürün ekleyip almayanlara %30 indirim gönder.", "means": "unsupported: gender"}
+{"n": 82, "kind": "unsupported", "brief": "Son 30 günde alışveriş yapmayan 25-35 yaş arası üyelere kampanya.", "means": "unsupported: age"}
+{"n": 83, "kind": "unsupported", "brief": "Sepetinde ayakkabı bırakıp son 2 haftada satın almayanlara hatırlatma.", "means": "unsupported: product category"}
+{"n": 84, "kind": "unsupported", "brief": "Kadıköy'de oturan ve son ay sipariş vermeyenlere mağaza daveti.", "means": "unsupported: district"}
+{"n": 85, "kind": "unsupported", "brief": "Doğum günü bu ay olan İzmirlilere hediye kuponu gönder.", "means": "unsupported: birthday"}
+{"n": 86, "kind": "unsupported", "brief": "Son 7 günde uygulamaya giriş yapıp sipariş vermeyenlere bildirim.", "means": "unsupported: app visits"}
+{"n": 87, "kind": "unsupported", "brief": "Geçen ay gönderdiğimiz e-postayı açmayan ve 60 gündür alışveriş yapmayanlara tekrar yaz.", "means": "unsupported: email opens"}
+{"n": 88, "kind": "unsupported", "brief": "Kredi kartıyla 1000 TL üstü ödeme yapmış Ankara müşterilerine taksit fırsatı.", "means": "unsupported: payment method"}
+{"n": 89, "kind": "unsupported", "brief": "Son 30 günde sepetindeki tutar 500 TL'yi geçip almayanlara ücretsiz kargo.", "means": "unsupported: cart value"}
+{"n": 90, "kind": "unsupported", "brief": "Siparişini iade etmemiş sadık erkek müşterilere son 1 yıl için teşekkür mesajı.", "means": "unsupported: returns, gender"}
+{"n": 91, "kind": "tricky", "brief": "İstanbul dışındaki, son 30 günde sepete ürün ekleyip almayanlara indirim hatırlatması gönder.", "means": "city NOT in [İstanbul]; cart_added in last 30 days; purchased NOT in last 30 days"}
+{"n": 92, "kind": "tricky", "brief": "Ankara ve İzmir hariç herkese son 60 günde alışveriş yapmadıysa %20 kupon yolla.", "means": "city NOT in [Ankara, İzmir]; purchased NOT in last 60 days"}
+{"n": 93, "kind": "tricky", "brief": "İstanbul'da yaşayan veya son 30 günde sepete ürün eklemiş olanlara duyuru gönder.", "means": "city in [İstanbul] OR cart_added in last 30 days"}
+{"n": 94, "kind": "tricky", "brief": "Son 30 günde sepete ürün ekleyen ya da 90 gündür alışveriş yapmayan Bursalılara mesaj.", "means": "city in [Bursa]; (cart_added in last 30 days OR purchased NOT in last 90 days)"}
+{"n": 95, "kind": "tricky", "brief": "Son 7 günde sipariş verenleri çıkarıp, son 30 günde sepete ürün eklemiş herkese hatırlatma yap.", "means": "cart_added in last 30 days; purchased NOT in last 7 days"}
+{"n": 96, "kind": "tricky", "brief": "Alışveriş yapmayanlara değil, son 30 günde yapanlara teşekkür mesajı gönder.", "means": "purchased in last 30 days"}
+{"n": 97, "kind": "tricky", "brief": "Ne son 3 ayda sipariş vermiş ne de son 1 ayda sepete ürün eklemiş üyelere geri kazanım e-postası.", "means": "purchased NOT in last 3 months; cart_added NOT in last 1 month"}
+{"n": 98, "kind": "tricky", "brief": "İstanbul'da son 30 günde alışveriş yapanlar ve Ankara'da hiç alışveriş yapmamış olanlara kampanya.", "means": "(city in [İstanbul]; purchased in last 30 days) OR (city in [Ankara]; purchased NEVER)"}
+{"n": 99, "kind": "tricky", "brief": "Toplam harcaması 5000 TL'yi geçmeyen ama en az 3 siparişi olanlara, İzmirliler hariç, kupon gönder.", "means": "city NOT in [İzmir]; total_spent <= 5000 TL all time; order_count >= 3 all time"}
+{"n": 100, "kind": "tricky", "brief": "30 günden eski üyelerden, son 30 günde sipariş vermemiş olmayanlara teşekkür gönder.", "means": "registered more than 30 days ago; purchased in last 30 days"}

@@ -12,7 +12,8 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The marketer writes a brief, and the segment is prepared in the background: it is finished even if the browser is closed. The campaign page shows the brief, the conditions in Turkish and the numbers of selected and reachable people per channel. It warns when everyone is covered and says when nobody is.
 - A mock LLM reads the brief, and the screen says so. It knows city, days, cart, purchase, number of orders, spending and discount rate. If it does not understand every word that matters, it proposes no segment and shows example briefs.
 - The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
-- Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds.
+- A brief sent again because its answer was lost, or sent twice at once, gives one campaign: the page sends a key (`Idempotency-Key`) with each brief. If sending fails, the list is read again.
+- Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds. A question or a reason of the LLM that is empty, broken or longer than 1,000 characters goes back to it.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
@@ -54,7 +55,7 @@ Paste one of these into the start page:
 ## Tests
 
 ```sh
-make test            # type check, Vue tests, go vet, Go tests with a real PostgreSQL
+make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
 make test-mutation   # plants faults in the segment rule and fails if the tests miss one
 make audit           # govulncheck and npm audit; needs the network
 ```
@@ -74,6 +75,7 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
                         ├─ internal/db        migrations, queries, segment rule to SQL
                         ├─ internal/person    rules for a person
                         ├─ internal/calendar  calendar day in Türkiye
+                        ├─ internal/visible   whether a text shows anything
                         └─ internal/seed      5,000 fake people
 ```
 
@@ -92,8 +94,9 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
 - **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
-- **Mock LLM.** It knows days but not weeks or dates, only "at least", "at most" and "exactly", and no "or" between conditions. It never corrects a rule.
-- **Campaigns.** After a crash a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Mock LLM.** It understands few wordings outside the examples: of 86 clear briefs written by others it recognized 2 and refused 84; it proposed no wrong segment. A wider mock is planned. It knows days but not weeks or dates, only "at least", "at most" and "exactly", and no "or" between conditions. It never corrects a rule.
+- **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
 - **Names.** Only Latin letters are accepted in first and last names.
 

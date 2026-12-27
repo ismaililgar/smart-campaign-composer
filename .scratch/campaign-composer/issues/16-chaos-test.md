@@ -14,3 +14,4 @@
 - [ ] The test is shown to fail when the provider's deduplication, the permission check and the rate limit are each turned off
 - [ ] `make test` runs it with a fixed seed, `make test-chaos` runs many rounds with different seeds; a seed that finds an error is printed
 - [ ] A failed test is not retried automatically
+- [ ] The test starts at the brief: the same brief request and the same approval are repeated, also at the same time, and each person still gets one message per channel

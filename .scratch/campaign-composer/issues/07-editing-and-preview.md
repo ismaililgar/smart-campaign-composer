@@ -20,3 +20,5 @@ Streaming (from 05):
 
 - [ ] The LLM streams JSON bound to a schema; the browser receives the SMS, subject and body field by field over SSE
 - [ ] The content is stored only when the stream has ended and the whole has been validated; content cut off midway never becomes approvable
+
+- [ ] A save whose answer was lost and that is sent again with the same text succeeds instead of saying that the version is old

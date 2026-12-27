@@ -9,7 +9,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 | `docker compose up --build` | Starts PostgreSQL and `api`: http://127.0.0.1:8080. `--build` is needed after a code change. |
 | `docker compose down` | Stops them; the data stays in the `pgdata` volume. |
 | `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
-| `make test` | Vue type check and tests, `go vet`, Go tests (with a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
+| `make test` | Vue type check and tests, `go vet`, Go tests with the race detector (and a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
 | `make audit` | `govulncheck` for the Go packages and `npm audit` (from "high" up) for the npm packages. Needs the network, so it is not part of `make test`. |
 | `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
 
@@ -21,6 +21,7 @@ Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET`
 cmd/api/            the api process: migrations (+ seed if asked) as the owner, HTTP server as campaign_app
 internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
 internal/calendar/  calendar day in Türkiye
+internal/visible/   whether a text shows anything (brief, question, reason)
 internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
 internal/llm/       interface to a language model, shared by the mock and Claude
 internal/composer/  brief to segment rule: system prompt, three tools, loop, flat list (knows neither HTTP nor SQL)
@@ -81,7 +82,7 @@ The main session manages, a subagent writes the code, the user approves every ti
    - The review record says what each of the two checks found and what it cost.
 5. **Presentation:** In this order:
    1. The test report, "Not covered" included (see "Test report"). "The tests pass" is not a presentation.
-   2. If the ticket touches one of the four critical areas (no double sending; the rate limit per channel with several workers; permission before every send, withdrawn after approval included; no unvalidated LLM output in SQL, and prompt injection): the lines the user should read closely, as `file:line`, each with what goes wrong if it is wrong.
+   2. If the ticket touches one of the five critical outcomes (see "Outcomes, and a look from outside"): the lines the user should read closely, as `file:line`, each with what goes wrong if it is wrong.
    3. The rest, briefly: what was done, the commit range, how to try it, what was found and fixed in review, the decisions made, the remaining doubts, and the estimated against the actual time.
 6. **User review and closing:** The user reviews independently and decides what to look at. The findings of both sides are combined, and the fixes become new commits. When the user approves, the ticket becomes `done`; after the handoff is committed, the main session merges the branch.
 7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session, apart from its draft (see below); the user runs `/clear` and pastes the prompt.
@@ -108,17 +109,43 @@ To keep the context small, subagent reports are short; long output goes to a fil
 
 **Time:** Every ticket file has an estimate and gets the actual time when it is closed. Once a ticket has taken 30% more than its estimate, the main session tells the user at once, with a proposal of what to cut; it does not wait for the end.
 
+### Outcomes, and a look from outside
+
+What must never happen is written as an outcome for people, not as the mechanism that prevents it. The mechanism can work and the outcome still happen. The five critical outcomes:
+
+1. **Sent twice:** What the marketer wanted once, a person gets once, however often a brief, an approval or a send is repeated.
+2. **Too fast:** A channel never gets more than 100 messages in a second, whatever the number of workers.
+3. **No permission:** Nobody gets a message on a channel they do not permit at the moment of sending.
+4. **Steered:** Neither the output of the LLM nor a text in a brief reaches SQL unchecked or changes what the system may do.
+5. **Wrong people:** Nobody outside the audience the marketer approved gets the message, and no brief gets the conditions, text or people of another.
+
+- **Look from outside, before the test scope:** A subagent with a clean context (Sonnet 5.6) gets only `docs/case.md` without the user's notes, two or three sentences on what the ticket builds, and the five outcomes plus "the marketer sees something untrue, loses work or pays for something needless". It gets none of our decisions, scope, design or code. It asks of every action that changes something: twice in a row, at the same time, the answer lost and done again, from another tab, cut off in the middle, on stale data. It follows each path across tickets to the person who gets the message and answers with at most 12 paths.
+- **Every path is settled in the ticket file**, under `## Paths`: a row of the test scope, or the line of code or constraint that closes it, or a question to the user.
+- **A gap is tested, not offered for acceptance.** A case without a test that can lead to a critical outcome gets its test before the presentation; it is never proposed as a known limit. Any other gap reaches the user only after a test was tried, with what stood in the way and what it would cost. "Rare" and "something similar is tested" are no reasons. Gaps are ordered by what the person who gets the message would experience, not by how likely they are.
+- **The evaluators have no API key.** A ticket with a screen is also tried with the mock and with briefs that are not among its examples.
+- **Only the user accepts a risk.** The main session does not call a path harmless. It writes the final effect on the marketer and on the person who gets the message; "not in this ticket" names the ticket that closes it and adds the criterion there.
+- **Before the code the user gets one screen:** at most 5 of the most serious paths, told as events, how each is closed, and the questions. The table of the test scope stays in the file.
+- **Subagents** get the outcomes to protect together with their rows, and must report every path to such an outcome they see, also outside their task.
+
+### Comments are not evidence
+
+It holds for every main session and subagent, and is part of every prompt that asks for a review, a check or a change.
+
+- A comment, a test name or a document says what someone intended. What the code does is read from the statements themselves, followed to where a value is used, or seen by running it.
+- A review names as its evidence the line of the statement, never the line of a comment. "The comment says so" is not a finding and not an approval.
+- A comment that disagrees with the code is a finding of its own, whichever of the two is wrong.
+
 ### Test report
 
 The user reviews tests before code and must see what is covered, and what is not, without opening a test file and without reading a wall of text.
 
 **In the conversation** (Turkish, fits on one screen):
 
-1. **Not covered**, first: every case without a test, one line each: the case, what would happen, why it has no test. This list is never shortened or summed up. A case covered in one layer only (the rule, but not the mock or the screen) belongs here.
+1. **Not covered**, first: every case without a test, one line each: the case, what the marketer and the person who gets the message would experience in the end, why it has no test. In two groups, in this order: first what is really not tested and nothing will close, which is where the user looks closely; then what another ticket or a proposed fix closes, each with where and how. This list is never shortened or summed up. A case covered in one layer only (the rule, but not the mock or the screen) belongs here.
 2. **Covered:** one row per behavior, at most about 12 rows, a short sentence per cell: the case and its expected result, in concrete words ("a brief with a cart condition but no time is refused", not "invalid input"); the fault that breaks the test; the criterion; `file:line`. Similar cases share a row with their count ("all 81 provinces").
 3. One line with the results of `make test` and `make test-mutation`, and the link to the full table.
 
-**In the ticket file**, under `## Test report`: the full table, one row per test, with the same columns and how the fault is known: seen in the red run, seen with a planted fault, or **not tried**. In the critical areas "not tried" is not accepted.
+**In the ticket file**, under `## Test report`: the full table, one row per test, with the same columns and how the fault is known: seen in the red run, seen with a planted fault, or **not tried**. For the critical outcomes "not tried" is not accepted.
 
 - **Where the cases come from:** Before reading the tests, the main session writes the cases down from the criteria: for every input missing, empty, at and beyond its limits, of the wrong kind, repeated, at the same time, and combined with the others. Then it looks for the test of each. A case without a test gets one or goes to "Not covered".
 - **Subagents:** Every prompt for a subagent that writes or checks tests names this section and asks for the full table and "Not covered". A report that says only that the tests pass is sent back.
@@ -128,7 +155,7 @@ The user reviews tests before code and must see what is covered, and what is not
 
 It holds for every session and subagent throughout development. Only the user decides on exceptions.
 
-1. **Scope first:** Before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. The rows are grouped by behavior (see "Commits"). No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code. Every acceptance criterion has a test that goes through the code the running process uses, `main.go` included; what can only be checked by hand is named in the scope.
+1. **Scope first:** After the look from outside and before the code, a list of tests is written in the ticket file under `## Test scope`: which case, the expected result, the requirement it rests on. The rows are grouped by behavior (see "Commits"). No test or production code is written until the user approves. The expected result comes from the requirement, not from the output of the code. Every acceptance criterion has a test that goes through the code the running process uses, `main.go` included; what can only be checked by hand is named in the scope.
 2. **Red:** For every behavior (see "Commits") the tests are written first, run, and each is seen to fail for the expected reason (an assertion, not a compile error). The tests of one behavior are one `test:` commit. A stub without behavior that they need to compile goes into the same commit, named in a line `Stub: <what>`.
 3. **Green:** Just enough code is written to pass these tests, in one `feat:` or `fix:` commit that names the commit of the failing tests: `Red-Test: <hash>`. Then comes the next behavior.
 4. **Expectations are locked:** If the code does not pass the test, the code is fixed. If the test is thought to be wrong, it is not changed; work stops and the requirement, the expected and the actual result are shown to the user. If the user approves, the test changes in a separate commit with the line `Test-Change-Approved: <reason>`.

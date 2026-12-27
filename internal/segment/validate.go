@@ -202,7 +202,7 @@ func validRange(r DateRange) bool {
 	return r.From != nil || r.To != nil
 }
 
-// hasPeriod reports whether the field can be limited to recent orders.
+// hasPeriod reports whether the field can be limited to a period.
 func hasPeriod(f Field) bool {
 	return f == OrderCount || f == TotalSpent || f == LargestOrder || f == CartCount
 }

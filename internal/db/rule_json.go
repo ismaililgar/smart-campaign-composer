@@ -1,8 +1,8 @@
 package db
 
 // This file is the stored form of a segment rule: our own format with a version.
-// A stored rule is only read through segment.New, so that a damaged one is an
-// error and never a rule that selects everybody.
+// A stored rule is read through segment.New, or as the explicit mark of everyone,
+// so that a damaged one is an error and never a rule that selects everybody.
 
 import (
 	"bytes"
