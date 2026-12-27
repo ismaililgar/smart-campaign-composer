@@ -3,6 +3,9 @@
 services:
   postgres:
     image: postgres:17.12-alpine
+    # make test-mutation runs six copies of the tests at once, and some of them
+    # hold 25 connections; the default allows 100 in all.
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_PASSWORD: test
     tmpfs:
