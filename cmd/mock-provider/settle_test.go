@@ -109,3 +109,39 @@ func TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError(t *testing.T) {
 		t.Error("the provider did not stop")
 	}
 }
+
+// The stop during the second after it, without depending on how long the
+// preparation takes: the row is held until the provider is seen to wait for it.
+func TestAStopDuringTheQuietSecondEndsTheProviderWithoutError(t *testing.T) {
+	t.Parallel()
+	d := prepared(t)
+	end := atWork(t, d)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	listened, ended := starting(ctx, d)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		var waiting bool
+		err := d.campaigns.QueryRow(context.Background(), `SELECT EXISTS (SELECT FROM pg_stat_activity
+			WHERE datname = $1 AND wait_event_type = 'Lock' AND query LIKE '%channels%')`, d.name).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		if len(listened) > 0 || time.Now().After(deadline) {
+			t.Fatal("it does not wait for the commit at work")
+		}
+	}
+	end()
+	time.Sleep(200 * time.Millisecond) // within the quiet second
+	stop()
+	select {
+	case err := <-ended:
+		if err != nil || len(listened) > 0 {
+			t.Errorf("error %v, listened %v", err, len(listened) > 0)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the provider did not stop")
+	}
+}
