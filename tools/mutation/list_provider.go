@@ -7,6 +7,7 @@ const (
 	keysSQL      = "internal/provider/migrations/001_messages.sql"
 	windowFile   = "internal/provider/window.go"
 	startFile    = "cmd/mock-provider/main.go"
+	usableFile   = "internal/provider/usable.go"
 )
 
 // listedProvider are the faults of the mock provider.
@@ -70,6 +71,34 @@ var listedProvider = []mutant{
 	{"a message is settled by a time before its commit", limitFile, "w.lastID, w.lastSince = id, after", "w.lastID, w.lastSince = id, after-(after-since)"},
 	{"nothing is settled", limitFile, "AND id <= $2`", "AND id < 0 AND id <= $2`"},
 	{"what another provider passed since is settled too", limitFile, "AND id <= $2`", "AND (id <= $2 OR true)`"},
+
+	// What no service would take.
+	{"any address and text is taken", providerFile, `return m, refused(m)`, `return m, nil`},
+	{"a phone number of 7 digits", usableFile, `[0-9]{7,14}$`, `[0-9]{6,14}$`},
+	{"a phone number of 9 digits at least", usableFile, `[0-9]{7,14}$`, `[0-9]{8,14}$`},
+	{"a phone number of 16 digits", usableFile, `[0-9]{7,14}$`, `[0-9]{7,15}$`},
+	{"a phone number of 14 digits at most", usableFile, `[0-9]{7,14}$`, `[0-9]{7,13}$`},
+	{"a phone number that starts with 0", usableFile, `[1-9][0-9]`, `[0-9][0-9]`},
+	{"a phone number without a plus", usableFile, `^\+[1-9]`, `^\+?[1-9]`},
+	{"a phone number with more after it", usableFile, "{7,14}$`", "{7,14}`"},
+	{"an email address of 255 bytes", usableFile, `maxEmailAddress = 254`, `maxEmailAddress = 255`},
+	{"an email address of 253 bytes at most", usableFile, `maxEmailAddress = 254`, `maxEmailAddress = 253`},
+	{"an email address without a local part", usableFile, `local != "" &&`, `local != "-" &&`},
+	{"an email address with two @", usableFile, `!strings.Contains(domain, "@") &&`, ``},
+	{"an email address without a dot in the domain", usableFile, `strings.Contains(strings.Trim(domain, "."), ".")`, `domain != ""`},
+	{"a domain with a dot at its end only", usableFile, `strings.Trim(domain, ".")`, `domain`},
+	{"an email address with a space", usableFile, `unicode.IsSpace(r) || unicode.IsControl(r)`, `unicode.IsControl(r)`},
+	{"an email address with a control character", usableFile, `unicode.IsSpace(r) || unicode.IsControl(r)`, `unicode.IsSpace(r)`},
+	{"a subject that shows nothing", usableFile, `!visible.Any(m.Subject)`, `m.Subject == ""`},
+	{"a body that shows nothing", usableFile, `!visible.Any(m.Body)`, `m.Body == ""`},
+	{"an SMS of 161 characters", usableFile, `maxSMSText     = 160`, `maxSMSText     = 161`},
+	{"an SMS of 159 characters at most", usableFile, `maxSMSText     = 160`, `maxSMSText     = 159`},
+	{"a subject of 81 characters", usableFile, `maxSubjectText = 80`, `maxSubjectText = 81`},
+	{"a subject of 79 characters at most", usableFile, `maxSubjectText = 80`, `maxSubjectText = 79`},
+	{"an email of 2001 characters", usableFile, `maxEmailText   = 2000`, `maxEmailText   = 2001`},
+	{"an email of 1999 characters at most", usableFile, `maxEmailText   = 2000`, `maxEmailText   = 1999`},
+	{"a subject counted in bytes", usableFile, `utf8.RuneCountInString(m.Subject)`, `len(m.Subject)`},
+	{"a body counted in bytes", usableFile, `utf8.RuneCountInString(m.Body)`, `len(m.Body)`},
 
 	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
 
