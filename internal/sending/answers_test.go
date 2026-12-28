@@ -74,6 +74,7 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 		outcome, state string
 	}
 	unknown := func(h http.Handler) c { return c{h, "unknown", "sending"} }
+	unavailable := func(h http.Handler) c { return c{h, "unavailable", "sending"} }
 	refused := func(status int, body string) c { return c{reply(status, body), "refused", "failed"} }
 	drop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	cases := map[string]c{
@@ -91,10 +92,10 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 		"202":               unknown(reply(202, ok)),
 		"204":               unknown(reply(204, "")),
 		"301":               unknown(reply(301, ok)),
-		"401":               unknown(reply(401, ok)),
-		"404":               unknown(reply(404, "")),
-		"500":               unknown(reply(500, ok)),
-		"503":               unknown(reply(503, `{"error":"try again"}`)),
+		"401":               refused(401, ok),
+		"404":               refused(404, ""),
+		"500":               unavailable(reply(500, ok)),
+		"503":               unavailable(reply(503, `{"error":"try again"}`)),
 		"dropped before":    unknown(drop),
 		"dropped in the middle": unknown(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")

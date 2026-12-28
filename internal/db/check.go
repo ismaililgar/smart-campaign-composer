@@ -21,11 +21,26 @@ const (
 	NotPermitted Verdict = "not_permitted"
 	Unsure       Verdict = "unsure" // not permitted now, but an earlier attempt may have arrived
 	LeaseOver    Verdict = "lease_over"
+
+	Close    Verdict = "close"     // final without a request
+	Ask      Verdict = "ask"       // the provider is asked now
+	AskLater Verdict = "ask_later" // it is asked after a wait
 )
+
+// Decision is what Check finds.
+type Decision struct {
+	Verdict
+	Final             Result        // Close, and Ask when "no record" is certain
+	Wait              time.Duration // AskLater
+	CertainIn         time.Duration // until "no record" counts
+	SendLeft, AskLeft time.Duration // of the 60 and the 70 minutes
+	MayHaveArrived    bool
+	Tries, Questions  int // so far without a result
+}
 
 // Check reads, right before a request, whether m is still the caller's to send
 // and whether its person permits the channel now. It changes nothing.
-func (q *Queue) Check(ctx context.Context, m Leased) (Verdict, error) {
+func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 	var permitted, mayHaveArrived bool
 	// One statement, so one snapshot of the lease, the permission and the
 	// attempts. A lease further ahead than leaseAhead is one that Take calls
@@ -46,13 +61,13 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Verdict, error) {
 		m.ID, m.Attempt, leaseNeeded, leaseAhead).Scan(&permitted, &mayHaveArrived)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return LeaseOver, nil
+		return Decision{Verdict: LeaseOver}, nil
 	case err != nil:
-		return "", fmt.Errorf("check message %d: %w", m.ID, err)
+		return Decision{}, fmt.Errorf("check message %d: %w", m.ID, err)
 	case permitted:
-		return MaySend, nil
+		return Decision{Verdict: MaySend}, nil
 	case mayHaveArrived:
-		return Unsure, nil
+		return Decision{Verdict: Unsure}, nil
 	}
-	return NotPermitted, nil
+	return Decision{Verdict: NotPermitted}, nil
 }

@@ -91,49 +91,78 @@ func TestWhatChangesWhileAMessageWaitsForItsSlotCounts(t *testing.T) {
 	}
 }
 
-// Row 17: withdrawn between two attempts.
+// Row 17: withdrawn between two attempts. If the first may have arrived the
+// provider is asked, and its record says what became of the message.
 func TestWithdrawnAfterAnAttemptThatMayHaveArrivedIsUncertain(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		status int // of the first answer; 0: dropped; -1: the worker crashed
+	answers := map[string]struct {
+		record http.HandlerFunc
 		state  string
 	}{
-		"a lost answer": {0, "uncertain"},
-		"503":           {503, "uncertain"},
-		"a crash":       {-1, "uncertain"},
-		"429":           {429, "skipped"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			w := newWorld(t, 1)
-			w.campaign(1, 1, one)
-			answer := reply(c.status, `{}`)
-			if c.status == 0 {
-				answer = func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
-			}
-			d := open(t, first(answer, accepted))
-			requests := 1
-			if c.status == -1 {
-				requests = 0
-				if got, err := db.NewQueue(w.workerPool(2)).Take(context.Background(), one, 10); len(got) != 1 {
-					t.Fatalf("take: %v", err)
-				}
-			}
-			r := w.send(d.url)
-			if requests == 1 {
-				r.until("a first outcome", w.answered)
-			}
-			w.exec("UPDATE people SET sms_permission = false")
-			w.expire()
-			r.until("a final state", func() bool { return w.states() == c.state+" 1" })
-			if n := postCount(d); n != requests {
-				t.Errorf("%d messages, want %d", n, requests)
-			}
-			if got := w.text("SELECT outcome FROM attempts WHERE number = 2"); got != "no_permission" {
-				t.Errorf("outcome of the second attempt: %q", got)
-			}
-		})
+		"accepted":  {reply(200, `{"state":"accepted","id":1}`), "sent"},
+		"no record": {noRecordOfIt, "skipped"},
+		"no answer": {reply(503, `{}`), "uncertain"},
 	}
+	for name, status := range map[string]int{ // of the first answer; 0: dropped; -1: the worker crashed
+		"a lost answer": 0, "503": 503, "a crash": -1,
+	} {
+		for answered, c := range answers {
+			t.Run(name+", "+answered, func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t, 1)
+				w.campaign(1, 1, one)
+				answer := reply(status, `{}`)
+				if status == 0 {
+					answer = func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+				}
+				d := open(t, asked(c.record, first(answer, accepted)))
+				requests := 1
+				if status == -1 {
+					requests = 0
+					if got, err := db.NewQueue(w.workerPool(2)).Take(context.Background(), one, 10); len(got) != 1 {
+						t.Fatalf("take: %v", err)
+					}
+				}
+				r := w.send(d.url)
+				if requests == 1 {
+					r.until("a first outcome", w.answered)
+				}
+				w.exec("UPDATE people SET sms_permission = false")
+				w.age(2 * time.Minute)
+				if answered == "no answer" {
+					r.until("a question and its end", func() bool { return questions(d) > 0 && w.ended(1) > 0 })
+					if got := w.states(); got != "sending 1" {
+						t.Fatalf("%s after a question without an answer", got)
+					}
+					w.age(70 * time.Minute)
+				}
+				r.until("a final state", func() bool { return w.states() == c.state+" 1" })
+				if n := postCount(d); n != requests {
+					t.Errorf("%d messages, want %d", n, requests)
+				}
+				if questions(d) == 0 {
+					t.Error("the provider was not asked")
+				}
+			})
+		}
+	}
+	t.Run("429", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t, 1)
+		w.campaign(1, 1, one)
+		d := open(t, asked(noRecordOfIt, first(tooMany("1"), accepted)))
+		r := w.send(d.url)
+		r.until("a first outcome", w.answered)
+		w.exec("UPDATE people SET sms_permission = false")
+		w.age(0)
+		r.until("a final state", func() bool { return w.states() == "skipped 1" })
+		if n, q := postCount(d), questions(d); n != 1 || q != 0 {
+			t.Errorf("%d messages and %d questions, want 1 and 0", n, q)
+		}
+		if got := w.text("SELECT outcome FROM attempts WHERE number = 2"); got != "no_permission" {
+			t.Errorf("outcome of the second attempt: %q", got)
+		}
+	})
 }
 
 // Row 13. The first check takes 500 ms and reads what was so when it began: the

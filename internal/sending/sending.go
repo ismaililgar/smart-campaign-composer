@@ -191,8 +191,9 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 			continue
 		}
 		call, cancel := dbCall(ends.begin)
-		verdict, err := s.queue.Check(call, m)
+		decision, err := s.queue.Check(call, m)
 		cancel()
+		verdict := decision.Verdict
 		if err != nil {
 			log.Print(err)
 			s.giveBack(ends.finish, m.Channel, slot)
