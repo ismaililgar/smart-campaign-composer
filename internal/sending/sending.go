@@ -204,6 +204,7 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		decision, err := s.queue.Check(call, m)
 		cancel()
 		verdict := decision.Verdict
+		checked := time.Now()
 		if err != nil {
 			log.Print(err)
 			s.giveBack(ends.finish, m.Channel, slot)
@@ -246,8 +247,8 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 					}) {
 						return
 					}
-				case result.State == "":
-					result.Wait = growingWait(decision.Tries)
+				default:
+					result = afterSend(result, decision, time.Since(checked))
 				}
 				s.finish(ends.finish, m, result, sentAt, until)
 			})
@@ -262,11 +263,27 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		case db.Unsure:
 			s.finish(ends.finish, m, db.Result{State: "uncertain", Outcome: "no_permission",
 				Reason: "no permission; an earlier attempt may have arrived"}, time.Time{}, until)
+		case db.Close:
+			s.finish(ends.finish, m, decision.Final, time.Time{}, until)
 		case db.LeaseOver: // no longer ours: nothing to write
 		}
 		break
 	}
 	free()
+}
+
+// afterSend is what the answer to a send makes of the message, by what the
+// check before it found, that long ago.
+func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
+	switch {
+	case r.Outcome == "refused" && d.MayHaveArrived:
+		// An earlier request may have arrived, so this refusal is not the end.
+		r.State, r.Wait = "", db.AskAfter
+	case r.State == "":
+		// Never past the hour: then it is due, to be closed.
+		r.Wait = max(min(growingWait(d.Tries), d.SendLeft-since), 0)
+	}
+	return r
 }
 
 // growingWait is the wait after a send that failed for the moment, when tries

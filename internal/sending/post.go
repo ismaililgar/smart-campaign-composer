@@ -143,12 +143,14 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 			return unknown(m, "an answer that does not say accepted"), over
 		}
 		return db.Result{State: "sent", Outcome: "accepted"}, over
-	case http.StatusBadRequest, http.StatusConflict, http.StatusUnprocessableEntity:
-		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	case http.StatusTooManyRequests:
 		log.Printf("message %d: %s", m.ID, status)
 		// The wait is the one of the channel; see Sender.send.
 		return db.Result{Outcome: "rate_limited", Reason: status, Wait: retryAfter(response.Header)}, over
+	}
+	// Another 4xx would be the answer the next time too.
+	if response.StatusCode >= 400 && response.StatusCode < 500 {
+		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	}
 	return unknown(m, status), over
 }
