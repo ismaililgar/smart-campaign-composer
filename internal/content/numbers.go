@@ -177,6 +177,16 @@ func numbers(s string, bareWords bool) []number {
 		return unicode.IsNumber(first)
 	}
 
+	// sticks reports whether the sign at i, right after a number, belongs to it.
+	// Before another number it goes with the one it touches; between two spaces "₺"
+	// stays and "%" goes on.
+	sticks := func(i int) bool {
+		if !digits(i+1) || at[i-1][1] == at[i][0] {
+			return true
+		}
+		return at[i][1] != at[i+1][0] && texts[i] == "₺"
+	}
+
 	var list []number
 	before := -1      // the last token of the number before
 	afterAmount := -1 // the token right after the last amount in lira
@@ -224,11 +234,11 @@ func numbers(s string, bareWords bool) []number {
 		switch {
 		case percentBefore:
 			n.kind, first = "percent", i-1
-		case is(end, "%") && !digits(end+1):
+		case is(end, "%") && sticks(end):
 			n.kind, last = "percent", end
 		case liraBefore:
 			n.kind, first = "lira", i-1
-		case end < len(texts) && (texts[end] == "₺" || liraly.MatchString(texts[end])):
+		case is(end, "₺") && sticks(end) || end < len(texts) && liraly.MatchString(texts[end]):
 			n.kind, last = "lira", end
 		case end < len(texts):
 			if found := unit.FindStringSubmatch(texts[end]); found != nil {
