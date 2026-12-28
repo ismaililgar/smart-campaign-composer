@@ -260,6 +260,11 @@ func loseAnswer(t *testing.T, pool *pgxpool.Pool, p *losing, base string, n int,
 	p.arm(n)
 	a := send(t, base, m)
 	// The database may still be at work on what it received.
+	// A slow one stores the message later than any fixed wait, so it is looked
+	// for until it is there, or for 2 s.
+	for start := time.Now(); len(records(t, pool)) == before && time.Since(start) < 2*time.Second; {
+		time.Sleep(5 * time.Millisecond)
+	}
 	time.Sleep(50 * time.Millisecond)
 	return a.status == http.StatusServiceUnavailable && len(records(t, pool)) == before+1
 }
