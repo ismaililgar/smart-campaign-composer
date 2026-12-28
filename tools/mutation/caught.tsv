@@ -67,6 +67,8 @@ a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
 a number in words of a text is warned about	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 a number of a condition is not named	TestAConditionInWeeksOrMonthsIsWarnedAbout
 a number of another kind	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a number takes every lira sign after it	TestASignGoesWithTheNumberItTouches
+a number takes every percent sign after it	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
 a number that is also promised is named	TestANumberThatIsAlsoPromisedIsNotWarnedAbout
 a number that is not in the brief	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
 a percent sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
@@ -105,6 +107,12 @@ a request that is read is not known to be undecided	TestTheStateOfAQueuedRequest
 a result keeps the version	TestOnlyAResultInTimeOfTheLatestAttemptIsStored
 a reversed range allowed	TestNewRejectsBadDateRanges
 a rule in another order is another rule	TestARuleInAnotherOrderIsARepeat
+a sign always belongs to the number before	TestASignGoesWithTheNumberItTouches
+a sign that touches the next number stays before	TestASignGoesWithTheNumberItTouches
+a sign that touches the number before may leave it	TestASignGoesWithTheNumberItTouches
+a sign with no number after it may be nobody's	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+a spaced lira sign goes on	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
+a spaced percent sign stays before	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
 a start does not wait for the commits left at work	TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError
 a subject counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
 a subject of 79 characters at most	TestATextLongerThanTheAppAllowsIsRefused

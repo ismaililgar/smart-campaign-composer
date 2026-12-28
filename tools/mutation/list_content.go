@@ -128,4 +128,14 @@ var listedContent = []mutant{
 	{"a lira sign right after a number is lost", numbersFile, `i-1 > before && is(i-1, "₺")`, `i-1 > before+1 && is(i-1, "₺")`},
 	{"the number before takes no sign with it", numbersFile, "before = last\n", "before = i\n"},
 	{"a lira sign before a number is not read", numbersFile, "case liraBefore:", "case liraBefore && false:"},
+
+	// A sign between two numbers goes with the one it touches.
+	{"a sign with no number after it may be nobody's", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if at[i-1][1] == at[i][0] {"},
+	{"a sign that touches the number before may leave it", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if !digits(i+1) {"},
+	{"a sign always belongs to the number before", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if true {"},
+	{"a sign that touches the next number stays before", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, `return texts[i] == "₺"`},
+	{"a spaced percent sign stays before", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, "return at[i][1] != at[i+1][0]"},
+	{"a spaced lira sign goes on", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, `return at[i][1] != at[i+1][0] && texts[i] == ""`},
+	{"a number takes every percent sign after it", numbersFile, `case is(end, "%") && sticks(end):`, `case is(end, "%"):`},
+	{"a number takes every lira sign after it", numbersFile, `is(end, "₺") && sticks(end) ||`, `is(end, "₺") ||`},
 }
