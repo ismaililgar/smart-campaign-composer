@@ -13,7 +13,7 @@ func TestAltiRightAfterAnAmountInLiraIsNeverANumber(t *testing.T) {
 	for _, amount := range []string{"500 TL", "₺500", "500₺", "500 lira", "beş yüz lira", "5 bin TL", "500 TL'ye"} {
 		for _, unit := range []string{"gün", "saat", "hafta", "ay", "kat", "puan", "taksit"} {
 			brief := amount + " altı " + unit + " alanlara haber ver"
-			warnedByWord(t, brief, "6 "+unit+" sizi bekliyor", "6", "altı")
+			warnedByWord(t, brief, "6 "+unit+" sizi bekliyor", "6 "+unit, "altı")
 			warnedByWord(t, brief, "6 ürün sizi bekliyor", "6", "altı")
 		}
 	}
