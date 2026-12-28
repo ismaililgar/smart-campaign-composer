@@ -41,5 +41,34 @@ services:
       start_period: 30s
     restart: on-failure
 
+  # Imitates the SMS and email service. No published port: the workers reach it
+  # inside the network of compose.
+  mock-provider:
+    build:
+      context: .
+      target: mock-provider
+    environment:
+      # The role and the database of the provider, made at its start with the URL of
+      # the owner if they are missing. Local development only.
+      PROVIDER_DATABASE_URL: postgres://mock_provider:mock_provider@postgres:5432/mock_provider?sslmode=disable&connect_timeout=5
+      PROVIDER_OWNER_DATABASE_URL: postgres://app:app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
+      # How it errs. Empty keeps the default: 5, 1, 3, 1 and 0.2 percent, and a delay of 2s.
+      PROVIDER_TEMPORARY_ERROR_PERCENT: ${PROVIDER_TEMPORARY_ERROR_PERCENT:-}
+      PROVIDER_PERMANENT_ERROR_PERCENT: ${PROVIDER_PERMANENT_ERROR_PERCENT:-}
+      PROVIDER_DELAY_PERCENT: ${PROVIDER_DELAY_PERCENT:-}
+      PROVIDER_DROPPED_PERCENT: ${PROVIDER_DROPPED_PERCENT:-}
+      PROVIDER_RATE_LIMIT_PERCENT: ${PROVIDER_RATE_LIMIT_PERCENT:-}
+      PROVIDER_DELAY: ${PROVIDER_DELAY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: on-failure
+
 volumes:
   pgdata:

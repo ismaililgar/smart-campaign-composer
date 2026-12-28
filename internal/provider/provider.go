@@ -39,8 +39,10 @@ type Options struct {
 const (
 	// workLimit is the time the database work of one request may take.
 	workLimit = 5 * time.Second
-	maxBody   = 64 << 10 // bytes of a request
-	maxKey    = 200      // bytes; an index cannot hold a much longer key
+	// readyLimit is shorter than the health check of compose waits.
+	readyLimit = 2 * time.Second
+	maxBody    = 64 << 10 // bytes of a request
+	maxKey     = 200      // bytes; an index cannot hold a much longer key
 )
 
 type provider struct {
@@ -58,9 +60,24 @@ func New(pool *pgxpool.Pool, options Options) http.Handler {
 	}
 	p := &provider{pool: pool, options: options, refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}}}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /readyz", p.ready)
 	mux.HandleFunc("POST /messages", p.send)
 	mux.HandleFunc("GET /messages/{key}", p.state)
 	return mux
+}
+
+// ready says whether the database answers.
+func (p *provider) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), readyLimit)
+	defer cancel()
+	if err := p.pool.Ping(ctx); err != nil {
+		unavailable(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // working returns the context of the database work of r. A request that arrived
