@@ -44,7 +44,7 @@ var listedProvider = []mutant{
 	{"the limit is open again exactly a second later", limitFile, ") < t - interval '1 second'", ") <= t - interval '1 second'"},
 
 	// The limit by the clock of the process.
-	{"the window is ignored", limitFile, "w.free()).", "w.free() || true)."},
+	{"the window is ignored", limitFile, "w.free(), boot, since).", "w.free() || true, boot, since)."},
 	{"a window of less than a second", windowFile, "> time.Second", "> 900*time.Millisecond"},
 	{"the window counts from the judging, not the commit", limitFile,
 		"err = conn.SendBatch(ctx, batch).Close()\n\tw.done(j.passed, err)",
@@ -62,6 +62,14 @@ var listedProvider = []mutant{
 	{"a request is undecided until its delay is over", providerFile, "decided() // before the delay", "// decided() // before the delay"},
 	{"the channel is locked before the judging is sent", limitFile, "holdKey(ctx, first, m.Key)\n",
 		"holdKey(ctx, first, m.Key)\n\tfirst.Queue(\"SELECT FROM channels WHERE name = $1 FOR UPDATE\", m.Channel)\n"},
+
+	// The limit by the clock of the machine, which providers on it share.
+	{"the time a message was settled is ignored", limitFile, "coalesce(settled < $12::bigint - 1000000000, false)", "true"},
+	{"a message not settled counts as settled long ago", limitFile, "coalesce(settled < $12::bigint - 1000000000, false)", "coalesce(settled < $12::bigint - 1000000000, true)"},
+	{"another boot is judged by the clock since this one", limitFile, "SELECT boot IS DISTINCT FROM $11 OR ", "SELECT "},
+	{"a message is settled by a time before its commit", limitFile, "w.lastID, w.lastSince = id, after", "w.lastID, w.lastSince = id, after-(after-since)"},
+	{"nothing is settled", limitFile, "AND id <= $2`", "AND id < 0 AND id <= $2`"},
+	{"what another provider passed since is settled too", limitFile, "AND id <= $2`", "AND (id <= $2 OR true)`"},
 
 	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
 
