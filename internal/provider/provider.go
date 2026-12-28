@@ -27,8 +27,13 @@ type Message struct {
 	Body    string `json:"body"`
 }
 
-// Options is how the provider behaves.
-type Options struct{}
+// Options is how the provider behaves. The zero value chooses no error.
+type Options struct {
+	Rates Rates
+	Delay time.Duration // of the outcome Delayed
+	// Choose replaces the draw by the rates, for tests.
+	Choose func(Message) Outcome
+}
 
 const (
 	// workLimit is the time the database work of one request may take.
