@@ -4,8 +4,8 @@
 // a slot, the wait for it, the check of lease and permission, the request, the
 // result. No transaction is open while the provider answers.
 //
-// A slot holds one of the places all workers share. It is given back unless the
-// request got no answer in time; such a place is freed beside the loops once the
+// A slot holds one of the places all workers share. It is given back with the
+// answer. The place of a request without one is freed beside the loops, once the
 // provider answers again.
 package sending
 
@@ -13,6 +13,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,40 @@ type Sender struct {
 	url      string // of the messages
 	readyURL string
 	client   *http.Client
+	cut      cutPlaces
+}
+
+// cutPlaces are the places of requests whose connection ended without an answer.
+// They are freed like lost ones, but at once and without counting as late: a
+// provider that drops some connections would slow its channel down for good.
+type cutPlaces struct {
+	mu   sync.Mutex
+	held []cutPlace
+}
+
+type cutPlace struct {
+	channel string
+	slot    db.Slot
+}
+
+func (c *cutPlaces) add(channel string, slot db.Slot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.held = append(c.held, cutPlace{channel, slot})
+}
+
+// all returns what was added so far.
+func (c *cutPlaces) all() []cutPlace {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.held)
+}
+
+// drop forgets the first n.
+func (c *cutPlaces) drop(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.held = slices.Delete(c.held, 0, n)
 }
 
 // New returns a Sender of the messages of q to the provider at providerURL.
@@ -167,9 +202,13 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				}
 				onTime <- true
 				sentAt := time.Now()
-				result, unanswered := s.post(m)
-				if !unanswered {
+				result, left := s.post(m)
+				switch left {
+				case over:
 					s.giveBack(ends.finish, m.Channel, slot)
+				case cut:
+					s.cut.add(m.Channel, slot)
+				case timedOut: // held until it is lost
 				}
 				s.finish(ends.finish, m, result, sentAt, until)
 				free()
@@ -221,8 +260,8 @@ func (s *Sender) giveBack(end context.Context, channel string, slot db.Slot) {
 	}
 }
 
-// freeLost frees, until ctx ends, the places whose request got no answer, of
-// this worker or another. It does so only once the provider has answered a
+// freeLost frees, until ctx ends, the places whose request got no answer in time,
+// of this worker or another, and those of this worker whose connection was cut. It does so only once the provider has answered a
 // question asked after they were lost, and settle has passed since: what waited
 // in the network with those requests has arrived by then.
 func (s *Sender) freeLost(ctx context.Context) {
@@ -240,9 +279,14 @@ func (s *Sender) freeLost(ctx context.Context) {
 				lost[channel] = places
 			}
 		}
-		if len(lost) == 0 || !s.providerAnswers(ctx, probe) || !sleep(ctx, settle) {
+		ended := s.cut.all()
+		if len(lost)+len(ended) == 0 || !s.providerAnswers(ctx, probe) || !sleep(ctx, settle) {
 			continue
 		}
+		for _, c := range ended {
+			s.giveBack(ctx, c.channel, c.slot)
+		}
+		s.cut.drop(len(ended))
 		for channel, places := range lost {
 			for _, place := range places {
 				call, cancel := dbCall(ctx)
