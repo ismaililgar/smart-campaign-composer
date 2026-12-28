@@ -12,6 +12,7 @@ package sending
 import (
 	"context"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strings"
@@ -32,6 +33,9 @@ const (
 	probeLimit = 2 * time.Second         // of the question whether the provider answers
 	settle     = 1100 * time.Millisecond // after its answer: what was on the way has arrived
 	fewCut     = 4                       // connections of a channel cut between two looks; 1% of the requests is 1 or 2
+
+	firstWait   = 2 * time.Second   // after the first send that failed for the moment
+	longestBase = 200 * time.Second // of the growing wait, before the random part
 
 	// After a stop, what is held has to end before compose kills, 20 s after it.
 	// No request begins later than beginGrace, and one waits db.RequestTime at
@@ -223,6 +227,9 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 					s.cut.add(m.Channel, slot)
 				case timedOut: // held until it is lost
 				}
+				if result.State == "" && result.Outcome != "rate_limited" {
+					result.Wait = growingWait(decision.Tries)
+				}
 				s.finish(ends.finish, m, result, sentAt, until)
 				free()
 			})
@@ -242,6 +249,21 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		break
 	}
 	free()
+}
+
+// growingWait is the wait after a send that failed for the moment, when tries
+// earlier ones did too: 2 s, doubled each time up to 200 s, and up to half of it
+// more at random, so that what failed together does not come back together.
+func growingWait(tries int) time.Duration {
+	wait := firstWait
+	for range tries {
+		if wait >= longestBase {
+			break
+		}
+		wait *= 2
+	}
+	wait = min(wait, longestBase)
+	return min(wait+rand.N(wait/2), db.MaxWait)
 }
 
 // waitForSlot asks for a slot of channel and waits: until the slot if one was

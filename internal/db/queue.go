@@ -32,6 +32,11 @@ const (
 	// message is due. The margin over LeaseTime is for a clock set back by a
 	// little just after a take: without it that take would be free at once.
 	leaseAhead = LeaseTime + 500*time.Millisecond
+
+	// MaxWait is the longest wait between two tries of a message, and waitAhead
+	// for a waiting message what leaseAhead is for a leased one.
+	MaxWait   = 5 * time.Minute
+	waitAhead = MaxWait + 500*time.Millisecond
 )
 
 // MessageState is where a message stands.
@@ -46,10 +51,10 @@ type Leased struct {
 
 // Result is what an attempt ends with.
 type Result struct {
-	State           MessageState  // "": not final, the lease stays
+	State           MessageState  // "": not final
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
-	Wait            time.Duration // not final: until the next try
+	Wait            time.Duration // not final: until the next try; 0: the lease stays
 }
 
 // Queue hands out the messages.
@@ -68,12 +73,15 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 		WITH due AS (
 			SELECT id FROM messages m
 			WHERE channel = $1 AND state IN ('queued', 'sending')
-				AND (next_at IS NULL OR next_at <= now() OR next_at > clock_timestamp() + $4::interval)
+				AND (next_at IS NULL OR next_at <= now()
+					OR next_at > clock_timestamp() + $4::interval AND NOT waiting
+					OR next_at > clock_timestamp() + $5::interval)
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
 			ORDER BY id LIMIT $2
 			FOR UPDATE SKIP LOCKED
 		), taken AS (
-			UPDATE messages m SET state = 'sending', attempt = attempt + 1, next_at = clock_timestamp() + $3::interval
+			UPDATE messages m SET state = 'sending', attempt = attempt + 1, waiting = false,
+				next_at = clock_timestamp() + $3::interval
 			FROM due WHERE m.id = due.id
 			RETURNING m.*
 		), recorded AS (
@@ -83,7 +91,7 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 		SELECT t.id, t.attempt, c.send_key || ':' || t.person_id || ':' || t.channel,
 			t.channel, t.address, t.subject, t.body
 		FROM taken t JOIN campaigns c ON c.id = t.campaign_id
-		ORDER BY t.id`, channel, limit, LeaseTime, leaseAhead)
+		ORDER BY t.id`, channel, limit, LeaseTime, leaseAhead, waitAhead)
 	if err != nil {
 		return nil, fmt.Errorf("take %s messages: %w", channel, err)
 	}
@@ -112,7 +120,9 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 			FOR UPDATE
 		), held AS (
 			UPDATE messages m SET state = coalesce(nullif($3, ''), state),
-				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END
+				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END,
+				waiting = $7::interval > '0',
+				next_at = CASE WHEN $7::interval > '0' THEN clock_timestamp() + $7::interval ELSE m.next_at END
 			FROM open
 			WHERE m.id = open.message_id AND m.attempt = open.number
 				AND m.state = 'sending' AND m.next_at > clock_timestamp()
@@ -121,7 +131,7 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 		UPDATE attempts a SET sent_at = clock_timestamp() - $6::interval, ended_at = clock_timestamp(),
 			outcome = $4, reason = $5
 		FROM held WHERE a.message_id = held.id AND a.number = held.attempt`,
-		m.ID, m.Attempt, string(r.State), r.Outcome, r.Reason, sentAgo)
+		m.ID, m.Attempt, string(r.State), r.Outcome, r.Reason, sentAgo, r.Wait)
 	if err != nil {
 		return false, fmt.Errorf("finish message %d: %w", m.ID, err)
 	}

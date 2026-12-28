@@ -42,6 +42,7 @@ type Decision struct {
 // and whether its person permits the channel now. It changes nothing.
 func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 	var permitted, mayHaveArrived bool
+	var tries int
 	// One statement, so one snapshot of the lease, the permission and the
 	// attempts. A lease further ahead than leaseAhead is one that Take calls
 	// due. An earlier attempt may have arrived unless the provider or this check
@@ -50,7 +51,10 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 		SELECT CASE m.channel WHEN 'sms' THEN `+smsAllowed+` ELSE `+emailAllowed+` END,
 			EXISTS (SELECT FROM attempts a
 				WHERE a.message_id = m.id AND a.number < m.attempt
-					AND (a.outcome IS NULL OR a.outcome NOT IN ('rate_limited', 'no_permission')))
+					AND (a.outcome IS NULL OR a.outcome NOT IN ('rate_limited', 'no_permission'))),
+			(SELECT count(*) FROM attempts b
+				WHERE b.message_id = m.id AND b.number < m.attempt
+					AND (b.outcome IS NULL OR b.outcome IN ('unknown', 'unavailable')))
 		FROM messages m
 		JOIN campaigns c ON c.id = m.campaign_id
 		JOIN people p ON p.id = m.person_id
@@ -58,14 +62,14 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 			AND c.approved_at IS NOT NULL
 			AND m.next_at >= clock_timestamp() + $3::interval
 			AND m.next_at <= clock_timestamp() + $4::interval`,
-		m.ID, m.Attempt, leaseNeeded, leaseAhead).Scan(&permitted, &mayHaveArrived)
+		m.ID, m.Attempt, leaseNeeded, leaseAhead).Scan(&permitted, &mayHaveArrived, &tries)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Decision{Verdict: LeaseOver}, nil
 	case err != nil:
 		return Decision{}, fmt.Errorf("check message %d: %w", m.ID, err)
 	case permitted:
-		return Decision{Verdict: MaySend}, nil
+		return Decision{Verdict: MaySend, Tries: tries}, nil
 	case mayHaveArrived:
 		return Decision{Verdict: Unsure}, nil
 	}
