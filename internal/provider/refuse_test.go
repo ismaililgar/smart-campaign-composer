@@ -32,6 +32,7 @@ func TestAnAddressNoServiceWouldTakeIsRefused(t *testing.T) {
 	refused := map[string]map[string]string{
 		"sms": {
 			"nobody": "nobody", "the country code alone": "+90", "no plus": "05550000001",
+			"a country code without a plus": "905550000001",
 			"digits with spaces": "+90 555 000 00 01", "7 digits": "+1234567", "16 digits": "+1234567890123456",
 			"a first digit of 0": "+05550000001", "a trailing newline": "+905550000001\n",
 			"two pluses": "++905550000001", "a letter": "+9055500000a1", "other digits": "+٩٠٥٥٥٠٠٠٠٠٠١",
