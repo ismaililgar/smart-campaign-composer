@@ -148,3 +148,30 @@ func TestTheStateOfAKeyQueuedTooLongIsNotTold(t *testing.T) {
 		t.Errorf("the request sent again: %+v", a)
 	}
 }
+
+// Whatever ends a request, its key is not left undecided.
+func TestARequestThatFailedLeavesItsKeyToBeAsked(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	base := serving(t, pool, provider.Options{Choose: func(m provider.Message) provider.Outcome {
+		if m.Key == "panics" {
+			panic(http.ErrAbortHandler)
+		}
+		return provider.Normal
+	}})
+
+	if _, err := exchange("POST", base+"/messages", text(sms("panics"))); err == nil {
+		t.Fatal("want no answer")
+	}
+	run(t, pool, "ALTER TABLE messages ADD CONSTRAINT no_fails CHECK (key <> 'fails')")
+	if a := send(t, base, sms("fails")); a.status != 503 {
+		t.Fatalf("%+v, want 503", a)
+	}
+	for _, key := range []string{"panics", "fails"} {
+		start := time.Now()
+		a := state(t, base, key)
+		if took := time.Since(start); a.status != http.StatusNotFound || took > time.Second {
+			t.Errorf("%s: %+v after %v, want 404 at once", key, a, took)
+		}
+	}
+}
