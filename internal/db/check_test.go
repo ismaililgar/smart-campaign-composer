@@ -1,0 +1,140 @@
+package db_test
+
+// The one read before a request leaves: lease and permission.
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"campaign-composer/internal/db"
+)
+
+func check(t *testing.T, q *db.Queue, m db.Leased, want db.Verdict, when string) {
+	t.Helper()
+	got, err := q.Check(context.Background(), m)
+	if err != nil {
+		t.Fatalf("%s: check: %v", when, err)
+	}
+	if got != want {
+		t.Errorf("%s: %q, want %q", when, got, want)
+	}
+}
+
+// Row 13: a request of 10 s needs a lease of 11 s. The clock stands still.
+func TestCheckWantsElevenSecondsOfTheOwnLease(t *testing.T) {
+	t.Parallel()
+	f, _ := queued(t, 1)
+	q := clockedQueue(t, f.pool, "at")
+	m := takeOne(t, q)
+	check(t, q, m, db.MaySend, "just taken")
+	for left, want := range map[string]db.Verdict{
+		"11 seconds": db.MaySend, "10.999999 seconds": db.LeaseOver, "0 seconds": db.LeaseOver, "-1 hour": db.LeaseOver,
+	} {
+		exec(t, f.pool, "UPDATE messages SET next_at = (SELECT at FROM moved.clock) + interval '"+left+"' WHERE state = 'sending'")
+		before := record(t, f.pool, m.ID)
+		check(t, q, m, want, left+" left")
+		if record(t, f.pool, m.ID) != before {
+			t.Errorf("%s left: the check changed the message", left)
+		}
+	}
+}
+
+// Row 13: the message is no longer this worker's.
+func TestCheckRefusesAnAttemptThatIsNotTheCurrentOne(t *testing.T) {
+	t.Parallel()
+	f, q := queued(t, 1)
+	first := takeOne(t, q)
+	leaseEnds(t, f.pool, first.ID, "-1 millisecond")
+	second := takeOne(t, q)
+	check(t, q, first, db.LeaseOver, "taken by another")
+	check(t, q, second, db.MaySend, "the holder")
+	exec(t, f.pool, "UPDATE people SET sms_permission = false")
+	check(t, q, first, db.LeaseOver, "taken by another, no permission")
+	exec(t, f.pool, "UPDATE people SET sms_permission = true")
+	if !finish(t, q, second, db.Result{State: "sent", Outcome: "accepted"}) {
+		t.Fatal("not written")
+	}
+	check(t, q, second, db.LeaseOver, "final, with the lease still ahead")
+}
+
+// Row 16: the permission of this channel, as it is now.
+func TestCheckReadsThePermissionOfTheChannelNow(t *testing.T) {
+	t.Parallel()
+	for channel, other := range map[string]string{"sms": "email", "email": "sms"} {
+		t.Run(channel, func(t *testing.T) {
+			t.Parallel()
+			f, q := queued(t, 1)
+			got := take(t, q, channel, 1)
+			if len(got) != 1 {
+				t.Fatalf("took %d", len(got))
+			}
+			set := func(of string, permitted bool) {
+				exec(t, f.pool, fmt.Sprintf("UPDATE people SET %s_permission = %t", of, permitted))
+			}
+			check(t, q, got[0], db.MaySend, "permitted")
+			set(channel, false)
+			check(t, q, got[0], db.NotPermitted, "withdrawn, first attempt")
+			set(channel, true)
+			set(other, false)
+			check(t, q, got[0], db.MaySend, "given back, the other channel withdrawn")
+		})
+	}
+}
+
+// Row 17: whether an earlier attempt may have arrived. "" is one without an
+// outcome.
+func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		earlier []string
+		want    db.Verdict
+	}{
+		"no outcome":               {[]string{""}, db.Unsure},
+		"accepted":                 {[]string{"accepted"}, db.Unsure},
+		"refused":                  {[]string{"refused"}, db.Unsure},
+		"unknown":                  {[]string{"unknown"}, db.Unsure},
+		"rate limited":             {[]string{"rate_limited"}, db.NotPermitted},
+		"no permission":            {[]string{"no_permission"}, db.NotPermitted},
+		"only the first may have":  {[]string{"unknown", "rate_limited", "no_permission"}, db.Unsure},
+		"only the second may have": {[]string{"rate_limited", "", "rate_limited"}, db.Unsure},
+		"none of several may have": {[]string{"rate_limited", "rate_limited", "no_permission"}, db.NotPermitted},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// A second message has an attempt that may have arrived: it is not of
+			// this one.
+			f, q := queued(t, 2)
+			all := take(t, q, "sms", 2)
+			if len(all) != 2 {
+				t.Fatalf("took %d", len(all))
+			}
+			m := all[0]
+			for i, outcome := range c.earlier {
+				exec(t, f.pool, fmt.Sprintf(`UPDATE attempts SET outcome = nullif('%s', '')
+					WHERE message_id = %d AND number = %d`, outcome, m.ID, i+1))
+				leaseEnds(t, f.pool, m.ID, "-1 millisecond")
+				m = takeOne(t, q)
+				if m.ID != all[0].ID || m.Attempt != i+2 {
+					t.Fatalf("took %+v", m)
+				}
+			}
+			check(t, q, m, db.MaySend, "with permission")
+			exec(t, f.pool, "UPDATE people SET sms_permission = false")
+			check(t, q, m, c.want, "without permission")
+		})
+	}
+}
+
+// Row 13: a check that could not read does not say yes.
+func TestCheckThatCannotReadSaysSo(t *testing.T) {
+	t.Parallel()
+	_, q := queued(t, 1)
+	m := takeOne(t, q)
+	ctx, cancel := context.WithTimeout(context.Background(), -time.Second)
+	defer cancel()
+	if got, err := q.Check(ctx, m); err == nil || got == db.MaySend {
+		t.Errorf("verdict %q, error %v", got, err)
+	}
+}
