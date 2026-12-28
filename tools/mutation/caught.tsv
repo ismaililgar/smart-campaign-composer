@@ -1,0 +1,465 @@
+0 days allowed	TestNewLimitsTheLargestOrder
+100 percent in all is too much	TestRatesThatAddUpToExactly100AreAccepted
+101 in a second	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+1999 allowed	TestNewRejectsBadDateRanges
+21 conditions allowed	TestNewLimitsConditions
+2101 allowed	TestNewRejectsBadDateRanges
+3651 days allowed	TestNewLimitsTheLargestOrder
+99 in a second	TestTheProvidersOwnSecondHoldsAClockSetForward
+From and To swapped	TestAChangedListIsNotApproved
+From is ignored	TestAChangedListIsNotApproved
+Retry-After is a date cut short	TestRetryAfterAlternatesAndIsNotTooShort
+Retry-After of no seconds	TestRetryAfterAlternatesAndIsNotTooShort
+Root returns the rule's own tree	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+To is ignored	TestCountCartCountInAPeriod
+a bad answer is final	TestABadAnswerIsAskedForOnceMoreWithItsProblems
+a bare number may be a percentage	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a bare number may be an amount	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a body counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
+a body that shows nothing	TestATextThatShowsNothingIsRefused
+a changed list is approved	TestAChangedListIsNotApproved
+a channel keeps the version	TestAnApprovalOfAnOldVersionIsRefused
+a claim does not look at the segment	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
+a claim does not look at the version	TestOneClaimOfTheSameVersionStartsOneAttempt
+a claim keeps the version	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
+a code that is not in the brief	TestACodeThatIsNotInTheBriefIsRefused
+a condition may be a parent	TestAListThatIsNoTreeIsRejected
+a condition may be the root	TestAListThatIsNoTreeIsRejected
+a control character	TestControlAndFormatCharactersAreRefused
+a cycle is accepted	TestAListThatIsNoTreeIsRejected
+a date period allowed on any field	TestNewChecksDatePeriods
+a date period described as all time	TestDescribeTotalsInADateRange
+a date period is not checked	TestNewChecksDatePeriods
+a date range excludes its first instant	TestCountLastDaysBoundary
+a date range excludes its last day	TestCountLastDaysBoundary
+a date range includes the next instant	TestCountCartCountInAPeriod
+a date range value is not checked	TestNewRejectsBadDateRanges
+a domain with a dot at its end only	TestAnAddressNoServiceWouldTakeIsRefused
+a dropped request is answered	TestTheHTTPClientOfGoDoesNotRepeatADroppedRequest
+a dropped request stores nothing	TestEveryChosenErrorIsRecorded
+a failure wipes the text	TestFailedProductionChannelsApproval
+a format character	TestControlAndFormatCharactersAreRefused
+a gift allows every promise	TestAWordOfGroupBOrAnOldPromiseIsNotAllowedByAnother
+a gift allows no other word for it	TestAWordOfGroupAIsAllowedByAnotherThatGivesTheSame
+a group takes the keys of a condition	TestAKeyThatDoesNotBelongIsRejected
+a key is not unique	TestTheProvidersOwnSecondHoldsAClockSetForward
+a key that does not belong is dropped	TestAKeyThatDoesNotBelongIsRejected
+a late answer is taken	TestAnAnswerAfterTheTimeLimitIsNotTaken
+a late result is taken	TestFailedProductionChannelsApproval
+a line break outside the body	TestControlAndFormatCharactersAreRefused
+a link made with a variable	TestAVariableNextToALinkIsRefused
+a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
+a lone bir is a number	TestADigitNumberThatTheBriefsWordsDoNotSayIsRefused
+a message carries another time than it was judged by	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
+a message is settled by a time before its commit	TestASlowCommitAtOneProviderDoesNotLetAnotherPassMore
+a message may repeat	TestTheDatabaseRefusesASecondOrATooLongMessage
+a message not settled counts as settled long ago	TestMessagesNeverSettledCountAsJustNowUntilTheNextProviderSettlesThem
+a message over the limit is stored	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
+a missing parent is taken for a group	TestAListThatIsNoTreeIsRejected
+a missing value is accepted	TestAKeyThatDoesNotBelongIsRejected
+a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
+a number of a condition is not named	TestAConditionInWeeksOrMonthsIsWarnedAbout
+a number of another kind	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a number that is also promised is named	TestANumberThatIsAlsoPromisedIsNotWarnedAbout
+a number that is not in the brief	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a percentage allows every promise	TestAPercentageAllowsNoOtherPromiseThanADiscount
+a percentage does not allow a discount	TestADiscountNeedsAPercentageOrAnAmountInTheBrief
+a period by dates is dropped	TestEveryFieldWithEveryOperator
+a period by days is dropped	TestEveryFieldWithEveryOperator
+a permanent refusal is an acceptance	TestEveryChosenErrorIsRecorded
+a phone number of 14 digits at most	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number of 16 digits	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number of 7 digits	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number of 9 digits at least	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number that starts with 0	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number with more after it	TestAnAddressNoServiceWouldTakeIsRefused
+a phone number without a plus	TestAnAddressNoServiceWouldTakeIsRefused
+a pointer added to a condition is not copied	TestTreesOfARuleShareNoMemory
+a promise inside another word	TestAListedWordInsideAnotherWordIsNotWarnedAbout
+a promise is not named	TestAWordThatGivesSomethingAwayIsWarnedAbout
+a provider listens at once	TestTheProviderListensASecondAfterItsStart
+a random 429 stores the message	TestATemporaryErrorAndARandom429StoreNothing
+a range is described backwards	TestDescribeDateRanges
+a range of days one short	TestAValueOutOfRangeNamesTheAcceptedRange
+a rate that is no number	TestUnusableSettingsNameTheirVariable
+a refused request goes on	TestTheProvidersOwnSecondHoldsAClockSetForward
+a repeat gets a new time	TestADroppedRequestIsStoredAndNotAnswered
+a repeat replaces the content	TestEveryRequestIsRecordedOnce
+a repeat without confirmation	TestManyApprovalsAtOnce
+a repeated city allowed	TestNewRejectsBadCityLists
+a repeated key is dropped	TestAnAnswerThatIsNotTheObjectAskedForIsBad
+a request does not hold its key	TestTheStateAskedAtAnotherProviderIsToldWhenTheRequestIsDecided
+a request is undecided until its delay is over	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
+a request that is read is not known to be undecided	TestTheStateOfAQueuedRequestIsToldWhenItIsDecided
+a result keeps the version	TestOnlyAResultInTimeOfTheLatestAttemptIsStored
+a reversed range allowed	TestNewRejectsBadDateRanges
+a rule in another order is another rule	TestARuleInAnotherOrderIsARepeat
+a start does not wait for the commits left at work	TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError
+a subject counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
+a subject of 79 characters at most	TestATextLongerThanTheAppAllowsIsRefused
+a subject of 81 characters	TestATextLongerThanTheAppAllowsIsRefused
+a subject that shows nothing	TestATextThatShowsNothingIsRefused
+a temporary error stores the message	TestATemporaryErrorAndARandom429StoreNothing
+a text for a channel that is off	TestEveryChannelThatIsOnAndNoOtherHasItsText
+a text of any size	TestATemplateHasAtMost4000Characters
+a text over a limit	TestNameChangedAfterPreviewMakesTooLong
+a transaction has no end of its own	TestAWriteThatArrivesAfterThe503StoresNothing
+a violation names the group	TestAKeyThatDoesNotBelongIsRejected
+a window of less than a second	TestTheProvidersOwnSecondHoldsAClockSetForward
+a window shorter than a second	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+after cart: anyone's cart is enough	TestCountJudgesEveryoneByTheirOwnHistory
+after cart: cart of any person	TestCountPurchaseAfterLastCartAmongOthers
+after cart: no without a cart	TestCountPurchaseAfterLastCart
+after cart: order of any person	TestCountPurchaseAfterLastCartAmongOthers
+after cart: the first cart instead of the last	TestCountPurchaseAfterLastCart
+after cart: the same instant counts	TestCountPurchaseAfterLastCart
+allow CartAdded AtLeast	TestTreesOfARuleShareNoMemory
+allow CartAdded AtMost	TestTreesOfARuleShareNoMemory
+allow CartAdded Equal	TestTreesOfARuleShareNoMemory
+allow CartAdded Greater	TestTreesOfARuleShareNoMemory
+allow CartAdded In	TestTreesOfARuleShareNoMemory
+allow CartAdded Less	TestTreesOfARuleShareNoMemory
+allow CartAdded No	TestTreesOfARuleShareNoMemory
+allow CartAdded NotIn	TestTreesOfARuleShareNoMemory
+allow CartAdded OnOrAfter	TestTreesOfARuleShareNoMemory
+allow CartAdded OnOrBefore	TestTreesOfARuleShareNoMemory
+allow CartAdded Yes	TestTreesOfARuleShareNoMemory
+allow CartCount Ever	TestTreesOfARuleShareNoMemory
+allow CartCount In	TestTreesOfARuleShareNoMemory
+allow CartCount InDates	TestTreesOfARuleShareNoMemory
+allow CartCount InLastDays	TestTreesOfARuleShareNoMemory
+allow CartCount Never	TestTreesOfARuleShareNoMemory
+allow CartCount No	TestTreesOfARuleShareNoMemory
+allow CartCount NotIn	TestTreesOfARuleShareNoMemory
+allow CartCount NotInDates	TestTreesOfARuleShareNoMemory
+allow CartCount NotInLastDays	TestTreesOfARuleShareNoMemory
+allow CartCount OnOrAfter	TestTreesOfARuleShareNoMemory
+allow CartCount OnOrBefore	TestTreesOfARuleShareNoMemory
+allow CartCount Yes	TestTreesOfARuleShareNoMemory
+allow City AtLeast	TestTreesOfARuleShareNoMemory
+allow City AtMost	TestTreesOfARuleShareNoMemory
+allow City Equal	TestTreesOfARuleShareNoMemory
+allow City Ever	TestTreesOfARuleShareNoMemory
+allow City Greater	TestTreesOfARuleShareNoMemory
+allow City InDates	TestTreesOfARuleShareNoMemory
+allow City InLastDays	TestTreesOfARuleShareNoMemory
+allow City Less	TestTreesOfARuleShareNoMemory
+allow City Never	TestTreesOfARuleShareNoMemory
+allow City No	TestTreesOfARuleShareNoMemory
+allow City NotInDates	TestTreesOfARuleShareNoMemory
+allow City NotInLastDays	TestTreesOfARuleShareNoMemory
+allow City OnOrAfter	TestTreesOfARuleShareNoMemory
+allow City OnOrBefore	TestTreesOfARuleShareNoMemory
+allow City Yes	TestTreesOfARuleShareNoMemory
+allow LargestOrder Ever	TestTreesOfARuleShareNoMemory
+allow LargestOrder In	TestTreesOfARuleShareNoMemory
+allow LargestOrder InDates	TestTreesOfARuleShareNoMemory
+allow LargestOrder InLastDays	TestTreesOfARuleShareNoMemory
+allow LargestOrder Never	TestTreesOfARuleShareNoMemory
+allow LargestOrder No	TestTreesOfARuleShareNoMemory
+allow LargestOrder NotIn	TestTreesOfARuleShareNoMemory
+allow LargestOrder NotInDates	TestTreesOfARuleShareNoMemory
+allow LargestOrder NotInLastDays	TestTreesOfARuleShareNoMemory
+allow LargestOrder OnOrAfter	TestTreesOfARuleShareNoMemory
+allow LargestOrder OnOrBefore	TestTreesOfARuleShareNoMemory
+allow LargestOrder Yes	TestTreesOfARuleShareNoMemory
+allow OrderCount Ever	TestTreesOfARuleShareNoMemory
+allow OrderCount In	TestTreesOfARuleShareNoMemory
+allow OrderCount InDates	TestTreesOfARuleShareNoMemory
+allow OrderCount InLastDays	TestTreesOfARuleShareNoMemory
+allow OrderCount Never	TestTreesOfARuleShareNoMemory
+allow OrderCount No	TestTreesOfARuleShareNoMemory
+allow OrderCount NotIn	TestTreesOfARuleShareNoMemory
+allow OrderCount NotInDates	TestTreesOfARuleShareNoMemory
+allow OrderCount NotInLastDays	TestTreesOfARuleShareNoMemory
+allow OrderCount OnOrAfter	TestTreesOfARuleShareNoMemory
+allow OrderCount OnOrBefore	TestTreesOfARuleShareNoMemory
+allow OrderCount Yes	TestTreesOfARuleShareNoMemory
+allow Purchased AtLeast	TestTreesOfARuleShareNoMemory
+allow Purchased AtMost	TestTreesOfARuleShareNoMemory
+allow Purchased Equal	TestTreesOfARuleShareNoMemory
+allow Purchased Ever	TestTreesOfARuleShareNoMemory
+allow Purchased Greater	TestTreesOfARuleShareNoMemory
+allow Purchased In	TestTreesOfARuleShareNoMemory
+allow Purchased Less	TestTreesOfARuleShareNoMemory
+allow Purchased Never	TestTreesOfARuleShareNoMemory
+allow Purchased No	TestTreesOfARuleShareNoMemory
+allow Purchased NotIn	TestTreesOfARuleShareNoMemory
+allow Purchased OnOrAfter	TestTreesOfARuleShareNoMemory
+allow Purchased OnOrBefore	TestTreesOfARuleShareNoMemory
+allow Purchased Yes	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart AtLeast	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart AtMost	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart Equal	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart Ever	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart Greater	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart In	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart InDates	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart InLastDays	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart Less	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart Never	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart NotIn	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart NotInDates	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart NotInLastDays	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart OnOrAfter	TestTreesOfARuleShareNoMemory
+allow PurchasedAfterLastCart OnOrBefore	TestTreesOfARuleShareNoMemory
+allow Registered AtLeast	TestTreesOfARuleShareNoMemory
+allow Registered AtMost	TestTreesOfARuleShareNoMemory
+allow Registered Equal	TestTreesOfARuleShareNoMemory
+allow Registered Ever	TestTreesOfARuleShareNoMemory
+allow Registered Greater	TestTreesOfARuleShareNoMemory
+allow Registered In	TestTreesOfARuleShareNoMemory
+allow Registered InDates	TestTreesOfARuleShareNoMemory
+allow Registered Less	TestTreesOfARuleShareNoMemory
+allow Registered Never	TestTreesOfARuleShareNoMemory
+allow Registered No	TestTreesOfARuleShareNoMemory
+allow Registered NotIn	TestTreesOfARuleShareNoMemory
+allow Registered NotInDates	TestTreesOfARuleShareNoMemory
+allow Registered Yes	TestTreesOfARuleShareNoMemory
+allow TotalSpent Ever	TestTreesOfARuleShareNoMemory
+allow TotalSpent In	TestTreesOfARuleShareNoMemory
+allow TotalSpent InDates	TestTreesOfARuleShareNoMemory
+allow TotalSpent InLastDays	TestTreesOfARuleShareNoMemory
+allow TotalSpent Never	TestTreesOfARuleShareNoMemory
+allow TotalSpent No	TestTreesOfARuleShareNoMemory
+allow TotalSpent NotIn	TestTreesOfARuleShareNoMemory
+allow TotalSpent NotInDates	TestTreesOfARuleShareNoMemory
+allow TotalSpent NotInLastDays	TestTreesOfARuleShareNoMemory
+allow TotalSpent OnOrAfter	TestTreesOfARuleShareNoMemory
+allow TotalSpent OnOrBefore	TestTreesOfARuleShareNoMemory
+allow TotalSpent Yes	TestTreesOfARuleShareNoMemory
+an SMS although the channel is off	TestGeneratedApprovals
+an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
+an SMS of 161 characters	TestATextLongerThanTheAppAllowsIsRefused
+an SMS without permission	TestGeneratedApprovals
+an approval of another version gets the receipt	TestTheSameApprovalAgainGivesTheFirstReceipt
+an approved campaign can be changed	TestTheDatabaseRefusesAnyChangeOfAnApprovedCampaign
+an approved campaign can be deleted	TestTheDatabaseRefusesAnyChangeOfAnApprovedCampaign
+an email address of 253 bytes at most	TestAnAddressNoServiceWouldTakeIsRefused
+an email address of 255 bytes	TestAnAddressNoServiceWouldTakeIsRefused
+an email address with a control character	TestAnAddressNoServiceWouldTakeIsRefused
+an email address with a space	TestAnAddressNoServiceWouldTakeIsRefused
+an email address with two @	TestAnAddressNoServiceWouldTakeIsRefused
+an email address without a dot in the domain	TestAnAddressNoServiceWouldTakeIsRefused
+an email address without a local part	TestAnAddressNoServiceWouldTakeIsRefused
+an email although the channel is off	TestGeneratedApprovals
+an email of 1999 characters at most	TestATextLongerThanTheAppAllowsIsRefused
+an email of 2001 characters	TestATextLongerThanTheAppAllowsIsRefused
+an email without permission	TestGeneratedApprovals
+an empty city list allowed	TestNewRejectsBadCityLists
+an empty list is everyone	TestEveryone
+an empty range allowed	TestNewRejectsBadDateRanges
+an empty text	TestATextThatShowsNothingIsRefused
+an id may repeat	TestAListThatIsNoTreeIsRejected
+an or group acts as and	TestCountMarksRulesThatSelectEveryone
+an order count is read from the days	TestEveryFieldWithEveryOperator
+an unknown key is dropped	TestAKeyThatDoesNotBelongIsRejected
+an unknown result is not counted	TestTheProvidersOwnSecondCountsALostAnswer
+an unknown variable	TestAnyOtherVariableOrStrayBraceIsRefused
+an unreal range end allowed	TestNewRejectsBadDateRanges
+an unusable request is not recorded	TestEveryRequestIsRecordedOnce
+another address is the same message	TestTheSameKeyWithAnotherContentIsRefused
+another body is the same message	TestEveryRequestIsRecordedOnce
+another boot is judged by the clock since this one	TestMessagesOfAnotherBootDoNotShutTheChannelByTheirSettling
+another content is accepted	TestADroppedRequestIsStoredAndNotAnswered
+another default rate	TestTheRatesAreDrawnAsOftenAsTheySay
+another subject is the same message	TestTheSameKeyWithAnotherContentIsRefused
+another version is approved	TestAnApprovalOfAnOldVersionIsRefused
+any address and text is taken	TestATextLongerThanTheAppAllowsIsRefused
+any confirmation is enough	TestARepeatNeedsToBeConfirmed
+any part of a link is enough	TestOnlyTheLinkOfTheBriefIsAccepted
+approvals do not wait for each other	TestManyApprovalsAtOnce
+approved while content runs	TestWhatIsNotFinishedCannotBeApproved
+approved without a text	TestFailedProductionChannelsApproval
+before described as after	TestDescribeRegistration
+both channels off	TestTheChoiceOfChannelsIsStoredWithANewVersion
+both periods allowed	TestNewChecksDatePeriods
+cart additions at the same instant count once	TestCountCartCountThreshold
+cart described as purchase	TestDescribeRecentEvents
+cart in dates of any person	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
+cart in dates reads orders	TestCountInDates
+cart not_in_dates is ignored	TestCountInDates
+carts named in the unit of orders	TestAValueOutOfRangeNamesTheAcceptedRange
+cents written wrong	TestDescribeTotalSpent
+city in and not_in swapped	TestGeneratedApprovals
+city in described as not_in	TestDescribeCity
+days are always 30	TestCountCartCountInAPeriod
+days are capped at a year	TestCountLastDaysBoundaryForAnyNumberOfDays
+days of last-N conditions are always 30	TestCountLastDaysBoundaryForAnyNumberOfDays
+described days are always 30	TestDescribeRegistration
+described period is always 30	TestDescribeOtherNumbersOfDays
+description ignores not in last days	TestDescribeRecentEvents
+description ignores not_in_dates	TestDescribeDateRanges
+drop CartAdded Ever	TestNewChecksDatePeriods
+drop CartAdded InDates	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+drop CartAdded InLastDays	TestDescribeRecentEvents
+drop CartAdded Never	TestNewAllowsOnlyTheOperatorsOfAField
+drop CartAdded NotInDates	TestNewRejectsBadDateRanges
+drop CartAdded NotInLastDays	TestDescribeRecentEvents
+drop CartCount AtLeast	TestNewLimitsTheCartCount
+drop CartCount AtMost	TestDescribeCartCount
+drop CartCount Equal	TestNewLimitsTheCartCount
+drop CartCount Greater	TestDescribeCartCount
+drop CartCount Less	TestDescribeCartCount
+drop City In	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+drop City NotIn	TestDescribeCity
+drop LargestOrder AtLeast	TestNewLimitsTheLargestOrder
+drop LargestOrder AtMost	TestDescribeLargestOrder
+drop LargestOrder Equal	TestNewLimitsTheLargestOrder
+drop LargestOrder Greater	TestDescribeLargestOrder
+drop LargestOrder Less	TestDescribeLargestOrder
+drop OrderCount AtLeast	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+drop OrderCount AtMost	TestDescribeOrderCount
+drop OrderCount Equal	TestDescribeOrderCount
+drop OrderCount Greater	TestDescribeOrderCount
+drop OrderCount Less	TestDescribeOrderCount
+drop Purchased InDates	TestNewRejectsBadDateRanges
+drop Purchased InLastDays	TestNewRejectsBadDateRanges
+drop Purchased NotInDates	TestNewRejectsBadDateRanges
+drop Purchased NotInLastDays	TestDescribeRecentEvents
+drop PurchasedAfterLastCart No	TestDescribePurchaseAfterLastCart
+drop PurchasedAfterLastCart Yes	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+drop Registered InLastDays	TestNewChecksDatePeriods
+drop Registered NotInLastDays	TestDescribeRegistration
+drop Registered OnOrAfter	TestDescribeRegistration
+drop Registered OnOrBefore	TestDescribeRegistration
+drop TotalSpent AtLeast	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+drop TotalSpent AtMost	TestDescribeTotalSpent
+drop TotalSpent Equal	TestDescribeTotalsInADateRange
+drop TotalSpent Greater	TestDescribeTotalSpent
+drop TotalSpent Less	TestDescribeTotalsInADateRange
+eq compares as gte	TestCountCartCountThreshold
+equal amounts are summed once	TestCountSpendingInAPeriod
+ever and never accept a value	TestNewChecksDatePeriods
+ever and never swapped	TestCountJudgesEveryoneByTheirOwnHistory
+ever described as never	TestDescribeTimelessCartConditions
+ever looks at anyone's cart	TestCountJudgesEveryoneByTheirOwnHistory
+ever reads orders	TestARuleInAnotherOrderIsARepeat
+every field has a period	TestNewChecksDatePeriods
+everyone may have items	TestEveryone
+four levels allowed	TestNewRejectsAGroupThatContainsItself
+gt compares as gte	TestCountCartCountThreshold
+gte compares as gt	TestCountCartCountThreshold
+hundreds in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
+lira are taken as cents	TestEveryFieldWithEveryOperator
+lt compares as lte	TestCountCartCountThreshold
+lte compares as lt	TestCountCartCountThreshold
+month Aralık misnamed	TestDescribeEveryMonth
+month Ağustos misnamed	TestDescribeEveryMonth
+month Ekim misnamed	TestDescribeEveryMonth
+month Eylül misnamed	TestDescribeEveryMonth
+month Haziran misnamed	TestDescribeEveryMonth
+month Kasım misnamed	TestDescribeDateRanges
+month Mart misnamed	TestDescribeEveryMonth
+month Mayıs misnamed	TestDescribeEveryMonth
+month Nisan misnamed	TestDescribeEveryMonth
+month Ocak misnamed	TestDescribeRegistration
+month Temmuz misnamed	TestDescribeEveryMonth
+month Şubat misnamed	TestDescribeRegistration
+never counts as ever	TestCountJudgesEveryoneByTheirOwnHistory
+never described as ever	TestDescribeTimelessCartConditions
+no delay	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
+no lock for a channel	TestARequestWhoseSenderLeavesIsHandledToTheEnd
+no order has no largest one	TestCountLargestOrder
+no orders is not zero spending	TestCountTotalsInDates
+nobody is approved	TestAnEmptyRecipientListCannotBeApproved
+nobody reachable counts as everyone	TestCountWithNobodyReachable
+not in last days is ignored	TestCountLastDaysBoundary
+nothing is settled	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+on_or_after and on_or_before swapped	TestCountKeepsValuesOutOfTheSQL
+on_or_after excludes the first instant	TestCountRegistrationDate
+on_or_before excludes the day	TestCountRegistrationDate
+on_or_before includes the next instant	TestCountRegistrationDate
+one alternation for both channels	TestRetryAfterAlternatesAndIsNotTooShort
+one day described as a range	TestDescribeARangeOfOneDay
+one day too many	TestAChangedListIsNotApproved
+one decimal means one cent	TestAmountsInLira
+one limit for both channels	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
+only 99 unknown results are counted	TestTheProvidersOwnSecondCounts100LostAnswers
+only the first city counts	TestGeneratedApprovals
+or described as and	TestDescribeKeepsTheNesting
+orders at the same instant count once	TestCountOrderCountThreshold
+orders named in the unit of carts	TestAValueOutOfRangeNamesTheAcceptedRange
+people outside the segment	TestGeneratedApprovals
+people without a permission are counted	TestCountComparesWithTheReachablePeople
+periods are not range checked	TestNewLimitsTheLargestOrder
+permissions swapped	TestGeneratedApprovals
+purchase in dates of any person	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
+purchase in dates reads carts	TestCountInDates
+purchase not_in_dates is ignored	TestCountInDates
+rates of more than 100 in all	TestRatesThatAddUpToExactly100AreAccepted
+ready without the database	TestReadyzFollowsTheDatabaseAndHealthzDoesNot
+recent cart of any person	TestAChangedListIsNotApproved
+recent cart reads orders	TestAChangedListIsNotApproved
+recent purchase of any person	TestCountDaysFollowTurkishTime
+recent purchase reads carts	TestCountLastDaysBoundary
+recent registration excludes the first instant	TestCountLastDaysBoundary
+refused requests count too	TestOfferedMoreThanTheLimitAChannelGoesOnAt100ASecond
+selected channels swapped	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
+selected total counts only SMS	TestCountComparesWithTheReachablePeople
+several roots are accepted	TestAListThatIsNoTreeIsRejected
+since described as until	TestDescribeDateRanges
+spending is taken from number	TestEveryFieldWithEveryOperator
+spending is the largest order	TestCountLargestOrder
+stored after the delay	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
+the amount named in cents	TestAValueOutOfRangeNamesTheAcceptedRange
+the cart count counts orders	TestCountCartCountThreshold
+the cart count has no period	TestNewLimitsTheCartCount
+the cart count has the limit of days	TestNewLimitsTheCartCount
+the cart count in the unit of orders	TestDescribeCartCount
+the channel is locked before the judging is sent	TestTheLateWriteOfADeadProviderIsNotOneTooMany
+the children of a nested group are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the children of the root are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the city list is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the date period is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the date range value is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the day of the clock, not of the approval	TestAChangedListIsNotApproved
+the draws of the rates overlap	TestTheRatesAreDrawnAsOftenAsTheySay
+the ends of a range are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the first day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the largest order described as spending	TestDescribeLargestOrder
+the largest order has no period	TestNewLimitsTheLargestOrder
+the largest order has the limit of days	TestNewLimitsTheLargestOrder
+the largest order is the smallest	TestCountLargestOrder
+the largest order is the sum	TestCountLargestOrder
+the last day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the last days end a day late	TestTheLastDaysEndWithToday
+the last days end before today	TestCountLastDaysBoundary
+the last days have no upper bound	TestTheLastDaysEndWithToday
+the last name for the first	TestGeneratedApprovals
+the limit is open again exactly a second later	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+the list names no channel	TestAPermissionThatMovesToTheOtherChannelChangesTheList
+the number of cities not named	TestAValueOutOfRangeNamesTheAcceptedRange
+the number of days is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the period is always 30 days	TestCountCartCountInAPeriod
+the range of the dates of a total not named	TestAValueOutOfRangeNamesTheAcceptedRange
+the range of the days of a total not named	TestAValueOutOfRangeNamesTheAcceptedRange
+the records are lost in a crash	TestTheRecordOutlivesTheProcessAndItsConnections
+the result of another attempt is taken	TestOnlyAResultInTimeOfTheLatestAttemptIsStored
+the rule for everyone selects nobody	TestOnlyPermittedAndChosenChannelsGetAMessage
+the same brief is no repeat	TestThePreviewNamesTheApprovedRepeats
+the same rule is no repeat	TestManyApprovalsAtOnce
+the state is told while the request is undecided	TestTheStateOfAKeyUndecidedTooLongIsNotTold
+the texts are not checked	TestABadAnswerIsAskedForOnceMoreWithItsProblems
+the time a message was settled is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
+the time is read before the turn	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+the window counts from the judging, not the commit	TestTheProvidersOwnSecondStartsAtTheCommit
+the window is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
+the work ends with the sender	TestTheStateOfAQueuedRequestIsToldWhenItIsDecided
+the years named wrong	TestAValueOutOfRangeNamesTheAcceptedRange
+thousands in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
+three calls	TestTwoBadAnswersAreAnErrorWithTheProblems
+three decimals allowed	TestAmountsInLira
+too large an amount allowed	TestNewLimitsTheLargestOrder
+too many orders allowed	TestNewLimitsTheCartCount
+total spending has no period	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+totals ignore the date range	TestCountCartCountInAPeriod
+totals over everyone's orders	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
+two productions at once	TestFailedProductionChannelsApproval
+unreadable keys become one key	TestTextThatCannotBeReadAsSentIsRefused
+unreadable text is stored changed	TestTheRulesOfTheFormHoldForAUsableAddress
+unreal dates allowed	TestNewRejectsBadDateRanges
+until described as since	TestDescribeDateRanges
+what another provider passed since is settled too	TestMessagesNeverSettledCountAsJustNowUntilTheNextProviderSettlesThem
+words of the brief are no numbers	TestADigitNumberThatTheBriefWritesInWordsIsAccepted
+yes and no described the other way	TestDescribePurchaseAfterLastCart
