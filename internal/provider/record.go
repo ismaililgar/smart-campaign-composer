@@ -46,6 +46,11 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	}
 
 	var j judgement
+	w := p.windows[m.Channel]
+	if err := w.enter(ctx); err != nil {
+		return j, err
+	}
+	defer w.leave()
 	conn, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return j, err
@@ -60,14 +65,14 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	}
 	batch := &pgx.Batch{}
 	batch.Queue("SELECT FROM channels WHERE name = $1 FOR UPDATE", m.Channel)
-	// A request passes only if the 100th before it passed more than 1 s ago. The
-	// time is read when the statement runs: after the lock of the channel, and
+	// A request passes only if the 100th before it passed more than 1 s ago, by
+	// the times in the database and by those of the window. The time is read when the statement runs: after the lock of the channel, and
 	// with the tables it writes to already open to it.
 	batch.Queue(`
 		WITH judged AS MATERIALIZED (
 			SELECT t, coalesce((
 				SELECT at FROM requests WHERE channel = $1 AND passed ORDER BY at DESC OFFSET 99 LIMIT 1
-			) < t - interval '1 second', true) AS passed
+			) < t - interval '1 second', true) AND $10 AS passed
 			FROM (SELECT clock_timestamp() AS t) AS now
 		), stored AS (
 			INSERT INTO messages (key, channel, address, subject, body, state, reason, at)
@@ -85,13 +90,14 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 		)
 		SELECT t, passed, coalesce(state, ''), coalesce(id, 0), at, coalesce(reason, ''), coalesce(same, false)
 		FROM judged LEFT JOIN stored ON true`,
-		m.Channel, m.Key, m.Address, m.Subject, m.Body, state, reason, stores, answered).
+		m.Channel, m.Key, m.Address, m.Subject, m.Body, state, reason, stores, answered, w.free()).
 		QueryRow(func(row pgx.Row) error {
 			return row.Scan(&j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same)
 		})
 	batch.Queue("COMMIT")
 	// Close reads the results and reports the commit.
 	err = conn.SendBatch(ctx, batch).Close()
+	w.done(j.passed, err)
 	return j, err
 }
 

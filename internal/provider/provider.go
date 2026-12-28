@@ -51,6 +51,7 @@ type provider struct {
 	// refusals counts the 429 answers of each channel, to alternate the two
 	// forms of Retry-After.
 	refusals map[string]*atomic.Uint64
+	windows  map[string]*window
 }
 
 // New returns the HTTP interface of the provider on the database of pool.
@@ -58,7 +59,10 @@ func New(pool *pgxpool.Pool, options Options) http.Handler {
 	if options.Choose == nil {
 		options.Choose = func(Message) Outcome { return options.Rates.Pick(rand.Float64() * 100) }
 	}
-	p := &provider{pool: pool, options: options, refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}}}
+	p := &provider{pool: pool, options: options,
+		refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}},
+		windows:  map[string]*window{"sms": newWindow(), "email": newWindow()},
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
