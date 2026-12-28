@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"strconv"
@@ -119,20 +120,10 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 
 	response, err := s.client.Do(request)
 	if err != nil {
-		var network net.Error
-		if errors.As(err, &network) && network.Timeout() {
-			return unknown(m, "no answer in time"), timedOut
-		}
-		var step *net.OpError
-		if errors.As(err, &step) && step.Op == "dial" {
-			return unknown(m, "no connection"), over
-		}
-		return unknown(m, "no answer"), cut
+		reason, left := failure(err)
+		return unknown(m, reason), left
 	}
-	defer func() {
-		io.Copy(io.Discard, io.LimitReader(response.Body, maxDrain))
-		response.Body.Close()
-	}()
+	defer drain(response)
 
 	status := fmt.Sprintf("HTTP %d", response.StatusCode)
 	switch response.StatusCode {
@@ -152,7 +143,61 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 	if response.StatusCode >= 400 && response.StatusCode < 500 {
 		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	}
-	return unknown(m, status), over
+	result := unknown(m, status)
+	if response.StatusCode >= 500 {
+		result.Outcome = "unavailable" // answered: it is not on its way any more
+	}
+	return result, over
+}
+
+// failure says why a request got no answer, and what is known of it.
+func failure(err error) (reason string, left trace) {
+	var network net.Error
+	if errors.As(err, &network) && network.Timeout() {
+		return "no answer in time", timedOut
+	}
+	var step *net.OpError
+	if errors.As(err, &step) && step.Op == "dial" {
+		return "no connection", over
+	}
+	return "no answer", cut
+}
+
+// drain ends an answer.
+func drain(response *http.Response) {
+	io.Copy(io.Discard, io.LimitReader(response.Body, maxDrain))
+	response.Body.Close()
+}
+
+// afterSend is what the answer to a send makes of the message, by what the
+// check before it found, that long ago.
+func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
+	switch {
+	case r.Outcome == "rate_limited": // due at once: it is the channel that waits
+	case r.Outcome == "refused" && d.MayHaveArrived:
+		// An earlier request may have arrived, so this refusal is not the end.
+		r.State, r.Wait = "", db.AskAfter
+	case r.State == "":
+		// Never past the hour: then it is due, to be closed.
+		r.Wait = max(min(growingWait(d.Tries), d.SendLeft-since), 0)
+	}
+	return r
+}
+
+// growingWait is the wait after a send or a question that failed for the
+// moment, when tries earlier ones did too: 2 s, doubled each time up to 200 s,
+// and up to half of it more at random, so that what failed together does not
+// come back together.
+func growingWait(tries int) time.Duration {
+	wait := firstWait
+	for range tries {
+		if wait >= longestBase {
+			break
+		}
+		wait *= 2
+	}
+	wait = min(wait, longestBase)
+	return min(wait+rand.N(wait/2), db.MaxWait)
 }
 
 // unknown is a result that is not final: the message may or may not have

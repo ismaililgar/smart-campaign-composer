@@ -1,8 +1,9 @@
 // Package sending takes the queued messages and gives them to the provider.
 //
 // For each message, in the loop of its channel: a free place among the requests,
-// a slot, the wait for it, the check of lease and permission, the request, the
-// result. No transaction is open while the provider answers.
+// a slot, the wait for it, the check of lease, permission and earlier attempts,
+// the request, the result. The request is the message, or the question whether
+// it arrived. No transaction is open while the provider answers.
 //
 // A slot holds one of the places all workers share. It is given back with the
 // answer. The place of a request without one is freed beside the loops, once the
@@ -12,7 +13,6 @@ package sending
 import (
 	"context"
 	"log"
-	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strings"
@@ -55,7 +55,8 @@ type Sender struct {
 	queue    *db.Queue
 	url      string // of the messages
 	readyURL string
-	client   *http.Client
+	client   *http.Client // of the messages
+	asking   *http.Client // of the questions
 	cut      cutPlaces
 }
 
@@ -109,7 +110,7 @@ func New(q *db.Queue, providerURL string, o Options) *Sender {
 		o.Timeout = db.RequestTime
 	}
 	base := strings.TrimRight(providerURL, "/")
-	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout)}
+	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), asking: newAskingClient(o.Timeout)}
 }
 
 // Run sends until ctx ends. Then it takes nothing new, finishes what it holds
@@ -211,11 +212,11 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 			time.Sleep(pause)
 			continue
 		}
-		if verdict != db.MaySend {
+		if verdict != db.MaySend && verdict != db.Ask {
 			s.giveBack(ends.finish, m.Channel, slot)
 		}
 		switch verdict {
-		case db.MaySend:
+		case db.MaySend, db.Ask:
 			onTime := make(chan bool, 1) // buffered: the answer does not hold up the request
 			requests.Go(func() {
 				// The last comparison, in the goroutine of the request: nothing
@@ -226,7 +227,11 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				}
 				onTime <- true
 				sentAt := time.Now()
-				result, left := s.post(m)
+				request, after := s.post, afterSend
+				if verdict == db.Ask {
+					request, after = s.ask, afterQuestion
+				}
+				result, left := request(m)
 				switch left {
 				case over:
 					s.giveBack(ends.finish, m.Channel, slot)
@@ -235,8 +240,7 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				case timedOut: // held until it is lost
 				}
 				defer free()
-				switch {
-				case result.Outcome == "rate_limited":
+				if result.Outcome == "rate_limited" {
 					// The channel waits, the message does not. The wait is written
 					// first: until then the message stays held, and nobody takes it
 					// while the channel does not wait yet.
@@ -247,9 +251,8 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 					}) {
 						return
 					}
-				default:
-					result = afterSend(result, decision, time.Since(checked))
 				}
+				result = after(result, decision, time.Since(checked))
 				s.finish(ends.finish, m, result, sentAt, until)
 			})
 			if !<-onTime {
@@ -260,9 +263,11 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		case db.NotPermitted:
 			s.finish(ends.finish, m, db.Result{State: "skipped", Outcome: "no_permission", Reason: "no permission"},
 				time.Time{}, until)
-		case db.Unsure:
-			s.finish(ends.finish, m, db.Result{State: "uncertain", Outcome: "no_permission",
-				Reason: "no permission; an earlier attempt may have arrived"}, time.Time{}, until)
+		case db.AskLater:
+			// Nothing is sent, so this attempt does not count as one that may have
+			// arrived.
+			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "asked about later", Wait: decision.Wait},
+				time.Time{}, until)
 		case db.Close:
 			s.finish(ends.finish, m, decision.Final, time.Time{}, until)
 		case db.LeaseOver: // no longer ours: nothing to write
@@ -270,35 +275,6 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		break
 	}
 	free()
-}
-
-// afterSend is what the answer to a send makes of the message, by what the
-// check before it found, that long ago.
-func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
-	switch {
-	case r.Outcome == "refused" && d.MayHaveArrived:
-		// An earlier request may have arrived, so this refusal is not the end.
-		r.State, r.Wait = "", db.AskAfter
-	case r.State == "":
-		// Never past the hour: then it is due, to be closed.
-		r.Wait = max(min(growingWait(d.Tries), d.SendLeft-since), 0)
-	}
-	return r
-}
-
-// growingWait is the wait after a send that failed for the moment, when tries
-// earlier ones did too: 2 s, doubled each time up to 200 s, and up to half of it
-// more at random, so that what failed together does not come back together.
-func growingWait(tries int) time.Duration {
-	wait := firstWait
-	for range tries {
-		if wait >= longestBase {
-			break
-		}
-		wait *= 2
-	}
-	wait = min(wait, longestBase)
-	return min(wait+rand.N(wait/2), db.MaxWait)
 }
 
 // waitForSlot asks for a slot of channel and waits: until the slot if one was
