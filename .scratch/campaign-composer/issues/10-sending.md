@@ -33,3 +33,7 @@ Rate limit (from 11):
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
 - [ ] The tests of the worker, with several workers at once, run under the race detector of `make test` (on since 03); a race planted in the worker makes them fail (user: a message to the wrong people is a very big problem)
 - [ ] With several campaigns sent at the same time by several workers, every person gets the text of a campaign they were a recipient of, with their own name and address, and nobody else gets anything
+
+## Comments
+
+- **2026-12-28, for the extension of the mutation list.** Two faults share the name "an SMS of 161 characters": `tools/mutation/list_content.go:79` and `list_provider.go:94`. `caught.tsv` goes by the name, so the known test of one replaces that of the other and all tests of the package run. The result is right, it only takes longer. Rename the one of the provider, for example "the provider takes an SMS of 161 characters". Asked for by the user.
