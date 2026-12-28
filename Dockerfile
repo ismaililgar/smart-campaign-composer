@@ -30,7 +30,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
+CMD ["sh", "-c", "go vet ./... && go test -race -parallel 16 ./..."]
 
 FROM go-deps AS go-mutation
 COPY tools ./tools

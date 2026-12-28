@@ -345,8 +345,9 @@ func producesAgain(t *testing.T, observer *pgxpool.Pool, getenv func(string) str
 }
 
 // Row 31. The names start with TestLogin because they set the password of the
-// role of the app. The cases run in a row: each needs that role.
+// role of the app. The cases run side by side: all set the same password.
 func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAProduction(t *testing.T) {
+	t.Parallel()
 	const claim = `(?i)update\s+campaigns`
 	for _, c := range []struct {
 		name    string
@@ -361,7 +362,8 @@ func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAProduction(t *testin
 		{"the claim is not answered", claim, true, "ilkmetin"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dbtest.LockAppRole(t)
+			t.Parallel()
+			dbtest.ShareAppRole(t)
 			observer, direct := environment(t)
 			p, getenv := muted(t, direct)
 			model := newWrites("yenimetin")
@@ -401,6 +403,7 @@ func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAProduction(t *testin
 
 // Row 40.
 func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAnApproval(t *testing.T) {
+	t.Parallel()
 	const insert, commit = `(?i)insert\s+into\s+messages`, `(?i)^\s*commit`
 	for _, c := range []struct {
 		name    string
@@ -413,7 +416,8 @@ func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAnApproval(t *testing
 		{"the commit is not answered", commit, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dbtest.LockAppRole(t)
+			t.Parallel()
+			dbtest.ShareAppRole(t)
 			observer, direct := environment(t)
 			p, getenv := muted(t, direct)
 			base, stop := stoppable(t, getenv, mockllm.New())
