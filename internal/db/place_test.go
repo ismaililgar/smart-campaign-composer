@@ -319,3 +319,22 @@ func TestAnOlderDatabaseGetsThePlacesAllFree(t *testing.T) {
 		}
 	}
 }
+
+// Row 45: a place given back in the meantime is not made late: its request was
+// answered.
+func TestAPlaceGivenBackIsNotMadeLate(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	q := db.NewQueue(workerPool(t, f.pool, nil))
+	s := slot(t, q, "sms")
+	free(t, q, "sms", s)
+	if err := q.Late(context.Background(), "sms", s); err != nil {
+		t.Fatal(err)
+	}
+	var late int
+	err := f.pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM send_places WHERE late_until > '-infinity'").Scan(&late)
+	if err != nil || late != 0 {
+		t.Errorf("%d places are late (%v), want 0", late, err)
+	}
+}

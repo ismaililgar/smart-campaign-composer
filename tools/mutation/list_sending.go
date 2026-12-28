@@ -6,6 +6,8 @@ const (
 	verdictFile = "internal/db/check.go"
 	sendingSQL  = "internal/db/migrations/007_sending.sql"
 	sendingFile = "internal/sending/sending.go"
+	placeFile   = "internal/db/place.go"
+	placesSQL   = "internal/db/migrations/008_send_places.sql"
 	postFile    = "internal/sending/post.go"
 )
 
@@ -38,11 +40,11 @@ var listedSending = []mutant{
 	{"the key changes with the attempt", queueFile, "c.send_key || ':' || t.person_id || ':' || t.channel", "c.send_key || ':' || t.person_id || ':' || t.channel || t.attempt"},
 
 	// Slots.
-	{"slots of 9 ms", queueFile, "SlotInterval = 10500 * time.Microsecond", "SlotInterval = 9 * time.Millisecond"},
+	{"slots of 10.5 ms", queueFile, "slotShare  = 100 - places - 1", "slotShare  = 98"},
 	{"slots far ahead", queueFile, "SlotAhead = 25 * time.Millisecond", "SlotAhead = 500 * time.Millisecond"},
 	{"slots without a lock", slotFile, "WHERE channel = $1 FOR UPDATE\"", "WHERE channel = $1\""},
 	{"slots of the past are handed out", slotFile, "THEN greatest(seen.next_at, seen.at) + $3::interval", "THEN seen.next_at + $3::interval"},
-	{"a clock set back stops the channel", slotFile, "ELSE least(seen.next_at, seen.at + $4::interval)", "ELSE least(seen.next_at, seen.at + $4::interval * 5)"},
+	{"a clock set back stops the channel", slotFile, "THEN least(seen.next_at, seen.at + $4::interval)", "THEN least(seen.next_at, seen.at + $4::interval * 5)"},
 	{"one limit for both channels, of the slots", slotFile, `lock.Queue("SELECT FROM send_slots WHERE channel = $1 FOR UPDATE", channel)`, `lock.Queue("SELECT FROM send_slots WHERE $1 <> '' FOR UPDATE", channel)`},
 	{"waiting for the lock counts as late", slotFile, "\ts := Slot{Read: time.Now()}\n", "\ts := Slot{Read: time.Now().Add(-time.Hour)}\n"},
 
@@ -57,15 +59,39 @@ var listedSending = []mutant{
 	{"a late slot is used", sendingFile, "if time.Since(slot.Read) > slot.Wait+db.SlotLate || ends.begin.Err() != nil {", "if slot.Read.IsZero() || ends.begin.Err() != nil {"},
 	// Not listed: no wait for a slot that was given. The next one is given at most
 	// 25 ms ahead anyway, so a request leaves 25 ms early at worst and the limit holds.
-	{"sent without a check when the database fails", sendingFile, "\t\tif err != nil {\n\t\t\tlog.Print(err)\n\t\t\ttime.Sleep(pause)\n\t\t\tcontinue\n\t\t}\n\t\tswitch verdict {", "\t\tif err != nil {\n\t\t\tverdict = db.MaySend\n\t\t}\n\t\tswitch verdict {"},
+	{"sent without a check when the database fails", sendingFile, "\t\tif err != nil {\n\t\t\tlog.Print(err)\n\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\ttime.Sleep(pause)\n\t\t\tcontinue\n\t\t}\n", "\t\tif err != nil {\n\t\t\tverdict = db.MaySend\n\t\t}\n"},
 	{"uncertain is told as skipped", sendingFile, `State: "uncertain"`, `State: "skipped"`},
 	{"a stop leaves the requests", sendingFile, "\tdefer requests.Wait()\n", ""},
 	{"a result is written once at most", sendingFile, "\t\tif !time.Now().Before(until) {\n", "\t\tif true {\n"},
 	{"100 requests at once", sendingFile, "atOnce  = 10 ", "atOnce  = 100 "},
 	{"redirects are followed", postFile, "return http.ErrUseLastResponse }", "return nil }"},
-	{"the proxy of the environment", postFile, "Proxy: nil,", "Proxy: http.ProxyFromEnvironment,"},
+	{"the proxy of the environment", postFile, "Proxy: nil, DialContext", "Proxy: http.ProxyFromEnvironment, DialContext"},
 	{"every 200 is accepted", postFile, ` || answer.State != "accepted"`, ""},
 	{"429 is final", postFile, `return db.Result{Outcome: "rate_limited", Reason: status}`, `return db.Result{State: "failed", Outcome: "rate_limited", Reason: status}`},
 	{"an unknown result is final", postFile, `return db.Result{Outcome: "unknown", Reason: reason}`, `return db.Result{State: "failed", Outcome: "unknown", Reason: reason}`},
 	{"the requests share one message", sendingFile, "\t\tfor _, m := range batch {\n", "\t\tfor range batch {\n\t\t\tm := batch[0]\n"},
+
+	// The places of the requests that wait.
+	{"a place is not held with the slot", slotFile, "SET held_until = seen.at + $6::interval", "SET held_until = least('-infinity'::timestamptz, seen.at + $6::interval)"},
+	{"11 places", slotFile, "AND used.waiting < $5", "AND used.waiting <= $5"},
+	{"30 rows of places", placesSQL, "generate_series(1, 60)", "generate_series(1, 30)"},
+	{"a place is freed by time alone", slotFile, "count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.late_until > seen.at) AS late\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until = '-infinity'", "count(*) FILTER (WHERE p.held_until > seen.at) AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.late_until > seen.at) AS late\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until <= seen.at"},
+	{"a place is lost after a second", placeFile, "lostAfter = RequestTime + time.Second", "lostAfter = time.Second"},
+	{"a clock set back keeps the places", placeFile, "held_until > clock_timestamp() + $2::interval)", "held_until > clock_timestamp() + $2::interval * 10000)"},
+	{"freed without asking the provider", sendingFile, " || !s.providerAnswers(ctx, probe) ||", " || probe == nil ||"},
+	{"freed though the provider does not answer", postFile, "\t\tlog.Print(err)\n\t\treturn false\n\t}\n\tresponse.Body.Close()", "\t\tlog.Print(err)\n\t\treturn true\n\t}\n\tresponse.Body.Close()"},
+	{"freed though the provider is not ready", postFile, "return response.StatusCode == http.StatusOK", "return true"},
+	{"freed without waiting 1.1 s", sendingFile, "!sleep(ctx, settle)", "!sleep(ctx, 0)"},
+	{"late places are not counted", slotFile, "count(*) FILTER (WHERE p.late_until > seen.at) AS late", "count(*) FILTER (WHERE false) AS late"},
+	{"a freed lost place is not late", placeFile, "late_until = clock_timestamp() + $4::interval", "late_until = least('-infinity'::timestamptz, clock_timestamp() + $4::interval)"},
+	{"a place is freed after a timeout", sendingFile, "case timedOut: // held until it is lost", "case timedOut:\n\t\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)"},
+	{"a cut connection frees its place", sendingFile, "s.cut.add(m.Channel, slot)", "s.giveBack(ends.finish, m.Channel, slot)"},
+	{"a place is kept after an answer", sendingFile, "\t\t\t\tcase over:\n\t\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n", "\t\t\t\tcase over:\n"},
+	{"a place is kept without permission", sendingFile, "if verdict != db.MaySend {", "if verdict == db.LeaseOver {"},
+	{"a late slot keeps its place", sendingFile, "\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\t\tcontinue", "\t\t\t\tcontinue"},
+	{"a failed check keeps its place", sendingFile, "\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\ttime.Sleep(pause)", "\t\t\ttime.Sleep(pause)"},
+	{"an old holder frees a place", placeFile, "WHERE channel = $1 AND place = $2 AND token = $3`, channel", "WHERE channel = $1 AND place = $2 AND $3 >= 0`, channel"},
+	{"an old holder makes a place late", placeFile, "AND token = $3 AND held_until > '-infinity'", "AND $3 >= 0 AND held_until > '-infinity'"},
+	{"a place given back is made late", placeFile, "AND token = $3 AND held_until > '-infinity'", "AND token = $3"},
+	{"a connection given up is closed, not reset", postFile, "tcp.SetLinger(0)", "tcp.SetLinger(-1)"},
 }
