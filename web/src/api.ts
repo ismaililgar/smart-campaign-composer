@@ -96,6 +96,17 @@ export interface Receipt {
   email: number
 }
 
+// Progress is where the messages of an approved campaign stand.
+export interface Progress {
+  queued: number
+  sending: number
+  sent: number
+  failed: number
+  skipped: number
+  uncertain: number
+  completed: boolean
+}
+
 export interface Campaign extends CampaignSummary {
   message: string
   can_retry: boolean
@@ -105,6 +116,7 @@ export interface Campaign extends CampaignSummary {
   channels?: Channels
   content?: Content
   approved?: Receipt
+  progress?: Progress
 }
 
 export interface ChannelCounts {

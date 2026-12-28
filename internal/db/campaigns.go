@@ -43,6 +43,15 @@ type Campaign struct {
 	ContentProblem string
 	ContentAttempt int
 	Receipt        *Receipt // of an approved campaign
+	// Progress is where the messages of an approved campaign stand, read by
+	// Campaign only. Stub: it is never set yet.
+	Progress *Progress
+}
+
+// Progress counts the messages of a campaign by their state.
+type Progress struct {
+	Queued, Sending, Sent, Failed, Skipped, Uncertain int
+	Completed                                         bool // every message is final
 }
 
 // Outcome is what an attempt ends with.

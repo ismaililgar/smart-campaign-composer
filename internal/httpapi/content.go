@@ -24,6 +24,18 @@ type readyView struct {
 	Channels channelsView `json:"channels"`
 	Content  contentView  `json:"content"`
 	Approved *receiptView `json:"approved,omitempty"`
+	// Stub: never set yet.
+	Progress *progressView `json:"progress,omitempty"`
+}
+
+type progressView struct {
+	Queued    int  `json:"queued"`
+	Sending   int  `json:"sending"`
+	Sent      int  `json:"sent"`
+	Failed    int  `json:"failed"`
+	Skipped   int  `json:"skipped"`
+	Uncertain int  `json:"uncertain"`
+	Completed bool `json:"completed"`
 }
 
 type channelsView struct {
