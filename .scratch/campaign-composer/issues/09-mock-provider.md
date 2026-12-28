@@ -113,7 +113,7 @@ From the look from outside (2026-12-28, Sonnet 5.6, 48,000 tokens, 13 s), in its
 - **2026-12-28, the user approved** the fix of the hole of 117 messages (085a2d9, 029f75a) and the control test of the client (42e5240). Both are built by the subagent and **not yet reviewed by the main session**.
 - **2026-12-28, second review.** The main session read a74210f..2a1e32b, found it right, and repeated the four holes: stored after 503 and "no record"; 200 messages in 0.09 s; 101 with the 100th exactly 1 s before; 101 visible in one second. The user had asked for 1 and 3 to be fixed test first, and for 2 and 4 to look for a solution that costs nothing and to ask otherwise. The solution (a window in the process, by its own clock and from the end of each commit) changed no expectation, rate or wait, so it was built.
   - More holes found by trying, all fixed test first: a write the network delivers late and a commit that hangs ("no record", then stored); a restart at the moment the clock is set (200); a dead process whose commit is still at work (101); a request queued inside the provider ("no record", then stored; seen by the subagent); 20 state queries on one key kept the other channel waiting 4.8 s.
-  - Each new `test:` commit and 085a2d9 were run in copies and fail on assertions. 7 faults planted by hand: 6 caught; the channel locked one step too early was not, a test was added.
+  - Each new `test:` commit and 085a2d9 were run in copies and fail on assertions. 7 faults planted by hand: 6 caught; the channel locked one step too early was not, a test was added. `make test-mutation` then missed one of 433: since the process waits for its own keys, no test needed the lock of the key in the database; a test with two providers was added.
   - Stops of 5 s in the first trials came from looking up names in the trial containers: by address they were gone. Not the provider.
 
 ## Test report
@@ -195,6 +195,7 @@ Checked by the main session at the last commit of code. Files without a folder a
 | undecided_test.go:171 | 5 | Each write kept by the network and delivered after the 503: nothing stored | red (stored); mutation |
 | undecided_test.go:196 | 7 | State asked while the write waits: 200 accepted | red (404); mutation |
 | undecided_test.go:224 | 7 | Key undecided for longer than a state query may take: 503, 404 once it is free | red (404 after 6 ms); mutation |
+| undecided_test.go:253 | 7, 10 | A request held up at one provider, the state asked at another: 200 accepted once it is decided | pinning; mutation (404) |
 | pending_test.go:58 | 7 | State of a request that queues inside the provider, its sender gone: 200 accepted | red (404); mutation |
 | pending_test.go:94 | 7 | 20 state queries on an undecided key with 4 connections: the other channel answers within 1 s | red (3.9 s) |
 | pending_test.go:125 | 7 | Key queued for too long: 503 | red (404) |
