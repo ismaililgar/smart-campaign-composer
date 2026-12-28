@@ -60,6 +60,8 @@ var listedProvider = []mutant{
 	{"the state is told while the request is undecided", providerFile, "holdKey(ctx, batch, key)", `holdKey(ctx, batch, key+" ")`},
 	{"a request that is read is not known to be undecided", providerFile, "p.pending.add(m.Key)", `p.pending.add(m.Key+" ")`},
 	{"a request is undecided until its delay is over", providerFile, "decided() // before the delay", "// decided() // before the delay"},
+	{"the channel is locked before the judging is sent", limitFile, "holdKey(ctx, first, m.Key)\n",
+		"holdKey(ctx, first, m.Key)\n\tfirst.Queue(\"SELECT FROM channels WHERE name = $1 FOR UPDATE\", m.Channel)\n"},
 
 	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
 
