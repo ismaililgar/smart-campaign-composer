@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,7 +21,9 @@ type judgement struct {
 // its outcome stores something, records its message. The outcome is chosen
 // before.
 //
-// The two statements travel together and are one transaction: the server does
+// It takes two round trips. The first begins the transaction, gives it an end
+// and takes the key, so that the state of the key is not told until the request
+// is decided. The second locks the channel, judges and commits: the server does
 // not wait for the provider while the channel is locked, and the channel stays
 // locked until the message is committed. So no request of a channel is judged
 // while the message of an earlier one is still waiting to be written, and a
@@ -43,6 +46,18 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	}
 
 	var j judgement
+	conn, err := p.pool.Acquire(ctx)
+	if err != nil {
+		return j, err
+	}
+	// A connection that is still in a transaction is closed, not used again.
+	defer conn.Release()
+	first := &pgx.Batch{}
+	first.Queue("BEGIN")
+	holdKey(ctx, first, m.Key)
+	if err := conn.SendBatch(ctx, first).Close(); err != nil {
+		return j, err
+	}
 	batch := &pgx.Batch{}
 	batch.Queue("SELECT FROM channels WHERE name = $1 FOR UPDATE", m.Channel)
 	// A request passes unless the 100th before it passed less than 1 s ago. The
@@ -74,9 +89,26 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 		QueryRow(func(row pgx.Row) error {
 			return row.Scan(&j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same)
 		})
+	batch.Queue("COMMIT")
 	// Close reads the results and reports the commit.
-	err := p.pool.SendBatch(ctx, batch).Close()
+	err = conn.SendBatch(ctx, batch).Close()
 	return j, err
+}
+
+// decideBefore is how long before the provider stops waiting the server ends a
+// transaction of it.
+const decideBefore = 500 * time.Millisecond
+
+// holdKey queues the start of a transaction about key: its end, and a lock of
+// the key until then. The server ends the transaction by itself before the
+// deadline of ctx, also if the provider cannot reach it, and closes the
+// connection. So a write that reaches the database late finds no transaction,
+// and a request answered 503 stores nothing afterwards.
+func holdKey(ctx context.Context, batch *pgx.Batch, key string) {
+	deadline, _ := ctx.Deadline() // that of working
+	left := max(time.Until(deadline)-decideBefore, time.Millisecond)
+	batch.Queue("SELECT set_config('transaction_timeout', $1, true)", strconv.FormatInt(left.Milliseconds(), 10))
+	batch.Queue("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", key)
 }
 
 // recordInvalid records a request that is no message. It does not count for the

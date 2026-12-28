@@ -211,8 +211,23 @@ func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no record of the key")
 		return
 	}
-	var a answer
-	err := p.pool.QueryRow(ctx, `
+	a, found, err := p.look(ctx, key)
+	switch {
+	case err != nil:
+		unavailable(w, err)
+	case !found:
+		writeError(w, http.StatusNotFound, "no record of the key")
+	default:
+		writeJSON(w, http.StatusOK, a)
+	}
+}
+
+// look reads and records what is known about a key, after any request for it
+// that is still undecided. It is one transaction.
+func (p *provider) look(ctx context.Context, key string) (a answer, found bool, err error) {
+	batch := &pgx.Batch{}
+	holdKey(ctx, batch, key)
+	batch.Queue(`
 		WITH found AS (
 			SELECT state, id, at, reason, channel FROM messages WHERE key = $1
 		), recorded AS (
@@ -220,15 +235,16 @@ func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 			SELECT clock_timestamp(), (SELECT channel FROM found), $1, false,
 				CASE WHEN EXISTS (SELECT FROM found) THEN 'found' ELSE 'not_found' END
 		)
-		SELECT state, id, at, reason FROM found`, key).Scan(&a.State, &a.ID, &a.At, &a.Reason)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		writeError(w, http.StatusNotFound, "no record of the key")
-	case err != nil:
-		unavailable(w, err)
-	default:
-		writeJSON(w, http.StatusOK, a)
-	}
+		SELECT state, id, at, reason FROM found`, key).QueryRow(func(row pgx.Row) error {
+		err := row.Scan(&a.State, &a.ID, &a.At, &a.Reason)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		found = err == nil
+		return err
+	})
+	err = p.pool.SendBatch(ctx, batch).Close()
+	return a, found, err
 }
 
 func unavailable(w http.ResponseWriter, err error) {
