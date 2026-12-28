@@ -31,6 +31,7 @@ const (
 	lostLook   = 500 * time.Millisecond  // until the next look for lost places
 	probeLimit = 2 * time.Second         // of the question whether the provider answers
 	settle     = 1100 * time.Millisecond // after its answer: what was on the way has arrived
+	fewCut     = 4                       // connections of a channel cut between two looks; 1% of the requests is 1 or 2
 
 	// After a stop, what is held has to end before compose kills, 20 s after it.
 	// No request begins later than beginGrace, and one waits db.RequestTime at
@@ -56,8 +57,8 @@ type Sender struct {
 
 // cutPlaces are the places of requests whose connection ended without an answer.
 // They are freed like lost ones, but need not be lost first. They count as late
-// only if the provider was away meanwhile: one that is ready and drops some
-// connections would slow its channel down for good.
+// only if the provider was away meanwhile or more than fewCut are cut at once: one
+// that is ready and drops some would slow its channel down for good.
 type cutPlaces struct {
 	mu   sync.Mutex
 	held []cutPlace
@@ -301,8 +302,12 @@ func (s *Sender) freeLost(ctx context.Context) {
 		if !sleep(ctx, settle) {
 			continue
 		}
+		cuts := map[string]int{}
 		for _, c := range ended {
-			if c.away {
+			cuts[c.channel]++
+		}
+		for _, c := range ended {
+			if c.away || cuts[c.channel] > fewCut {
 				lost[c.channel] = append(lost[c.channel], c.slot)
 			} else {
 				s.giveBack(ctx, c.channel, c.slot)
