@@ -15,6 +15,10 @@ const createLock = 7_316_004
 // Prepare makes the role and the database that own names, if they are missing,
 // with the rights of owner, and brings the database up to date.
 func Prepare(ctx context.Context, owner *pgx.ConnConfig, own *pgxpool.Config) error {
+	// Without the clock of the machine nothing could be judged.
+	if _, _, err := machineNow(); err != nil {
+		return err
+	}
 	if err := create(ctx, owner, own.ConnConfig.User, own.ConnConfig.Password, own.ConnConfig.Database); err != nil {
 		return fmt.Errorf("role and database of the provider: %w", err)
 	}

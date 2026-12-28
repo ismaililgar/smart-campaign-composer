@@ -24,6 +24,9 @@ type window struct {
 	// unknown counts the judgings that ended with an error: their message may
 	// have passed, after all those in committed.
 	unknown int
+	// The last judging of this process on the channel that succeeded: the id of
+	// its record, and a time of the machine after its commit.
+	lastID, lastSince int64
 }
 
 func newWindow() *window { return &window{turn: make(chan struct{}, 1)} }

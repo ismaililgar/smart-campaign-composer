@@ -46,6 +46,7 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	}
 
 	var j judgement
+	var id int64 // of the record of this request
 	w := p.windows[m.Channel]
 	if err := w.enter(ctx); err != nil {
 		return j, err
@@ -63,17 +64,39 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	if err := conn.SendBatch(ctx, first).Close(); err != nil {
 		return j, err
 	}
+	boot, since, err := machineNow()
+	if err != nil {
+		return j, err
+	}
 	batch := &pgx.Batch{}
 	batch.Queue("SELECT FROM channels WHERE name = $1 FOR UPDATE", m.Channel)
+	// The messages passed before are settled: each gets a time of the machine
+	// after its commit, as far as this process knows one. A record gets its id
+	// under the lock of the channel, which is held until its commit ends. So
+	// every record with an id up to that of the last judging of this process
+	// was committed, or never will be, when that one was: before lastSince was
+	// read. A record that another provider passed later has a higher id and is
+	// left, so that no time before its commit is put on it.
+	batch.Queue(`UPDATE requests SET settled = $3 WHERE channel = $1 AND passed AND settled IS NULL AND id <= $2`,
+		m.Channel, w.lastID, w.lastSince)
 	// A request passes only if the 100th before it passed more than 1 s ago, by
-	// the times in the database and by those of the window. The time is read
-	// when the statement runs: after the lock of the channel, and with the
-	// tables it writes to already open to it.
+	// three clocks:
+	//   - the times in the database, read when the statement runs: after the
+	//     lock of the channel, and with the tables it writes to already open;
+	//   - those of the window of this process;
+	//   - the times of the machine at which messages were settled, against one
+	//     read before the statement is sent. One that is not settled counts as
+	//     committed just now. A record of another boot, or machine, is not
+	//     judged this way.
 	batch.Queue(`
 		WITH judged AS MATERIALIZED (
 			SELECT t, coalesce((
 				SELECT at FROM requests WHERE channel = $1 AND passed ORDER BY at DESC OFFSET 99 LIMIT 1
-			) < t - interval '1 second', true) AND $10 AS passed
+			) < t - interval '1 second', true) AND $10 AND coalesce((
+				SELECT boot IS DISTINCT FROM $11 OR coalesce(settled < $12::bigint - 1000000000, false)
+				FROM requests WHERE channel = $1 AND passed
+				ORDER BY id DESC LIMIT 1 OFFSET 99
+			), true) AS passed
 			FROM (SELECT clock_timestamp() AS t) AS now
 		), stored AS (
 			INSERT INTO messages (key, channel, address, subject, body, state, reason, at)
@@ -81,24 +104,32 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 			ON CONFLICT (key) DO UPDATE SET key = messages.key
 			RETURNING state, id, at, reason, (channel, address, subject, body) = ($1, $3, $4, $5) AS same
 		), recorded AS (
-			INSERT INTO requests (at, channel, key, passed, outcome)
-			SELECT t, $1, $2, passed, CASE
+			INSERT INTO requests (at, channel, key, passed, boot, outcome)
+			SELECT t, $1, $2, passed, $11, CASE
 				WHEN NOT passed THEN 'over_limit'
 				WHEN NOT same THEN 'conflict'
 				WHEN state = 'refused' THEN 'refused'
 				ELSE $9 END
 			FROM judged LEFT JOIN stored ON true
+			RETURNING id
 		)
-		SELECT t, passed, coalesce(state, ''), coalesce(id, 0), at, coalesce(reason, ''), coalesce(same, false)
+		SELECT (SELECT id FROM recorded), t, passed, coalesce(state, ''), coalesce(id, 0), at, coalesce(reason, ''), coalesce(same, false)
 		FROM judged LEFT JOIN stored ON true`,
-		m.Channel, m.Key, m.Address, m.Subject, m.Body, state, reason, stores, answered, w.free()).
+		m.Channel, m.Key, m.Address, m.Subject, m.Body, state, reason, stores, answered, w.free(), boot, since).
 		QueryRow(func(row pgx.Row) error {
-			return row.Scan(&j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same)
+			return row.Scan(&id, &j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same)
 		})
 	batch.Queue("COMMIT")
 	// Close reads the results and reports the commit.
 	err = conn.SendBatch(ctx, batch).Close()
 	w.done(j.passed, err)
+	if err == nil {
+		// Without a reading the pair of an earlier judging stays, which is true
+		// as well.
+		if _, after, err := machineNow(); err == nil {
+			w.lastID, w.lastSince = id, after
+		}
+	}
 	return j, err
 }
 
