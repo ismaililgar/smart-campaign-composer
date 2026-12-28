@@ -52,6 +52,7 @@ type provider struct {
 	// forms of Retry-After.
 	refusals map[string]*atomic.Uint64
 	windows  map[string]*window
+	pending  *pending
 }
 
 // New returns the HTTP interface of the provider on the database of pool.
@@ -62,6 +63,7 @@ func New(pool *pgxpool.Pool, options Options) http.Handler {
 	p := &provider{pool: pool, options: options,
 		refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}},
 		windows:  map[string]*window{"sms": newWindow(), "email": newWindow()},
+		pending:  newPending(),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -113,8 +115,11 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, unusable.Error())
 		return
 	}
+	decided := p.pending.add(m.Key)
+	defer decided() // if the handler panics
 	outcome := p.options.Choose(m)
 	j, err := p.judge(ctx, m, outcome)
+	decided() // before the delay: the state is told during it
 	if err != nil {
 		unavailable(w, err)
 		return
@@ -215,6 +220,11 @@ func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no record of the key")
 		return
 	}
+	// No connection is held while waiting: the requests waited for may need it.
+	if err := p.pending.wait(ctx, key); err != nil {
+		unavailable(w, err)
+		return
+	}
 	a, found, err := p.look(ctx, key)
 	switch {
 	case err != nil:
@@ -227,7 +237,8 @@ func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 }
 
 // look reads and records what is known about a key, after any request for it
-// that is still undecided. It is one transaction.
+// that is still undecided in the database, of this process or another. It is one
+// transaction.
 func (p *provider) look(ctx context.Context, key string) (a answer, found bool, err error) {
 	batch := &pgx.Batch{}
 	holdKey(ctx, batch, key)

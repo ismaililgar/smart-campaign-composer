@@ -66,8 +66,9 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	batch := &pgx.Batch{}
 	batch.Queue("SELECT FROM channels WHERE name = $1 FOR UPDATE", m.Channel)
 	// A request passes only if the 100th before it passed more than 1 s ago, by
-	// the times in the database and by those of the window. The time is read when the statement runs: after the lock of the channel, and
-	// with the tables it writes to already open to it.
+	// the times in the database and by those of the window. The time is read
+	// when the statement runs: after the lock of the channel, and with the
+	// tables it writes to already open to it.
 	batch.Queue(`
 		WITH judged AS MATERIALIZED (
 			SELECT t, coalesce((
