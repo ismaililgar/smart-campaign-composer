@@ -50,9 +50,11 @@ func until(t *testing.T, deadline time.Time, what, method, url, body string, don
 // The name starts with TestLogin because it sets the password of the role of the
 // app.
 func TestLoginOfTheProcessSilentInAnApprovalDoesNotBlockTheOthers(t *testing.T) {
+	t.Parallel()
 	for _, then := range []string{"approve", "produce again", "channels"} {
 		t.Run(then, func(t *testing.T) {
-			dbtest.LockAppRole(t)
+			t.Parallel()
+			dbtest.ShareAppRole(t)
 			observer, direct := environment(t)
 			p, getenv := muted(t, direct) // its server side stays open until the end
 			silent, kill := childThrough(t, getenv)

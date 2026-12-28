@@ -30,11 +30,12 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
+CMD ["sh", "-c", "go vet ./... && go test -race -parallel 16 ./..."]
 
 FROM go-deps AS go-mutation
 COPY tools ./tools
-CMD ["sh", "-c", "go vet ./tools/... && go run ./tools/mutation"]
+RUN go vet ./tools/...
+ENTRYPOINT ["go", "run", "./tools/mutation"]
 
 FROM go-deps AS go-audit
 RUN go install golang.org/x/vuln/cmd/govulncheck@v1.11.0

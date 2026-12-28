@@ -53,8 +53,8 @@ func New(t *testing.T) *pgxpool.Pool {
 // appRoleLock is the advisory lock of the tests that share the role of the app.
 const appRoleLock = 7_316_002
 
-// LockAppRole lets one test at a time set the password of campaign_app or log in
-// with it: the role belongs to the whole server, and the test binaries of the
+// LockAppRole lets one test at a time, and none of ShareAppRole beside it, set the
+// password of campaign_app or log in with it: the role belongs to the whole server, and the test binaries of the
 // packages run at the same time. Call it first in the test, so that the lock is
 // released after every other cleanup.
 func LockAppRole(t *testing.T) {
@@ -68,6 +68,22 @@ func LockAppRole(t *testing.T) {
 	}
 	t.Cleanup(func() { conn.Close(ctx) }) // closing releases the lock
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", appRoleLock); err != nil {
+		t.Fatalf("lock the role of the app: %v", err)
+	}
+}
+
+// ShareAppRole is LockAppRole for tests that may run at the same time, because
+// they give campaign_app the same password: the one of environment in cmd/api.
+// They and the tests of LockAppRole wait for each other.
+func ShareAppRole(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect to test server: %v", err)
+	}
+	t.Cleanup(func() { conn.Close(ctx) })
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock_shared($1)", appRoleLock); err != nil {
 		t.Fatalf("lock the role of the app: %v", err)
 	}
 }

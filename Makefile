@@ -14,12 +14,16 @@ MUTATION_COMPOSE := docker compose -p campaign-composer-mutation -f compose.test
 
 .PHONY: test-mutation
 # Plants faults in a copy of the code and fails if the tests miss one. Its own
-# project name lets it run beside `make test`.
+# project name lets it run beside `make test`. PKG=internal/provider plants only
+# the faults of that package. caught.tsv keeps the test that caught each fault, so
+# that the next run starts with it; it is the only file the container can change.
 test-mutation:
 	@trap '$(MUTATION_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
 	trap 'exit 130' INT TERM; \
 	$(MUTATION_COMPOSE) build go-mutation && \
-	$(MUTATION_COMPOSE) run --rm go-mutation
+	$(MUTATION_COMPOSE) run --rm \
+		-v "$(CURDIR)/tools/mutation/caught.tsv:/caught.tsv" -e MUTATION_CAUGHT=/caught.tsv \
+		go-mutation $(PKG)
 
 AUDIT_COMPOSE := docker compose -p campaign-composer-audit -f compose.test.yaml --profile audit
 

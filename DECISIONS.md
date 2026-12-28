@@ -358,6 +358,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Planted faults and a blind check in the review of every ticket
 
+- **Narrowed on 2026-12-28:** Only for sending, the limit, permission and the safety of the LLM; see "Shorter tickets: fewer runs, less added on the way". What follows is the decision as it was.
 - **Choice:** Every ticket that changes behavior is reviewed with faults planted by the main session and with tests by an agent that sees neither code nor tests. Which ticket gets which check: `CLAUDE.md`, "Agent review".
 - **Why:** In ticket 03 they found different things. 32 planted faults showed 5 gaps in the tests, while the code was right. The blind check (49 tests, about 6 minutes, 122,000 tokens) found a bug in the mock and an unclear requirement; its tests caught 3 of those 5 faults.
 - **Alternative:** Two agents from the start in every ticket: a clean view too, but more coordination, and not measured yet. It stays where a fault is expensive.
@@ -427,6 +428,11 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternatives:** A one-time trial: the gaps come back as fields are added. A ready-made tool: it changes Go operators but does not produce faults in SQL text or in the field-operator table.
 - **Growth:** The list grows in the tickets where a fault is expensive: 05, 10, 12 and 15. In tickets about screens and text the cost outweighs the benefit.
 - **Cost:** The list is updated as the code changes. It runs separately so as not to slow `make test` down.
+- **Known test first (2026-12-28):** `tools/mutation/caught.tsv` names the test that caught each fault. It runs first, all tests of the package only if it passes, so "not caught" is never said on its word. Each known test is first tried alone on the unmodified code; one that fails there is reported and not used. The file is committed, so the names outlive the container.
+- **A catch is a test that fails twice on the same fault (2026-12-28):** A test that fails by chance does not count. If it passes the second time, the other tests run; if none of them catches the fault, the command fails with `CAUGHT ONLY SOMETIMES` and the name of the test. Tried with a made-up test that fails every other time: not counted in two cases, and in a third the test that really catches the fault was found.
+- **Why twice:** A test of 09 failed on correct code in 5 of 56 runs, and each time could count as a catch. Twice in a row is about 0.8%, if the runs do not depend on each other. Alternative: more runs on the correct code; to see such a test there with 95% certainty takes about 32 runs of each.
+- **Limitation of a catch:** A test that fails because the machine is slow can fail twice. The list therefore does not run beside heavy work.
+- **User steered:** The AI presented the tool with the chance failure as a known limit. The user asked for a proposal and chose to have it built before the merge, past the 45 minutes of the session.
 - **User steered:** The user said that the tests must not be tailored to a single brief, asked for mutation tests by field and operator, and decided to make them permanent. The AI proposed the separate command.
 
 ## Segment fields: a condition our data can answer is supported
@@ -609,3 +615,20 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Why:** Two briefs that share memory could give one the audience of the other. The detector needs a C compiler; this official image of the same Go version has one, so no package is added. A race planted on purpose is found.
 - **Alternative:** `gcc` and `musl-dev` on the alpine image: works too (tried), but installs two packages whose versions are not pinned. A separate command: it would be forgotten.
 - **Limitation:** It finds only races that a test runs into. `make test-mutation` runs without it.
+
+## Shorter tickets: fewer runs, less added on the way
+
+- **Choice:** The mutation list runs for the changed package before the review and as a whole once before the presentation. Work stops at 130% of the estimate, and a hook reminds of it. After the approval of the scope only what protects a critical outcome is added. Disturbances are tried in one round before the code. Planted faults by hand and the blind check stay where a fault is expensive. The slow tests of `cmd/api` run side by side. The rules: `CLAUDE.md`.
+- **Why:** Ticket 09 was estimated at 1 h and took about 7 h 20 min; the user was told of the overrun after 3 h 25 min instead of 1 h 20 min.
+- **Alternatives:** The mutation list after each behavior, only for the changed package: measured, it saves 18%. Only the entries of the changed files: it would have shown a test of 09 that lost its force only by luck.
+- **Price:** A test that lost its force is seen some commits later. Small faults on screens may be missed.
+- **Limitation:** Much of the time of 09 went into finding its holes one after another, which only the round of prototypes addresses. The hook counts from the first call on the ticket branch and a pause as at most 15 minutes.
+- **User steered:** The user asked why the work takes so long, had it measured, and asked how not to lose so much time again. The AI proposed these points, the user approved them.
+
+## Independent work runs side by side
+
+- **Choice:** Every session and subagent runs independent work at the same time, each run with its own copy and compose project, as long as the machine has room and the result does not depend on the load. The rule: `CLAUDE.md`, "Use the machine".
+- **Tried on 2026-12-28:** With 8 processors, the tests of `cmd/api` ran twice at the same time, each on its own PostgreSQL and beside the mutation list: 51 passes in each, 43 s and 42 s, against 38 s in `make test`.
+- **Alternative:** One thing after another: no risk from load, but most of the time is spent waiting.
+- **Limitation:** Tests that depend on time can fail from load alone: three tests of the limit fail on a database held to 0.4 CPU. So they, the measurements and the mutation list get the machine without other heavy work. The room to keep free is an estimate, not measured.
+- **User steered:** The user asked to turn the use of the processors and of parallel runs into knowledge for all main sessions and subagents, with no holding back on resources wherever it brings no risk. The AI wrote the rule and its exceptions.

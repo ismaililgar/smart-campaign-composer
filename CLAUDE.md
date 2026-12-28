@@ -11,7 +11,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 | `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
 | `make test` | Vue type check and tests, `go vet`, Go tests with the race detector (and a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
 | `make audit` | `govulncheck` for the Go packages and `npm audit` (from "high" up) for the npm packages. Needs the network, so it is not part of `make test`. |
-| `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
+| `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. `make test-mutation PKG=internal/provider` plants only the faults of that package. For each fault the test that caught it last time runs first (`tools/mutation/caught.tsv`, written by the run and committed); "not caught" is said only after all tests of the package. A test counts as a catch only if it fails twice on the fault; `CAUGHT ONLY SOMETIMES` names one that did not. |
 
 Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET` and `POST /api/campaigns`, `GET /api/campaigns/{id}`, `GET /api/campaigns/{id}/recipients`, `POST /api/campaigns/{id}/segment` (try again), `POST /api/campaigns/{id}/content`, `PUT /api/campaigns/{id}/channels`, `GET` and `POST /api/campaigns/{id}/approval`. `mock-provider`, inside compose only: `POST /messages`, `GET /messages/{key}`, `/healthz`, `/readyz`.
 
@@ -48,7 +48,7 @@ compose.test.yaml   only `make test`, `make test-mutation` and `make audit`
 - An npm version is at least 7 days old when it is taken, and no install script runs (`web/.npmrc`). The same age is the rule for Go modules.
 - Money is kept as `bigint` hundredths of a lira. Comments and documents call them cents; identifiers use `kurus`.
 - The fingerprint of the seed output is pinned in `internal/seed/fingerprint_test.go`: the value is updated only when the data is changed on purpose, with the user's approval and in the `test:` commit before the generator (see TDD).
-- Database tests open their own empty database with `dbtest.New`; without a server they fail instead of being skipped. A test that logs in as `campaign_app` or changes its password is named `TestLogin...`: the role belongs to the whole server, so `make test-mutation` leaves it out.
+- Database tests open their own empty database with `dbtest.New`; without a server they fail instead of being skipped. A test that logs in as `campaign_app` or changes its password is named `TestLogin...`: the role belongs to the whole server, so `make test-mutation` leaves it out. It calls `dbtest.LockAppRole` first, or `dbtest.ShareAppRole` if it uses the password of `environment` in `cmd/api` and may run beside others that do.
 
 ## Agent skills
 
@@ -78,10 +78,11 @@ The main session manages, a subagent writes the code, the user approves every ti
 3. **Implementation:** The subagent reads the ticket, its design note if there is one, `DECISIONS.md`, `GLOSSARY.md` and the related ADRs; it works with the `tdd` skill under the TDD rule below and commits as described under "Commits". When something is not answered in the documents, changes behavior or requires leaving the design note, it does not guess; it stops and asks. At the end it reports the decisions it made, what it is unsure of, the test output and the test report (see "Test report").
    - In 04, 05, 10 and 12 two subagents work, each started with a clean context: one writes the tests of a behavior from the approved scope and the design note, if there is one, without seeing an implementation; the other writes the code and may not change the tests. If they disagree on what the requirement means, the main session takes it to the user.
 4. **Agent review:** The main session does not trust the report: it reads the whole diff itself, runs `make test` itself, checks the acceptance criteria one by one and verifies the TDD order from the commit history. It has the problems it finds fixed before going to the user. A ticket that does not cover its scope is not presented.
-   - **Planted faults:** In every ticket but 20 the main session plants faults of its own where `make test-mutation` does not reach: order of work, limits, rights, what the parts hand to each other, screens. In 16, 19 and the eval of 06 it checks that those tests notice them. A fault that goes uncaught gets a test.
-   - **Blind check:** In every ticket but 16, 19 and 20, once the code is finished, a subagent with a clean context (Sonnet 5.6) writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither the code nor the existing tests, and its tests run in a copy outside the repository. The main session reproduces each failure: a bug is fixed test first, an unclear requirement goes to the user. Only tests that protect something new enter the repository.
+   - **Where:** Planted faults and the blind check are only for sending, the limit, permission and the safety of the LLM: 10, 12, 16 and the parts of 04 and 06 that touch them. Elsewhere the tests come first and there is one review. The price: small faults on screens may be missed.
+   - **Planted faults:** There the main session plants faults of its own where `make test-mutation` does not reach: order of work, limits, rights, what the parts hand to each other, screens. In 16 and the eval of 06 it checks that those tests notice them. A fault that goes uncaught gets a test.
+   - **Blind check:** There, except in 16, which is itself a test, once the code is finished, a subagent with a clean context (Sonnet 5.6) writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither the code nor the existing tests, and its tests run in a copy outside the repository. The main session reproduces each failure: a bug is fixed test first, an unclear requirement goes to the user. Only tests that protect something new enter the repository.
    - In 20 a subagent with a clean context installs and tries the project with the README alone.
-   - The review record says what each of the two checks found and what it cost.
+   - The review record says what each of the two checks found and what it cost, where they were made.
 5. **Presentation:** In this order:
    1. The test report, "Not covered" included (see "Test report"). "The tests pass" is not a presentation.
    2. If the ticket touches one of the five critical outcomes (see "Outcomes, and a look from outside"): the lines the user should read closely, as `file:line`, each with what goes wrong if it is wrong.
@@ -112,7 +113,23 @@ The main session manages, a subagent writes the code, the user approves every ti
 
 To keep the context small, subagent reports are short; long output goes to a file and only the needed lines are read. This does not change the rule of reading the whole diff.
 
-**Time:** Every ticket file has an estimate and gets the actual time when it is closed. Once a ticket has taken 30% more than its estimate, the main session tells the user at once, with a proposal of what to cut; it does not wait for the end.
+**Time:** Every ticket file has an estimate and gets the actual time when it is closed. At 130% of the estimate the work stops, and the user gets what is left with a proposal of what to cut; it does not wait for the end. `.claude/hooks/ticket-time.sh` reminds of it: it counts the work on a branch `ticket/NN`, a pause for at most 15 minutes, against the estimate in the ticket file. The time before the branch exists is not counted. Its test: `.claude/hooks/ticket-time.test.sh`.
+
+**Scope after its approval:** Nothing is added that does not protect one of the five critical outcomes; it becomes a ticket of its own. A proposal of more scope names its time.
+
+**Session of the process:** At most 45 minutes. What does not fit is left.
+
+### Use the machine: run side by side what can be
+
+It holds for every main session and subagent, and every prompt for a subagent names this section. The machine is there to be used: what does not depend on each other runs at the same time, without asking.
+
+- **Side by side by default:** reading and searching, builds, type checks, tests of different packages, trials and prototypes, repeated runs that look for chance failures, the `Red-Test` commits in their copies. Independent commands go into one call; a long run goes to the background, and work that puts no load on the machine (documents, review, the next script) goes on beside it.
+- **Each run on its own:** a copy of the code outside the repository if files change, and a compose project name of its own (`docker compose -p <name> -f compose.test.yaml`), which brings its own PostgreSQL. Two runs under one name remove each other's containers. Each removes only what it made.
+- **Look before adding load:** `docker stats --no-stream` against the processors and memory of Docker (`docker info`; 8 and 7.7 GiB on 2026-12-28). 100% is one processor. More is added while about two processors and 2 GiB stay free. Waiting tests need little: `cmd/api` waits most of its time.
+- **In the code:** a new test that shares nothing calls `t.Parallel()`. One that shares the role of the app follows the rule of `dbtest` above.
+- **Not beside other load:** measurements of time, tests of the limit of 100 a second, and the mutation list next to anything heavy, because a test that fails from load counts there as a catch. `make test` may run beside it only if no time is being measured and the machine has room.
+- **Never side by side:** two tickets, the steps of TDD that build on each other, two writers in one working tree or git index, anything on the development database.
+- **A failure under load** is run again alone before it is called a bug or chance. It is reported either way, with both results.
 
 ### Outcomes, and a look from outside
 
@@ -125,6 +142,7 @@ What must never happen is written as an outcome for people, not as the mechanism
 5. **Wrong people:** Nobody outside the audience the marketer approved gets the message, and no brief gets the conditions, text or people of another.
 
 - **Look from outside, before the test scope:** A subagent with a clean context (Sonnet 5.6) gets only `docs/case.md` without the user's notes, two or three sentences on what the ticket builds, and the five outcomes plus "the marketer sees something untrue, loses work or pays for something needless". It gets none of our decisions, scope, design or code. It asks of every action that changes something: twice in a row, at the same time, the answer lost and done again, from another tab, cut off in the middle, on stale data. It follows each path across tickets to the person who gets the message and answers with at most 12 paths.
+- **One round of prototypes, before the code:** Two processes, a clock that jumps, a slow commit and a process that dies are tried with a short prototype, all in one round.
 - **Every path is settled in the ticket file**, under `## Paths`: a row of the test scope, or the line of code or constraint that closes it, or a question to the user.
 - **A gap is tested, not offered for acceptance.** A case without a test that can lead to a critical outcome gets its test before the presentation; it is never proposed as a known limit. Any other gap reaches the user only after a test was tried, with what stood in the way and what it would cost. "Rare" and "something similar is tested" are no reasons. Gaps are ordered by what the person who gets the message would experience, not by how likely they are.
 - **A label needs an experiment.** Until a case has been run, it is called `UNTRIED: possible hole`, never a limit, a gap, an edge case, rare or low. Four things follow:
@@ -176,7 +194,12 @@ It holds for every session and subagent throughout development. Only the user de
 
 `.githooks/commit-msg` enforces the commit order of 2-4, the ticket branches (see "Commits") and, at the merge, `ticket-check`; `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it and from rewriting the history. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
 
-**Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 05, 10, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
+**Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 05, 10, 12 and 15, also extend the mutation list; the ticket is not presented to the user while any fault goes uncaught.
+
+**When the mutation list runs:** Not after each behavior.
+
+- The list of the changed package (`PKG=`) once, when all behaviors are done, before the review.
+- The whole list once, after every decision is closed, before the presentation, which names the commit it ran on. If anything but documents and `caught.tsv` changes afterwards, it runs again.
 
 ### Recording decisions and changes of direction
 

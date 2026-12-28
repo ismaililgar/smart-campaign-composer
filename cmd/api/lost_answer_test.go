@@ -94,9 +94,11 @@ func stored(t *testing.T, observer *pgxpool.Pool, attempt int, state string) (id
 }
 
 func TestLoginOfTheProcessThatLosesTheAnswerToABrief(t *testing.T) {
+	t.Parallel()
 	for name, cut := range answers {
 		t.Run(name, func(t *testing.T) {
-			dbtest.LockAppRole(t)
+			t.Parallel()
+			dbtest.ShareAppRole(t)
 			observer, direct := environment(t)
 			p, getenv := proxied(t, direct)
 			var asked atomic.Int32
@@ -139,9 +141,11 @@ func (f failsFirst) Respond(ctx context.Context, r llm.Request) (llm.Response, e
 }
 
 func TestLoginOfTheProcessThatLosesTheAnswerToTryAgain(t *testing.T) {
+	t.Parallel()
 	for name, cut := range answers {
 		t.Run(name, func(t *testing.T) {
-			dbtest.LockAppRole(t)
+			t.Parallel()
+			dbtest.ShareAppRole(t)
 			observer, direct := environment(t)
 			p, getenv := proxied(t, direct)
 			var asked atomic.Int32

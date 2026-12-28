@@ -1,5 +1,6 @@
 # Used by `make test`, `make test-mutation` and `make audit`. No published ports
-# and no volumes: it cannot touch the development database.
+# and no volumes: it cannot touch the development database. `make test-mutation`
+# mounts one file, tools/mutation/caught.tsv.
 services:
   postgres:
     image: postgres:17.12-alpine
