@@ -38,7 +38,8 @@ func run(ctx context.Context, getenv func(string) string) error {
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
-	defer pool.Close()
+	// The pool is left to the end of the process: closing it waits for
+	// connections to a database that has gone silent, and a stop has to end.
 
 	log.Print("sending")
 	sending.New(db.NewQueue(pool), s.providerURL, sending.Options{}).Run(ctx)
