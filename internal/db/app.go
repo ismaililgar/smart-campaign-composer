@@ -48,21 +48,34 @@ func ParseURL(url string) (*pgxpool.Config, error) {
 // AppConfig returns the configuration of the pool that serves requests. url must
 // name the role of the app, which has only the rights the app needs.
 func AppConfig(url string) (*pgxpool.Config, error) {
+	// If the network goes silent inside a transaction, the server keeps it, and
+	// its locks, unless it ends it. Between two statements the app only works on
+	// what it has read, far less than this.
+	return roleConfig(url, "campaign_app", "10s")
+}
+
+// WorkerConfig is AppConfig for the worker.
+func WorkerConfig(url string) (*pgxpool.Config, error) {
+	// A worker holds locks that others wait for, and does nothing between two
+	// statements of a transaction.
+	return roleConfig(url, "campaign_worker", "1s")
+}
+
+// roleConfig is the configuration of a pool that logs in as role. idle is how
+// long the server leaves a transaction waiting for its next statement.
+func roleConfig(url, role, idle string) (*pgxpool.Config, error) {
 	config, err := ParseURL(url)
 	if err != nil {
 		return nil, err
 	}
-	if config.ConnConfig.User != "campaign_app" {
-		return nil, errors.New("the user must be campaign_app")
+	if config.ConnConfig.User != role {
+		return nil, errors.New("the user must be " + role)
 	}
 	// Compiling a heavy rule just in time takes longer than it saves.
 	config.ConnConfig.RuntimeParams["jit"] = "off"
 	// The server ends a statement itself if the limit of the app, 5 s for a
 	// count, is not enough.
 	config.ConnConfig.RuntimeParams["statement_timeout"] = "6s"
-	// If the network goes silent inside a transaction, the server keeps it, and
-	// its locks, unless it ends it. Between two statements the app only works on
-	// what it has read, far less than this.
-	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "10s"
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = idle
 	return config, nil
 }

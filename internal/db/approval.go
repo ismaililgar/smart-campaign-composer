@@ -260,6 +260,18 @@ func (s *Store) Approve(ctx context.Context, id int64, a Approval, now time.Time
 		return Receipt{}, ErrNoText
 	}
 
+	// The workers send every message of an approved campaign, so only those
+	// queued here may be there. The lock on the campaign has waited for any that
+	// was being added.
+	var queuedBefore bool
+	err = tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM messages WHERE campaign_id = $1)", id).Scan(&queuedBefore)
+	switch {
+	case err != nil:
+		return Receipt{}, fmt.Errorf("approve campaign %d: %w", id, err)
+	case queuedBefore:
+		return Receipt{}, fmt.Errorf("approve campaign %d: it has messages already", id)
+	}
+
 	// Before the messages are written: the database refuses a text over a limit.
 	_, tooLong, err := measure(ctx, tx, c, now)
 	if err != nil {

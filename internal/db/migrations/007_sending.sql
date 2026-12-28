@@ -36,6 +36,10 @@ CREATE TABLE send_slots (
 );
 INSERT INTO send_slots (channel) VALUES ('sms'), ('email');
 
+-- The app queues the content of a message; where it stands is not for it to say.
+REVOKE INSERT ON messages FROM campaign_app;
+GRANT INSERT (campaign_id, person_id, channel, address, subject, body) ON messages TO campaign_app;
+
 -- The following hold for the owner of the tables as well.
 
 -- All of a message but its place in the queue is what was approved.
