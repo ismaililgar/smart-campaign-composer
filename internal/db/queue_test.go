@@ -494,3 +494,26 @@ func TestALeaseALittleFurtherAheadThan60SecondsIsNotTaken(t *testing.T) {
 			got[0].ID, got[0].Attempt, record(t, f.pool, m.ID))
 	}
 }
+
+// Row 8. Pinning: after a result that is not final the message and its lease stay
+// as they were, so only the record of the attempt says that it has its result.
+func TestASecondResultOfAnAttemptThatIsNotFinalIsNotWritten(t *testing.T) {
+	t.Parallel()
+	f, q := queued(t, 1)
+	m := takeOne(t, q)
+	if !finish(t, q, m, db.Result{Outcome: "unknown", Reason: "timeout", SentAgo: time.Second}) {
+		t.Fatal("not written")
+	}
+	before := record(t, f.pool, m.ID)
+	for name, r := range map[string]db.Result{
+		"another that is not final": {Outcome: "rate_limited", Reason: "429"},
+		"a final one":               {State: "sent", Outcome: "accepted"},
+	} {
+		if finish(t, q, m, r) {
+			t.Errorf("%s: written", name)
+		}
+		if after := record(t, f.pool, m.ID); after != before {
+			t.Errorf("%s: changed to %s, was %s", name, after, before)
+		}
+	}
+}
