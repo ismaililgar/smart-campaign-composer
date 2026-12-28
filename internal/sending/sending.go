@@ -55,8 +55,9 @@ type Sender struct {
 }
 
 // cutPlaces are the places of requests whose connection ended without an answer.
-// They are freed like lost ones, but at once and without counting as late: a
-// provider that drops some connections would slow its channel down for good.
+// They are freed like lost ones, but need not be lost first. They count as late
+// only if the provider was away meanwhile: one that is ready and drops some
+// connections would slow its channel down for good.
 type cutPlaces struct {
 	mu   sync.Mutex
 	held []cutPlace
@@ -65,12 +66,13 @@ type cutPlaces struct {
 type cutPlace struct {
 	channel string
 	slot    db.Slot
+	away    bool // a question to the provider failed since
 }
 
 func (c *cutPlaces) add(channel string, slot db.Slot) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.held = append(c.held, cutPlace{channel, slot})
+	c.held = append(c.held, cutPlace{channel: channel, slot: slot})
 }
 
 // all returns what was added so far.
@@ -78,6 +80,15 @@ func (c *cutPlaces) all() []cutPlace {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return slices.Clone(c.held)
+}
+
+// providerAway marks all that were added so far.
+func (c *cutPlaces) providerAway() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.held {
+		c.held[i].away = true
+	}
 }
 
 // drop forgets the first n.
@@ -280,11 +291,22 @@ func (s *Sender) freeLost(ctx context.Context) {
 			}
 		}
 		ended := s.cut.all()
-		if len(lost)+len(ended) == 0 || !s.providerAnswers(ctx, probe) || !sleep(ctx, settle) {
+		if len(lost)+len(ended) == 0 {
+			continue
+		}
+		if !s.providerAnswers(ctx, probe) {
+			s.cut.providerAway()
+			continue
+		}
+		if !sleep(ctx, settle) {
 			continue
 		}
 		for _, c := range ended {
-			s.giveBack(ctx, c.channel, c.slot)
+			if c.away {
+				lost[c.channel] = append(lost[c.channel], c.slot)
+			} else {
+				s.giveBack(ctx, c.channel, c.slot)
+			}
 		}
 		s.cut.drop(len(ended))
 		for channel, places := range lost {
