@@ -4,13 +4,13 @@
 
 **Blocked by:** 05 (Content and approval), 09 (so that branches do not run beside each other)
 
-**Status:** ready-for-agent; before 10, decided by the user on 2026-12-28
+**Status:** done (approved by the user on 2026-12-28)
 
-**Estimate:** 40 min, 10 of them the user. **Actual:** -
+**Estimate:** 40 min, 10 of them the user. **Actual:** about 45 min
 
-- [ ] A number without a unit in the text, in digits, whose only source in the brief is a word without a unit, gives a warning that names it
-- [ ] What the text may hold stays as it is: "iki halı" and "2 halı" are accepted; with %, TL or a unit nothing changes
-- [ ] No warning if the brief has the number in digits as well
+- [x] A number without a unit in the text, in digits, whose only source in the brief is a word without a unit, gives a warning that names it
+- [x] What the text may hold stays as it is: "iki halı" and "2 halı" are accepted; with %, TL or a unit nothing changes
+- [x] No warning if the brief has the number in digits as well
 
 ## Trial of the draft
 
@@ -72,10 +72,84 @@ From the look from outside (2026-12-28, Sonnet 5.6, 52,000 tokens, 24 s), in its
 
 The mutation list gets a fault for each condition.
 
+**Added after the approval** (user, 2026-12-28):
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| **B3. A ₺ or % belongs to one number** | | | |
+| 12 | "Son fiyat 500₺ 3 gün geçerli" and "3 TL"; "500₺ altı ürünler" and "6 TL"; "20% altı ürünler" and "%6" | Refused | Hole from 05, found in 23 |
+| 13 | The amount itself in every spelling, "3 gün", lists such as "₺500 ₺300" | Accepted as before | Criterion 2 |
+| 14 | "İlk 100 ₺50 kazanır" and "50 TL"; and "100 TL". "20% 3 gün" and "%20"; and "%3" | Accepted; refused. Accepted; refused | Side effect of the fix, found in review |
+
 ## Matrix
 
 The ticket adds no endpoint and no statement that writes; the warning is computed at every read.
 
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
-| Show the warning: `GET /api/campaigns/{id}` | row 9 | none: a pure function of the stored text and brief, nothing is written | none: the next read computes it again | none: text and warnings are in one answer | none: text, brief and rule are read in one row before it | none: nothing is kept in memory | none: no time is used | to be filled in review: approval of an old version | to be filled in review: a brief and text of the greatest length |
+| Show the warning: `GET /api/campaigns/{id}` | TestLoginOfTheProcessWarningAboutAWordNumberAtEveryRead | none: a pure function of the stored text and brief, nothing is written | none: the next read computes it again | none: text and warnings are in one answer | none: text, brief and rule are read in one row before it | none: nothing is kept in memory | none: no time is used | TestAnApprovalOfAnOldVersionIsRefused | TestATextOfManyNumbersIsCheckedInTime |
+
+## Test report
+
+On the last commit of code, 6cddf58: the web tests and the Go tests of `make test`, run side by side as two projects, pass (129 web tests, 11 Go packages); `make test-mutation`: 504 of 504 caught. Files without a folder are in `internal/content`.
+
+**Not covered**
+
+| Case | What the marketer and the person who gets the message would experience | Tried |
+|---|---|---|
+| A word that is no number before the same next word: "servise bin kampanyasını" and "1000 kampanya", "Müşteri yedi ürün" and "7 ürün", "kırk yılda bir" and "40 yılda bir" | No warning; a person may get a number the brief does not mean. The price of variant D, approved | Accepted, 0 warnings |
+| The number also stands in the brief in digits: "500 TL altı sepetler, son 6 ayda" and "6 ürün" | The same. Criterion 3, approved | Accepted, 0 warnings |
+| "500 liranın altı saat" and "6 saat" | The same: "liranın" is not read as an amount | Accepted, 0 warnings |
+| The text says it in words: "500 TL altı saat" and "altı saat sürecek" | A duration nobody gave. Row 11, approved | Accepted, 0 warnings |
+| "altı yedi ürün" and "13 ürün" | A number that is not in the brief; from 05 | Accepted, 0 warnings |
+| A sign between two spaces, or before a number in words: "20 % 3 gün" and "%3", "100 ₺ 50" or "100 ₺ elli" and "100 TL", "100 % elli" and "%100" | A percentage or an amount the brief may not mean; from 05 | Accepted, 0 warnings |
+| "500₺300" and "300 TL" | A right amount is refused: a second call, at worst an error | Refused |
+| A removed link between the word and the next one: "iki shop.com halı" and "2 halı" | No warning about a word that a link separates; harmless here, "iki" is a number | Accepted, no warning about the number |
+
+**Closed elsewhere:** the marketer may approve without reading a warning (decided: it only warns). The screen shows every warning the API sends (`web/src/views/CampaignContent.test.ts:312`); nothing in `web/` changed.
+
+**Covered**
+
+Known by: red = seen failing by assertion before the code; fault = planted fault (mutation list, or by hand in a copy).
+
+| Test (file:line) | Case and expected result | Fault that breaks it | Criterion / row | Known by |
+|---|---|---|---|---|
+| word_numbers_test.go:42 TestANumberThatOnlyAWordGivesIsWarnedAbout | altı, yüz, kırk, bin, yedi meaning something else; 3 letters in common; no next word: one warning with number and word | no next word is the same word; three letters are a same word | C1 / 1 | red, fault |
+| word_numbers_test.go:61 ...InEveryFieldThatIsOn | sms, subject, body; a channel off gets none | (field loop is the existing one) | C1 / 2 | red |
+| word_numbers_test.go:83 ...InCapitalsWithAnEndingAndWithAPoint | ALTI, YÜZ, 100'lük, 1.000 warn; word as the brief writes it | (value and case are the existing reader) | paths 6, 8 / 3 | red |
+| word_numbers_test.go:95 TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord | "500 TL altı ürünleri"/"6 ürün", "yüz kremi"/"100 krem" warn | yüz is like any word | Q1 / 4 | red, fault |
+| word_numbers_test.go:105 TestAWordNumberBeforeTheSameWordIsNotWarnedAbout | all 19 other number words with a same next word, prefix, four letters, "üç al": none; "bir" stays refused | every next word is another one; a beginning / four letters are no same word; bir is a number | C2 / 5 | passes from start; fault |
+| word_numbers_test.go:136 ...InDigitsOrWithAUnitIsNotWarnedAbout | brief also has digits, or the word has a unit: none; only %6 or 6 TL: warning | one doubtful source is enough; digits of the brief are doubtful; a word with a unit is doubtful | C3, Q3 / 6 | warning part red; rest fault |
+| word_numbers_test.go:157 TestATextWithAKindOrInWordsIsAsBefore | %, TL, unit refused as before; words accepted; no word warning | any kind is allowed (by hand) | C2 / 7 | passes from start; fault |
+| word_numbers_test.go:172 ...StandsTwiceIsWarnedAboutOnce | one warning | (existing dedupe) | 1 | red |
+| many_numbers_test.go:12 TestATextOfManyNumbersIsCheckedInTime | greatest brief and texts, 4 shapes, under 2 s | brief read again for every number (by hand) | time | passes from start; fault |
+| httpapi/word_warning_test.go:9 | the exact Turkish sentence | (sentence) | path 10 / 8 | red |
+| cmd/api/word_warning_test.go:15 | text put into the database, read twice: same warning | (wiring) | path 2 / 9 | red |
+| under_amount_test.go:12 TestAltiRightAfterAnAmountInLira... | 7 amounts (500₺ included) x 7 units, "6 <unit>" and "6 ürün"; before iki, yüz, bin: warning | after an amount altı may be a number; the word is named with its kind | Q2 / 10 | red, fault |
+| under_amount_test.go:32 TestAltiThatDoesNotStandRightAfter... | something between, not lira, not first word altı, text in words, digits in brief, % / TL text: none | altı anywhere after an amount; any word after an amount; altı after any number; number in words of a text / percentage / amount warned | Q2 / 11 | passes from start; fault |
+| single_word_test.go:6 TestALongerNumber... | "yüz on", "altı yüz" with same next word: none | a longer number counts as alone | 4 | passes from start; fault |
+| single_word_test.go:12 TestPunctuationAfterBothNumbers... | "yedi," and "7,": warning | punctuation is a next word | 1 | passes from start; fault |
+| single_word_test.go:17 TestAltiAloneAwayFromAnAmount... | "altı halı"/"6 halı": warning | altı is like any word | 4 | passes from start; fault |
+| sign_once_test.go:7 TestASignOfTheNumberBeforeIsNotReadAgain | "500₺ 3 gün" gives no "3 TL"; "500₺ altı" and "500 ₺ altı" give no "6 TL"; "20% altı" gives no "%6": refused | a % / lira sign of the number before is read again; a sign that ends a number is free; the number before takes no sign with it | user, ₺ fix | red, fault |
+| sign_once_test.go:22 TestASignStillBelongsToItsOwnNumber | the amount in each spelling, "3 gün", "₺500 ₺300", "%20 %30", "%20 indirim": accepted | a % / lira sign right after a number is lost; a lira sign before a number is not read | user, ₺ fix | "3 gün" red; rest passes from start, fault |
+| sign_touch_test.go:6 TestASignGoesWithTheNumberItTouches | "100 ₺50": 50 TL, ₺50, 100 accepted, 100 TL refused; "20% 3 gün": %20, 3 gün accepted, %3 refused | a sign always belongs to the number before; a sign that touches the next number stays before; a number takes every % / lira sign after it | user, sign rule | red, fault |
+| sign_touch_test.go:23 TestASignBetweenTwoSpacesAndSignsThatTouch... | spaced ₺ stays, spaced % goes on; touching signs and lists as before | a spaced percent sign stays before; a spaced lira sign goes on; a sign that touches the number before may leave it | user, sign rule | passes from start; fault |
+
+## Comments
+
+- **2026-12-28, found by the subagent while building B2:** "500₺ altı" was read as "₺6". The main session found on trying it that it is wider and has nothing to do with number words: with "Son fiyat 500₺ 3 gün geçerli" the SMS "3 TL" was accepted without a warning. The ticket says that what a text may hold stays as it is, so the user was asked; the user approved the fix in this ticket, tried in a copy before (of the 220 honest texts 5 are refused, as before).
+- **2026-12-28, test changed with the approval of the user:** the test of B2 expected the warning to name "6" for "6 saat"; it names the number with its unit, as the other warnings do.
+- **2026-12-28, found by the subagent, closed in review:** the first fix of ₺ gave the sign to the number before even where it touches the next one, so with "İlk 100 ₺50 kazanır" the right "50 TL" was refused, which 05 had accepted. The main session had proposed that fix as tried; its trial had no such case. Now a sign goes with the number it touches (577e23b); that also closes "20% 3 gün" and "%3", which the user had been told would stay open.
+- **Review by the main session:** whole diff read; the four red commits run in copies, each fails by assertion (also the tests of the API and of the process at bafcd4a); all rows under "Not covered" run on the last code. The look from outside cost 52,000 tokens and 24 s; it named nothing beyond the trial that led to a change.
+- **2026-12-28, user, on the presentation:** no more effort on wordings that get no warning; what the LLM understood is shown to the approver as it was understood, no reading of intentions. The rows under "Not covered" stay as known limits (`DECISIONS.md`).
+- **2026-12-28, user, before the merge:** asked how far numbers in the texts of the real Claude can be foreseen without having seen it at work, whether it is not better to deepen these tests after Claude is connected, and pointed to the scope. The AI agreed: the 220 texts were written by agents, not in the app. Approved by the user: 23 ends as it is, and 06 gets the criterion "In the eval, the numbers of real texts that are refused or warned about are counted, right and wrong; the text checks change only for a case seen there".
+- **2026-12-28, user, with the approval:** the mock will be improved as well once the real Claude is in use (for the way, see the note on recordings in `04-clarification.md`).
+
+## Handoff
+
+- **Next:** 10 (sending, with 11). It needs a design note, which also covers 12, and has two subagents, the blind check and faults planted by the main session. It has no draft.
+- **For 10:** nothing in 23 touches sending. What 10 needs from the provider is in the handoff of 09; two criteria of 10 come from trials (a key used again after the tables were emptied, messages that can be deleted).
+- **For 06:** the 220 texts of the trial were written by agents and are not in the repository. They say little about Claude; the criterion added to 06 replaces them.
+- **To avoid:** rules for wordings nobody has seen. The user stopped it in 23; ask what real case a rule is for before proposing it.
+- **Methods that worked:** a variant tried in a copy, with its numbers, before the question; after a fix, the cases next to it (a sign between two numbers), which the first trial of the ₺ fix lacked.
+- **Whole mutation list:** 504 faults, 5 min 18 s, alone on the machine.

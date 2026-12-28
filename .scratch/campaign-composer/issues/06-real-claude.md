@@ -26,6 +26,7 @@ Eval (from 17):
 - [ ] A segment is compared by the people it selects in a special set of people with boundary cases
 - [ ] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
 - [ ] Content is measured: limits, discount rate, invented code or link
+- [ ] The numbers of real texts that are refused or warned about are counted, right and wrong; the text checks (05, 23) change only for a case seen there. The mock is improved from the real answers too (user, 2026-12-28)
 - [ ] The report shows the result per category, the failed examples, the model, date, tokens and cost
 - [ ] Without a key it runs with the mock, and the report says that it does not measure Claude
 - [ ] The estimated cost is shown before running; total spending on the real API does not exceed $15
