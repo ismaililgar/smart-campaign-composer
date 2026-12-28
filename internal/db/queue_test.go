@@ -482,3 +482,15 @@ func TestAMessageThatArrivesDuringTheApprovalStopsIt(t *testing.T) {
 	}
 	approvedNothing(t, f, id, <-approval)
 }
+
+// Row 6: the clock of the database is set back a little just after a take.
+func TestALeaseALittleFurtherAheadThan60SecondsIsNotTaken(t *testing.T) {
+	t.Parallel()
+	f, q := queued(t, 1)
+	m := takeOne(t, q)
+	exec(t, f.pool, "UPDATE messages SET next_at = next_at + interval '400 milliseconds' WHERE state = 'sending'")
+	if got := take(t, q, "sms", 10); len(got) != 0 {
+		t.Errorf("a second worker took message %d, attempt %d, while the first holds it: %s",
+			got[0].ID, got[0].Attempt, record(t, f.pool, m.ID))
+	}
+}
