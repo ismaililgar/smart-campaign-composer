@@ -12,6 +12,15 @@ import (
 // SetAppPassword lets the role of the app log in with password. owner must be
 // allowed to change that role.
 func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) error {
+	return setPassword(ctx, owner, "campaign_app", password)
+}
+
+// SetWorkerPassword is SetAppPassword for the role of the worker.
+func SetWorkerPassword(ctx context.Context, owner *pgxpool.Pool, password string) error {
+	return setPassword(ctx, owner, "campaign_worker", password)
+}
+
+func setPassword(ctx context.Context, owner *pgxpool.Pool, role, password string) error {
 	err := pgx.BeginFunc(ctx, owner, func(tx pgx.Tx) error {
 		// The role belongs to the whole server, which the advisory lock of Setup
 		// does not cover: without this lock, two databases changing it at once
@@ -21,8 +30,8 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 		}
 		// ALTER ROLE takes no parameters, so the server quotes the password.
 		var statement string
-		err := tx.QueryRow(ctx, "SELECT format('ALTER ROLE campaign_app LOGIN PASSWORD %L', $1::text)",
-			password).Scan(&statement)
+		err := tx.QueryRow(ctx, "SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text)",
+			role, password).Scan(&statement)
 		if err != nil {
 			return err
 		}
@@ -30,14 +39,10 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("password of campaign_app: %w", err)
+		return fmt.Errorf("password of %s: %w", role, err)
 	}
 	return nil
 }
-
-// SetWorkerPassword lets the role of the worker log in with password. Stub: it
-// does nothing yet.
-func SetWorkerPassword(ctx context.Context, owner *pgxpool.Pool, password string) error { return nil }
 
 // ParseURL returns the configuration of a pool for url. Its error leaves out
 // what pgx says, which can quote the URL with the password in it.
