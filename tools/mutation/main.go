@@ -138,7 +138,8 @@ func run(dir string, args ...string) (string, error) {
 }
 
 func packageOf(m mutant) string {
-	return "./" + path.Dir(m.file)
+	// The migrations are tested by the package above them.
+	return "./" + strings.TrimSuffix(path.Dir(m.file), "/migrations")
 }
 
 func packages(all []mutant) []string {

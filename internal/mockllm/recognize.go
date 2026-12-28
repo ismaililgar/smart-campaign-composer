@@ -38,7 +38,7 @@ func words(brief string) string {
 
 // harmless are the words that change neither who is targeted nor how: whatever
 // is left of a brief must be one of them.
-var harmless = strings.Fields(`. , ! ? : " “ ” « » …
+var harmless = strings.Fields(`. , ! ? : " “ ” « » … §
 	müşteriler müşterilere müşterilerimize kullanıcılar kullanıcılara kullanıcılarımıza kişiler kişilere
 	yaşayan yaşayanlar yaşayanlara oturan oturanlar oturanlara olan olanlara ve ama
 	indirim indirimi kuponu kampanya kampanyası hatırlatma hatırlatması mesaj mesajı
@@ -124,13 +124,14 @@ func (t *text) blank(from, to int) {
 
 // recognize reads a brief. ok is false unless every word of it was understood.
 func recognize(brief string) (read reading, ok bool) {
-	t := &text{words(brief)}
+	rest, _, _, once := extract(brief)
+	t := &text{words(rest)}
 	type placed struct {
 		at        int
 		condition map[string]any
 	}
 	var found []placed
-	once := true // no kind of phrase appears twice
+	// once: no kind of phrase appears twice.
 	each := func(re *regexp.Regexp, build func(match) (map[string]any, bool)) []match {
 		matches := t.take(re)
 		once = once && len(matches) <= 1
@@ -237,4 +238,45 @@ func period(c map[string]any, written string) bool {
 	n, err := strconv.Atoi(written)
 	c["last_days"] = n
 	return err == nil && n >= 1 && n <= 3650
+}
+
+var (
+	linkPattern = regexp.MustCompile(`^(?:(?i:https?://|www\.)\S+|` +
+		`(?:[A-Za-z0-9-]+\.)+(?:com\.tr|net\.tr|org\.tr|com|net|org|io|co|shop|store|app|biz|info|tr)(?:/\S*)?)$`)
+	// "BAHAR25 koduyla" or "kod: BAHAR25"; the group is the code.
+	codePattern = regexp.MustCompile(`(?:^|\s)(?:([\p{L}\p{N}]{3,20}) (?i:koduyla)|(?i:kod|kodu):\s*([\p{L}\p{N}]{3,20}))(?:$|[\s.,;!?])`)
+)
+
+// isCode tells a code from a word before "koduyla": it has a digit or is written
+// in capitals, and has a letter.
+func isCode(s string) bool {
+	return strings.ContainsFunc(s, unicode.IsLetter) &&
+		(strings.ContainsFunc(s, unicode.IsDigit) || !strings.ContainsFunc(s, unicode.IsLower))
+}
+
+// extract takes the link and the discount code out of brief, leaving a mark in
+// their places. once is false if there is more than one of either.
+func extract(brief string) (rest, link, code string, once bool) {
+	once = true
+	parts := strings.Fields(brief)
+	for i, part := range parts {
+		bare := strings.TrimRight(part, ".,;:!?")
+		if !linkPattern.MatchString(bare) {
+			continue
+		}
+		once = once && link == ""
+		link = bare
+		parts[i] = "§ " + part[len(bare):]
+	}
+	rest = strings.Join(parts, " ")
+	for _, found := range codePattern.FindAllStringSubmatch(rest, -1) {
+		written := found[1] + found[2]
+		if !isCode(written) {
+			continue
+		}
+		once = once && code == ""
+		code = written
+		rest = strings.Replace(rest, strings.TrimRight(strings.TrimSpace(found[0]), ".,;!?"), "§", 1)
+	}
+	return rest, link, code, once
 }

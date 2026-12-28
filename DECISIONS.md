@@ -180,6 +180,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Continuing in the same campaign. One campaign would then have sent two different texts, and those who got the first could not get the new one.
 - **Why:** A double click must not cause a second send, and nobody should approve content they have not seen.
 - **User steered:** The AI proposed tying the approval to a version. The user accepted, and asked that editing after approval create a new campaign and that the approval screen ask clearly about recipients possibly getting both messages.
+- **Added in ticket 05:** The approval also names the recipient list the marketer saw, as a fingerprint; any difference refuses it and shows the new numbers, also when the numbers are equal but the people are not. It needs a separate confirmation when an approved campaign has the same brief (case and spaces ignored) or the same segment rule. Approvals run one after the other, so that two at the same time see each other. The text and address of a message are stored with it at the approval, so every attempt sends the same.
 
 ## A campaign can be stopped
 
@@ -213,6 +214,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 - **Choice:** If percentages or amounts in Claude's text are not in the brief or the clarification answers, the content is produced once more; if it still does not match, an error is shown. A different number typed by the marketer only produces a warning.
 - **Why:** A wrong discount rate is a false promise to the customer. With a manual change, the decision is the marketer's.
+- **Extended in ticket 05:** Every number written in digits is looked for in the brief, not only percentages and amounts, because "48 saat" is a promise too; percentages, amounts and numbers with a unit are also compared when written in words. Links and codes that are not in the brief are refused, also a link made with a variable (`{{first_name}}.com`). A bad answer is asked for once more, then an error is shown and the earlier text stays. A number that the brief has only as a condition, and words such as "ücretsiz" that are not in the brief, give a warning: a true sentence can hold them. The list of words was widened after a trial on 330 texts written without knowing the rules; a number the brief writes in words is accepted in digits.
+- **Limitation:** Promises in words that are not on the list pass ("fiyatınız bir yıl sabit"): in the trial 13 of 60 invented promises went unnoticed. "bitti.Hemen" is taken for a link, "Posta kodunu" for a code.
+- **User rejected the AI's proposal:** The AI had listed a number used in another meaning, numbers in words, and links and codes in the mock as out of scope. The user asked to weigh them, sent back two rules the AI had not tried and asked for a solution for links without `https://`. The trial found two leaks the AI had not named. After the review the user had the AI try its next list before deciding; it was of almost no use (29 instead of 27 of 50) and was replaced.
 
 ## Live tracking: full summary over SSE
 
@@ -502,16 +506,17 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 6 | 04: clarification and the mock for people without a key | L | 3 h | Wed |
 | 7 | 07: streaming content, editing and preview | L | 2.5 h | Wed |
 | 8 | 13: live dashboard and metrics (with 18) | | 1.5 h | Thu |
+| 8b | 19, small part: one browser test from the brief to the receipt | | 0.75 h | Thu |
 | 9 | 06: the real Claude and the eval (with 17) | L | 2.5 h | Thu |
 | 10 | 20: delivery | | 2 h | Fri, target 15:00 |
 
-- **Good to have, in this order:** 15 (permission withdrawal screen), 19 (browser test), 14 (editing after approval). **If time is left:** 22 (leftovers).
+- **Good to have, in this order:** 15 (permission withdrawal screen), the rest of 19 (browser test), 14 (editing after approval). **If time is left:** 22 (leftovers).
 - **Why:** The must haves take about 22.5 hours (21.5 before the mock was added to 04), so at 5 hours a day about 1 is left. If 04 takes longer, 14 is dropped first, then 19. The estimates come from the commit times of the first tickets: 01 and 21 took about 1 h 15 min, 03 2 h 15 min, 02 about 3 h 20 min. In 03 the code took 22 minutes; the rest was scope, review and fixes.
 - **What the thin flow leaves out:** streaming, editing, retry and the questions, so it is shown with a clear brief. Unique messages, the idempotency key, the permission check and the rate limit are in from the start.
 - **When we fall behind:** If the thin flow does not work by the end of Tuesday, everything but the must haves is dropped. If 07 is not done by the end of Wednesday, 13 is made smaller first, then the eval. The critical areas, the chaos test and the 2 hours of the delivery stay.
 - **Alternative:** The order of the ticket numbers. The first message would have been sent on the seventh ticket, and a delay would have hit sending, the chaos test and the delivery.
 - **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, the browser test, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
-- **User steered:** In the first round of questions the user had answered "as much time as needed"; now they gave the real time and the deadline, asked for the three groups, merged tickets and the thin flow first, and named the four areas that are never cut. The decisions, TDD, the chaos and mutation tests and the hook were not to change. The AI proposed the groups, the order, the estimates and the thresholds; the user found them sensible.
+- **User steered:** In the first round of questions the user had answered "as much time as needed"; now they gave the real time and the deadline, asked for the three groups, merged tickets and the thin flow first, and named the four areas that are never cut. The decisions, TDD, the chaos and mutation tests and the hook were not to change. The AI proposed the groups, the order, the estimates and the thresholds; the user found them sensible. On 2026-12-28 the user made the small part of 19 a must, which uses up most of the spare hour; the AI proposed to make 13 smaller because 05 took longer than estimated, and the user rejected that for now.
 
 ## Review starts with the tests, and with what they do not cover
 

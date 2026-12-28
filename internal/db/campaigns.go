@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"campaign-composer/internal/content"
 	"campaign-composer/internal/segment"
 )
 
@@ -34,6 +35,14 @@ type Campaign struct {
 	CreatedAt time.Time
 	// Interrupted: still preparing although its attempt has ended.
 	Interrupted bool
+
+	Version        int
+	Channels       content.Channels
+	Texts          content.Texts
+	Content        ContentState
+	ContentProblem string
+	ContentAttempt int
+	Receipt        *Receipt // of an approved campaign
 }
 
 // Outcome is what an attempt ends with.
@@ -56,12 +65,28 @@ var (
 
 // campaignColumns are read by scanCampaign in this order.
 const campaignColumns = `id, brief, state, message, attempt, created_at,
-	state = 'preparing' AND attempt_ends_at <= now()`
+	state = 'preparing' AND attempt_ends_at <= now(),
+	version, sms_on, email_on, sms_text, email_subject, email_body, content_attempt, content_problem,
+	CASE WHEN content_ends_at > now() THEN 'running'
+	     WHEN content_ends_at IS NOT NULL THEN 'interrupted'
+	     WHEN content_problem <> '' THEN 'failed'
+	     WHEN sms_text <> '' OR email_subject <> '' OR email_body <> '' THEN 'ready'
+	     ELSE 'none' END,
+	approved_at,
+	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'sms'),
+	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email')`
 
 func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	var c Campaign
-	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted}
+	var approved *time.Time
+	var sms, email int
+	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted,
+		&c.Version, &c.Channels.SMS, &c.Channels.Email, &c.Texts.SMS, &c.Texts.Subject, &c.Texts.Body,
+		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email}
 	err := row.Scan(append(columns, more...)...)
+	if approved != nil {
+		c.Receipt = &Receipt{ApprovedAt: *approved, SMS: sms, Email: email}
+	}
 	return c, err
 }
 

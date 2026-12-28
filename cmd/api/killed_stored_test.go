@@ -22,7 +22,9 @@ import (
 type counted struct{ asked *atomic.Int32 }
 
 func (c counted) Respond(ctx context.Context, r llm.Request) (llm.Response, error) {
-	c.asked.Add(1)
+	if r.Output == nil { // not the content call
+		c.asked.Add(1)
+	}
 	return mockllm.New().Respond(ctx, r)
 }
 

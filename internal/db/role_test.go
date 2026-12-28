@@ -17,6 +17,7 @@ import (
 var appRights = map[string][]string{
 	"campaigns":         {"INSERT", "SELECT", "UPDATE"},
 	"cart_additions":    {"SELECT"},
+	"messages":          {"INSERT", "SELECT"},
 	"orders":            {"SELECT"},
 	"people":            {"SELECT"},
 	"provinces":         nil,

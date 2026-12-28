@@ -10,15 +10,19 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 
 - One command starts PostgreSQL, the API and the web app, with 5,000 fake people.
 - The marketer writes a brief, and the segment is prepared in the background: it is finished even if the browser is closed. The campaign page shows the brief, the conditions in Turkish and the numbers of selected and reachable people per channel. It warns when everyone is covered and says when nobody is.
-- A mock LLM reads the brief, and the screen says so. It knows city, days, cart, purchase, number of orders, spending and discount rate. If it does not understand every word that matters, it proposes no segment and shows example briefs.
+- A mock LLM reads the brief, and the screen says so. It knows city, days, cart, purchase, number of orders, spending, discount rate, links and discount codes. If it does not understand every word that matters, it proposes no segment and shows example briefs.
 - The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
 - A brief sent again because its answer was lost, or sent twice at once, gives one campaign: the page sends a key (`Idempotency-Key`) with each brief. If sending fails, the list is read again.
 - Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds. A question or a reason of the LLM that is empty, broken or longer than 1,000 characters goes back to it.
+- Once the segment is ready, the SMS and the email are written in the background, by the mock from one fixed text per channel. Its numbers, links and codes are looked for in the brief; a text with others is not stored. A bad answer is asked for once more. What the check cannot judge, such as "ücretsiz" and "bizden" or a number that only describes the audience, is shown as a warning.
+- The marketer can have the text produced again and turn a channel off. If producing fails, the earlier text stays.
+- The approval names the text and the recipient list the marketer saw. If either has changed, or a text is too long for somebody, nothing is approved and the page shows the present state. If a campaign with the same brief or the same segment is already approved, a separate confirmation is needed.
+- An approval puts one message per person and permitted channel into the queue, all or none. The same approval sent again gives the first result. An approved campaign cannot be changed.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), content, approval, sending, dashboard and metrics.
+**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, sending (approved messages wait in the queue), dashboard and metrics.
 
 ## Setup
 
@@ -52,11 +56,13 @@ Paste one of these into the start page:
 | `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A question, because "alışveriş yapmayan" has several meanings. It cannot be answered yet |
 | `İstanbul'daki kadın kullanıcılara indirim gönder` | Not understood; example briefs are shown |
 
+To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
+
 ## Tests
 
 ```sh
 make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
-make test-mutation   # plants faults in the segment rule and fails if the tests miss one
+make test-mutation   # plants faults in the segment rule, the content and the approval, and fails if the tests miss one
 make audit           # govulncheck and npm audit; needs the network
 ```
 
@@ -68,7 +74,8 @@ All run in Docker, remove what they create and leave the development database al
 browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
                         │
                         ├─ internal/httpapi   endpoints, background work, health checks, built web app
-                        ├─ internal/composer  brief to segment rule: tools and loop over the LLM
+                        ├─ internal/composer  brief to segment rule and to content: calls of the LLM
+                        ├─ internal/content   what a text may hold, warnings; pure
                         ├─ internal/llm       interface to a language model
                         ├─ internal/mockllm   the mock behind that interface
                         ├─ internal/segment   segment rule; knows nothing of HTTP, SQL or Claude
@@ -82,6 +89,8 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
 - **The rule never becomes SQL text.** It is validated against closed lists of fields and operators, and its values reach the database only as query parameters.
 - **The LLM only proposes.** It has three tools: propose a segment, ask, say that something is not supported. The first rule the backend finds valid is final, after at most 5 steps. No personal data and no number of people goes to the LLM.
 - **Permission is not part of the rule.** The backend applies it to every count, so no rule can widen it.
+- **The text of the LLM is checked, not trusted.** The content call has no tools; its answer is strict JSON and enters SQL only as a parameter. Names and cities are filled in by the database, never sent to the LLM.
+- **Approval is one transaction.** Approvals wait for each other, the list is computed again and compared with the one shown, and a unique constraint allows one message per campaign, person and channel.
 - **Planned:** separate `worker` (two copies) and `mock-provider` processes, with the queue as a table in PostgreSQL.
 
 ## Known limitations
@@ -95,6 +104,8 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
 - **Mock LLM.** It understands few wordings outside the examples: of 86 clear briefs written by others it recognized 2 and refused 84; it proposed no wrong segment. A wider mock is planned. It knows days but not weeks or dates, only "at least", "at most" and "exactly", and no "or" between conditions. It never corrects a rule.
+- **Text checks.** They work by rules, so the marketer has to read the text. A promise without one of the listed words ("fiyatınız bir yıl sabit") and a code without a digit or the word "kod" next to it ("BAHAR ile alın") pass without a warning: in a trial 13 of 60 invented promises went unnoticed. "bitti.Hemen" without a space is taken for a link and "Posta kodunu" for a code, which costs a second call and at worst an error.
+- **Approval.** It cannot be taken back. A text that is too long for somebody can only be produced again until editing exists; the mock's texts fit every valid name.
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.

@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"campaign-composer/internal/content"
 	"campaign-composer/internal/db"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
@@ -27,6 +28,12 @@ type CampaignStore interface {
 	ClaimAttempt(ctx context.Context, id int64) (db.Campaign, error)
 	FinishAttempt(ctx context.Context, id int64, attempt int, o db.Outcome) error
 	EndAttempt(ctx context.Context, id int64, attempt int) error
+	ClaimContent(ctx context.Context, id int64, version int) (db.Campaign, error)
+	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
+	EndContent(ctx context.Context, id int64, attempt int) error
+	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
+	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
+	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
@@ -65,6 +72,10 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/campaigns/{id}", c.withCampaign(c.one))
 	mux.HandleFunc("GET /api/campaigns/{id}/recipients", c.withCampaign(c.recipients))
 	mux.HandleFunc("POST /api/campaigns/{id}/segment", c.retry)
+	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
+	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
+	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
+	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
 }
 
 type campaignView struct {
@@ -76,6 +87,7 @@ type campaignView struct {
 	CanRetry   bool           `json:"can_retry"`
 	CreatedAt  time.Time      `json:"created_at"`
 	Conditions *conditionView `json:"conditions,omitempty"`
+	*readyView
 }
 
 type conditionView struct {
@@ -123,15 +135,12 @@ func detached(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(r.Context()), queryTimeout)
 }
 
-// readBrief reads and checks the brief of a request. If it cannot be taken, it
-// returns the status and what the screen says.
-func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int, message string) {
-	var body struct {
-		Brief string `json:"brief"`
-	}
+// readJSON reads the body of a request into into, strictly. If it cannot be
+// taken, it returns the status and what the screen says.
+func readJSON(w http.ResponseWriter, r *http.Request, into any) (status int, message string) {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	d.DisallowUnknownFields()
-	err := d.Decode(&body)
+	err := d.Decode(into)
 	if err == nil {
 		// Read to the end, so that a longer body is seen.
 		if _, err = d.Token(); err == io.EOF {
@@ -143,9 +152,25 @@ func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		return "", http.StatusRequestEntityTooLarge, "İstek çok büyük."
+		return http.StatusRequestEntityTooLarge, "İstek çok büyük."
 	case err != nil:
-		return "", http.StatusBadRequest, "İstek okunamadı."
+		return http.StatusBadRequest, unreadable
+	}
+	return 0, ""
+}
+
+const unreadable = "İstek okunamadı."
+
+// readBrief reads and checks the brief of a request. If it cannot be taken, it
+// returns the status and what the screen says.
+func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int, message string) {
+	var body struct {
+		Brief string `json:"brief"`
+	}
+	status, message = readJSON(w, r, &body)
+	switch {
+	case message != "":
+		return "", status, message
 	// The decoder writes U+FFFD for invalid UTF-8 and a lone surrogate. One sent
 	// as such stands for text that broke earlier.
 	case strings.ContainsAny(body.Brief, "\x00\ufffd"):
@@ -293,7 +318,7 @@ func (c *Campaigns) withCampaign(handle func(http.ResponseWriter, *http.Request,
 }
 
 func (c *Campaigns) one(w http.ResponseWriter, _ *http.Request, campaign db.Campaign) {
-	writeJSON(w, http.StatusOK, view(campaign))
+	writeJSON(w, http.StatusOK, fullView(campaign))
 }
 
 type channelView struct {
@@ -323,7 +348,5 @@ func (c *Campaigns) recipients(w http.ResponseWriter, r *http.Request, campaign 
 		writeError(w, http.StatusInternalServerError, "Kişi sayısı hesaplanamadı.")
 		return
 	}
-	writeJSON(w, http.StatusOK, recipientsView{
-		Selected: channelView(counts.Selected), Reachable: channelView(counts.Reachable), Everyone: counts.Everyone,
-	})
+	writeJSON(w, http.StatusOK, recipientsOf(counts))
 }

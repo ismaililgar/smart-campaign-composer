@@ -28,13 +28,17 @@ func New() llm.Client { return mock{} }
 // Respond answers the brief in the first message of r.
 func (mock) Respond(_ context.Context, r llm.Request) (llm.Response, error) {
 	var first struct {
-		Brief string `json:"brief"`
+		Brief    string   `json:"brief"`
+		Channels []string `json:"channels"` // of a content call
 	}
 	if len(r.Messages) == 0 {
 		return llm.Response{}, errors.New("mock: there is no message")
 	}
 	if err := json.Unmarshal([]byte(r.Messages[0].Text), &first); err != nil {
 		return llm.Response{}, fmt.Errorf("mock: the first message: %w", err)
+	}
+	if r.Output != nil {
+		return write(first.Brief, first.Channels)
 	}
 
 	read, ok := recognize(first.Brief)

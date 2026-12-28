@@ -1,8 +1,8 @@
 package httpapi
 
-// This file prepares segments in the background. Each attempt works for at most
-// workLimit, and the database ends it a little later, so that two attempts of a
-// campaign never run at once.
+// This file prepares segments and their content in the background. Each attempt
+// works for at most workLimit, and the database ends it a little later, so that
+// two attempts of a campaign never run at once.
 
 import (
 	"context"
@@ -24,7 +24,7 @@ const (
 	writeLimit = 5 * time.Second
 )
 
-// Campaigns serves the campaigns and prepares their segments in the background.
+// Campaigns serves the campaigns and prepares them in the background.
 type Campaigns struct {
 	store CampaignStore
 	model LLM
@@ -52,13 +52,18 @@ func (c *Campaigns) Stop() {
 
 // prepare starts the work on the attempt of campaign.
 func (c *Campaigns) prepare(campaign db.Campaign) {
+	c.background(func() { c.attempt(campaign) }, func() { c.end(campaign) })
+}
+
+// background runs work, or stopped if the process is stopping.
+func (c *Campaigns) background(work, stopped func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ctx.Err() != nil {
-		c.end(campaign)
+		stopped()
 		return
 	}
-	c.wg.Go(func() { c.attempt(campaign) })
+	c.wg.Go(work)
 }
 
 func (c *Campaigns) attempt(campaign db.Campaign) {
@@ -79,9 +84,12 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 	case result.Kind == composer.Rule:
 		outcome.State = db.Ready
 	}
-	c.write(campaign, func(ctx context.Context) error {
+	stored := c.write(campaign, func(ctx context.Context) error {
 		return c.store.FinishAttempt(ctx, campaign.ID, campaign.Attempt, outcome)
 	})
+	if stored && outcome.State == db.Ready {
+		c.firstContent(campaign)
+	}
 }
 
 // compose is composer.Compose that turns a panic into an error, so that a fault
@@ -104,11 +112,13 @@ func (c *Campaigns) end(campaign db.Campaign) {
 }
 
 // write stores something of an attempt, also while the process is stopping.
-func (c *Campaigns) write(campaign db.Campaign, store func(context.Context) error) {
+func (c *Campaigns) write(campaign db.Campaign, store func(context.Context) error) (stored bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), writeLimit)
 	defer cancel()
 	// The error names no brief: the queries do not quote their parameters.
-	if err := store(ctx); err != nil {
+	err := store(ctx)
+	if err != nil {
 		log.Printf("campaign %d: %v", campaign.ID, err)
 	}
+	return err == nil
 }
