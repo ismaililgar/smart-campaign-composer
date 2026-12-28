@@ -46,12 +46,12 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 	// One statement, so one snapshot of the lease, the permission and the
 	// attempts. A lease further ahead than leaseAhead is one that Take calls
 	// due. An earlier attempt may have arrived unless the provider or this check
-	// turned it away.
+	// turned it away, or it was given back unsent.
 	err := q.pool.QueryRow(ctx, `
 		SELECT CASE m.channel WHEN 'sms' THEN `+smsAllowed+` ELSE `+emailAllowed+` END,
 			EXISTS (SELECT FROM attempts a
 				WHERE a.message_id = m.id AND a.number < m.attempt
-					AND (a.outcome IS NULL OR a.outcome NOT IN ('rate_limited', 'no_permission'))),
+					AND (a.outcome IS NULL OR a.outcome NOT IN ('rate_limited', 'no_permission', 'not_sent'))),
 			(SELECT count(*) FROM attempts b
 				WHERE b.message_id = m.id AND b.number < m.attempt
 					AND (b.outcome IS NULL OR b.outcome IN ('unknown', 'unavailable')))

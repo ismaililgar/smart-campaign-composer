@@ -54,7 +54,7 @@ type Result struct {
 	State           MessageState  // "": not final
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
-	Wait            time.Duration // not final: until the next try; 0: the lease stays
+	Wait            time.Duration // not final: until the next try; 0: due at once
 }
 
 // Queue hands out the messages.
@@ -77,6 +77,10 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 					OR next_at > clock_timestamp() + $4::interval AND NOT waiting
 					OR next_at > clock_timestamp() + $5::interval)
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
+				-- Nothing of a channel that waits. A wait that began ahead of the
+				-- clock is left to Slot, which starts it again.
+				AND NOT EXISTS (SELECT FROM send_slots s WHERE s.channel = $1
+					AND s.blocked_until > clock_timestamp() AND s.blocked_at <= clock_timestamp())
 			ORDER BY id LIMIT $2
 			FOR UPDATE SKIP LOCKED
 		), taken AS (
@@ -122,7 +126,7 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 			UPDATE messages m SET state = coalesce(nullif($3, ''), state),
 				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END,
 				waiting = $7::interval > '0',
-				next_at = CASE WHEN $7::interval > '0' THEN clock_timestamp() + $7::interval ELSE m.next_at END
+				next_at = CASE WHEN $3 = '' THEN clock_timestamp() + $7::interval ELSE m.next_at END
 			FROM open
 			WHERE m.id = open.message_id AND m.attempt = open.number
 				AND m.state = 'sending' AND m.next_at > clock_timestamp()

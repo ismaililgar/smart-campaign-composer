@@ -19,6 +19,8 @@ type Slot struct {
 	Read  time.Time     // just before the clock of the database was read
 	Place int           // of the request among those of the channel that wait
 	Token int64         // proves that the place is still this holder's
+	// The channel waits after a 429: no slot, and what is held of it goes back.
+	Blocked bool
 }
 
 // Slot asks for the next time of channel and a place among the requests that
@@ -54,7 +56,8 @@ func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
 	// Late lock one place and nothing else: no deadlock.
 	take.Queue(`
 		WITH seen AS MATERIALIZED (
-			SELECT channel, next_at, clock_timestamp() AS at FROM send_slots WHERE channel = $1
+			SELECT channel, next_at, blocked_at, blocked_until, clock_timestamp() AS at
+			FROM send_slots WHERE channel = $1
 		), used AS MATERIALIZED (
 			SELECT count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,
 				count(*) FILTER (WHERE p.late_until > seen.at) AS late
@@ -63,6 +66,7 @@ func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
 			SELECT p.place FROM send_places p, seen, used
 			WHERE p.channel = $1 AND p.held_until = '-infinity' AND p.late_until <= seen.at
 				AND used.waiting < $5 AND seen.next_at <= seen.at + $2::interval
+				AND (seen.blocked_until > seen.at) IS NOT TRUE
 			ORDER BY p.place LIMIT 1
 		), held AS (
 			UPDATE send_places p SET held_until = seen.at + $6::interval, token = token + 1
@@ -78,14 +82,20 @@ func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
 		FROM seen WHERE s.channel = seen.channel
 		RETURNING EXISTS (SELECT FROM held),
 			least(greatest(seen.next_at - seen.at, '0'), $4::interval),
-			coalesce((SELECT place FROM held), 0), coalesce((SELECT token FROM held), 0)`,
+			coalesce((SELECT place FROM held), 0), coalesce((SELECT token FROM held), 0),
+			coalesce(seen.blocked_until > seen.at, false), coalesce(seen.blocked_at > seen.at, false)`,
 		channel, SlotAhead, slotWindow, slotSetBack, places, lostAfter, slotShare)
 	take.Queue("COMMIT")
 	results := conn.SendBatch(ctx, take)
-	err = results.QueryRow().Scan(&s.Given, &s.Wait, &s.Place, &s.Token)
+	var setBack bool
+	err = results.QueryRow().Scan(&s.Given, &s.Wait, &s.Place, &s.Token, &s.Blocked, &setBack)
 	// Close reads the answer of the commit: without it no slot is given.
 	if closeErr := results.Close(); err == nil {
 		err = closeErr
+	}
+	// Apart, and only then: the columns of the wait are not written otherwise.
+	if err == nil && setBack {
+		err = block(ctx, conn, channel, 0)
 	}
 	if err != nil {
 		return Slot{}, fmt.Errorf("slot of %s: %w", channel, err)

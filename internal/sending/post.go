@@ -12,6 +12,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"campaign-composer/internal/db"
@@ -145,7 +147,8 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	case http.StatusTooManyRequests:
 		log.Printf("message %d: %s", m.ID, status)
-		return db.Result{Outcome: "rate_limited", Reason: status}, over
+		// The wait is the one of the channel; see Sender.send.
+		return db.Result{Outcome: "rate_limited", Reason: status, Wait: retryAfter(response.Header)}, over
 	}
 	return unknown(m, status), over
 }
@@ -155,4 +158,34 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 func unknown(m db.Leased, reason string) db.Result {
 	log.Printf("message %d: %s", m.ID, reason)
 	return db.Result{Outcome: "unknown", Reason: reason}
+}
+
+const (
+	defaultWait = 5 * time.Second // without a usable Retry-After
+	leastWait   = time.Second
+)
+
+// retryAfter is how long a 429 says to wait: whole seconds, or a date. A date is
+// measured against the Date of the same answer, so that the clock of the worker
+// does not matter; without one it is the clock of the worker.
+func retryAfter(header http.Header) time.Duration {
+	value := header.Get("Retry-After")
+	if value != "" && strings.Trim(value, "0123456789") == "" {
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		// Digits fail only by being too many.
+		if err != nil || seconds > int64(db.LongestWait/time.Second) {
+			return db.LongestWait
+		}
+		return max(time.Duration(seconds)*time.Second, leastWait)
+	}
+	at, err := http.ParseTime(value)
+	if err != nil {
+		return defaultWait
+	}
+	from, err := http.ParseTime(header.Get("Date"))
+	if err != nil {
+		from = time.Now()
+	}
+	// Sub stops at the longest duration, it does not overflow.
+	return max(min(at.Sub(from), db.LongestWait), leastWait)
 }
