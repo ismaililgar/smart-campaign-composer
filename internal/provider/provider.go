@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -43,7 +44,8 @@ const (
 )
 
 type provider struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	options Options
 	// refusals counts the 429 answers of each channel, to alternate the two
 	// forms of Retry-After.
 	refusals map[string]*atomic.Uint64
@@ -51,7 +53,10 @@ type provider struct {
 
 // New returns the HTTP interface of the provider on the database of pool.
 func New(pool *pgxpool.Pool, options Options) http.Handler {
-	p := &provider{pool: pool, refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}}}
+	if options.Choose == nil {
+		options.Choose = func(Message) Outcome { return options.Rates.Pick(rand.Float64() * 100) }
+	}
+	p := &provider{pool: pool, options: options, refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /messages", p.send)
 	mux.HandleFunc("GET /messages/{key}", p.state)
@@ -63,6 +68,9 @@ func New(pool *pgxpool.Pool, options Options) http.Handler {
 func working(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(r.Context()), workLimit)
 }
+
+// refusal is the reason of every permanent refusal.
+const refusal = "address_rejected"
 
 // answer is what is known about a key.
 type answer struct {
@@ -94,32 +102,82 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One statement checks the key and records the message, so that two requests
-	// with one key cannot both find it free. The update changes nothing: it
-	// makes the statement return the row that was there.
-	var a answer
-	var same bool
-	// The outcome of the request is written by the same statement.
-	err = p.pool.QueryRow(ctx, `
-		WITH stored AS (
-			INSERT INTO messages (key, channel, address, subject, body, state)
-			VALUES ($1, $2, $3, $4, $5, 'accepted')
-			ON CONFLICT (key) DO UPDATE SET key = messages.key
-			RETURNING state, id, at, (channel, address, subject, body) = ($2, $3, $4, $5) AS same
-		), recorded AS (
-			UPDATE requests SET outcome = CASE WHEN stored.same THEN stored.state ELSE 'conflict' END
-			FROM stored WHERE requests.id = $6
-		)
-		SELECT state, id, at, same FROM stored`,
-		m.Key, m.Channel, m.Address, m.Subject, m.Body, j.id).Scan(&a.State, &a.ID, &a.At, &same)
-	switch {
-	case err != nil:
+	outcome := p.options.Choose(m)
+	switch outcome {
+	case Temporary:
+		if err := p.recordOutcome(ctx, j, outcome); err != nil {
+			unavailable(w, err)
+			return
+		}
+		writeError(w, http.StatusServiceUnavailable, "try again")
+		return
+	case RateLimited:
+		if err := p.recordOutcome(ctx, j, outcome); err != nil {
+			unavailable(w, err)
+			return
+		}
+		p.tooMany(w, m.Channel, j.at)
+		return
+	}
+	a, same, err := p.store(ctx, m, outcome, j)
+	if err != nil {
 		unavailable(w, err)
+		return
+	}
+	// The message is stored. Nothing is held while the answer waits.
+	if outcome == Delayed {
+		select {
+		case <-time.After(p.options.Delay):
+		case <-r.Context().Done():
+			return // the client has gone
+		}
+	}
+	switch {
 	case !same:
 		writeError(w, http.StatusConflict, "the key belongs to another content")
+	case a.State == "refused":
+		writeJSON(w, http.StatusUnprocessableEntity, answer{State: a.State, Reason: a.Reason})
+	case outcome == Dropped:
+		panic(http.ErrAbortHandler) // closes the connection without an answer
 	default:
 		writeJSON(w, http.StatusOK, a)
 	}
+}
+
+// store records m for its key and returns the record the key has afterwards,
+// and whether that record has the content of m.
+//
+// One statement checks the key and records the message, so that two requests
+// with one key cannot both find it free. The update changes nothing: it makes
+// the statement return the row that was there. The same statement writes what
+// became of the request.
+func (p *provider) store(ctx context.Context, m Message, outcome Outcome, j judgement) (a answer, same bool, err error) {
+	state, reason := "accepted", ""
+	if outcome == Permanent {
+		state, reason = "refused", refusal
+	}
+	// How an accepted message is answered, for the record of the request.
+	answered := "accepted"
+	if outcome == Delayed || outcome == Dropped {
+		answered = string(outcome)
+	}
+	err = p.pool.QueryRow(ctx, `
+		WITH stored AS (
+			INSERT INTO messages (key, channel, address, subject, body, state, reason)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT (key) DO UPDATE SET key = messages.key
+			RETURNING state, id, at, reason, (channel, address, subject, body) = ($2, $3, $4, $5) AS same
+		), recorded AS (
+			UPDATE requests SET outcome = CASE
+				WHEN NOT stored.same THEN 'conflict'
+				WHEN stored.state = 'refused' THEN 'refused'
+				ELSE $8 END
+			FROM stored WHERE requests.id = $9
+		)
+		SELECT state, id, at, reason, same FROM stored`,
+		m.Key, m.Channel, m.Address, m.Subject, m.Body, state, reason, answered, j.id).
+		Scan(&a.State, &a.ID, &a.At, &a.Reason, &same)
+	return a, same, err
 }
 
 // tooMany answers 429 for a request judged at the time at. The channel is free

@@ -37,6 +37,12 @@ func (p *provider) judge(ctx context.Context, m Message) (judgement, error) {
 	return j, err
 }
 
+// recordOutcome writes what became of a request that stored nothing.
+func (p *provider) recordOutcome(ctx context.Context, j judgement, outcome Outcome) error {
+	_, err := p.pool.Exec(ctx, "UPDATE requests SET outcome = $1 WHERE id = $2", string(outcome), j.id)
+	return err
+}
+
 // recordInvalid records a request that is no message. It does not count for the
 // limit. An unusable channel or key is left out.
 func (p *provider) recordInvalid(ctx context.Context, m Message) error {
