@@ -4,18 +4,18 @@
 
 **Blocked by:** 01 (Skeleton), 21 (Database role, seed switch and audit)
 
-**Status:** in review, waits for the approval of the user; not merged
+**Status:** done (approved by the user on 2026-12-28)
 
-**Estimate:** 1 h, 25 min of them the user. **Actual:** about 1 h 40 min up to the handoff, waiting for the user and the change of the process included; more than 30% over
+**Estimate:** 1 h, 25 min of them the user. **Actual:** about 7 h 20 min, waiting for the user, the measurements and the change of the process included; about seven times the estimate
 
-- [ ] The idempotency key is required; check and record are one atomic step. Even if the same key arrives concurrently, a single message is delivered and the first result is returned
-- [ ] The same key with different content is rejected
-- [ ] The key records are in their own separate database and are not lost on restart
-- [ ] The state can be queried by key
-- [ ] The limit of 100/s per channel is applied, with 429 above it; every request received is recorded with its time
-- [ ] `Retry-After` comes both in seconds and as an HTTP date
-- [ ] The rates of temporary error, permanent error, delay, random 429 and "accepted but the connection dropped" are set with environment variables; the defaults are the same as in `DECISIONS.md`
-- [ ] Tests can choose the error they want, without randomness
+- [x] The idempotency key is required; check and record are one atomic step. Even if the same key arrives concurrently, a single message is delivered and the first result is returned
+- [x] The same key with different content is rejected
+- [x] The key records are in their own separate database and are not lost on restart
+- [x] The state can be queried by key
+- [x] The limit of 100/s per channel is applied, with 429 above it; every request received is recorded with its time
+- [x] `Retry-After` comes both in seconds and as an HTTP date
+- [x] The rates of temporary error, permanent error, delay, random 429 and "accepted but the connection dropped" are set with environment variables; the defaults are the same as in `DECISIONS.md`
+- [x] Tests can choose the error they want, without randomness
 
 ## Paths
 
@@ -254,4 +254,10 @@ What a cell names was run on the last code; `tried:` was run by hand.
 
 ## Handoff
 
-- **State:** holes fixed, reviewed, presented to the user on 2026-12-28; not approved, not merged. The handoff is written when the ticket is closed.
+- **Next:** first the short session of the process, at most 45 min: the entry "for the short session of the process" under `## Comments` has the four points, `.scratch/test-speed/` the two patches. `speed-mut.patch` fits 1cd7cdb; c2b3ba8 raised two time limits in the same file since. Then 23, then 10.
+- **For 10 and 16:** a request that got 503 after waiting over 5 s is not in `requests` of the provider; do not count on every request being there. The provider decides within 5 s; the worker waits 10 s.
+- **For 10:** the provider answers 400 to an address of a wrong form, a text that shows nothing and one over 160 / 80 / 2,000 characters. The numbers of the seed (+90000...) pass.
+- **For 12:** the state is asked no earlier than 10 s after the send, also when the connection dropped at once (criterion there). A 503 to a state query means "not known yet", never "no record".
+- **Open:** the mutation tool counts a test that fails by chance as a catch, until the session of the process changes it. Three tests of the limit fail on a database held to 0.4 CPU; which fault breaks refuse_test.go:133 and reach_test.go:12 was not looked at.
+- **Methods that worked:** trials in containers of their own with PostgreSQL addressed by IP (by name there were stalls of 5 s); a commit that hangs by stopping the server process; a clock of its own for a database by `search_path`.
+- **To avoid:** a limit on the load given to a subagent and not lifted; a whole mutation run while a decision is open; a subagent left waiting after its report.
