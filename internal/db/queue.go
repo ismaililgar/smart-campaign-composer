@@ -49,6 +49,7 @@ type Result struct {
 	State           MessageState  // "": not final, the lease stays
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
+	Wait            time.Duration // not final: until the next try
 }
 
 // Queue hands out the messages.
