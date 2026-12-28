@@ -497,3 +497,18 @@ func TestACutWhileTakingASlotNeverGivesItTwice(t *testing.T) {
 		return c.wasHit()
 	})
 }
+
+// Row 13: how late a slot is used is measured from before the database read its
+// clock, so that a slow answer counts as being late. The clock here takes 300 ms.
+func TestReadIsFromBeforeTheClockOfTheDatabaseWasRead(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	q := clockedQueue(t, f.pool,
+		"pg_catalog.clock_timestamp() + ahead + (SELECT ''0''::interval FROM pg_catalog.pg_sleep(0.3))")
+	began := time.Now()
+	s := slot(t, q, "sms")
+	if !s.Read.After(began) || time.Since(s.Read) < 300*time.Millisecond {
+		t.Errorf("read %s after the call began and %s before it returned, want at least 300ms before",
+			s.Read.Sub(began), time.Since(s.Read))
+	}
+}
