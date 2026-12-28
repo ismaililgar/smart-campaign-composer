@@ -181,6 +181,11 @@ func (p *losing) forward(client, server net.Conn, data []byte) {
 		}
 	}
 	server.Write(data)
+	if p.hit {
+		// As a provider that is gone: the database ends when it has done the
+		// write, so that the lost connections do not add up.
+		server.(*net.TCPConn).CloseWrite()
+	}
 }
 
 // loses returns a provider whose way to the database goes through losing.
