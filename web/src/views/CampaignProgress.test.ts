@@ -303,3 +303,94 @@ describe('the page after an approval whose outcome it could not read', () => {
     expect(app.text()).toContain('Kampanya değişti.')
   })
 })
+
+// Rows 23 and 24: what the page says about an approval once it has read the
+// campaign again.
+describe('the message about an approval', () => {
+  const conflict = () => Response.json({ error: 'Kampanya değişti.' }, { status: 409 })
+  const failed = () => Response.json({ error: 'Kampanya onaylanamadı.' }, { status: 500 })
+  const sent = approved(progress({ sent: 5, completed: true }))
+  const sendingOn = approved(progress({ queued: 5 }))
+  const unapproved = () => Response.json(campaign())
+  const offered = 'button[data-test="approve"]:not([disabled])'
+
+  // The first approval is answered by post and, if stored, has been taken; the
+  // campaign is answered by read from then on. A second approval is as in stub.
+  async function approve(post: Answer, read: Answer, stored: boolean) {
+    const now = stub(unapproved)
+    const server = fetch
+    let first = true
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST' || !first) return server(url, init)
+      first = false
+      if (stored) await server(url, init)
+      now.answer = read
+      return post()
+    })
+    const { app } = await page()
+    await app.get('button[data-test="approve"]').trigger('click')
+    await pass(0)
+    await flushPromises()
+    const alerts = () => app.findAll('[role="alert"]').map((alert) => alert.text()).join(' ')
+    return { app, now, alerts }
+  }
+
+  it.each([
+    ['lost, still sending', lost, sendingOn, 'Gönderim sürüyor'],
+    ['lost, completed', lost, sent, 'Gönderim tamamlandı'],
+    ['500, still sending', failed, sendingOn, 'Gönderim sürüyor'],
+    ['500, completed', failed, sent, 'Gönderim tamamlandı'],
+  ])('is gone when the approval turns out stored: answer %s', async (_, post, read, words) => {
+    const { app, alerts } = await approve(post, read, true)
+    for (const millis of [0, 3000]) {
+      await pass(millis)
+      expect(alerts()).not.toContain('onaylanamadı')
+      expect(app.get('[data-test="receipt"]').text()).toContain('1.234')
+      expect(app.get('[data-test="progress"]').text()).toContain(words)
+    }
+  })
+
+  it.each([
+    ['lost', lost],
+    ['500', failed],
+  ])('stays, with approving offered, when nothing is stored: answer %s', async (_, post) => {
+    const { app, alerts } = await approve(post, unapproved, false)
+    for (const millis of [0, 3000]) {
+      await pass(millis)
+      expect(alerts()).toContain('Kampanya onaylanamadı.')
+      expect(app.find(offered).exists()).toBe(true)
+      expect(app.find('[data-test="receipt"]').exists()).toBe(false)
+    }
+  })
+
+  it('keeps a refusal over the reads of a campaign that is being sent', async () => {
+    const { app, now, alerts } = await approve(conflict, sendingOn, true)
+    const first = now.reads
+    for (const seconds of [0, 1, 2, 3]) {
+      if (seconds) await pass(1000)
+      expect(now.reads).toBe(first + seconds)
+      expect(alerts()).toContain('Kampanya değişti.')
+      expect(app.find('[data-test="progress"]').exists()).toBe(true)
+    }
+  })
+
+  it.each([
+    ['being sent', sendingOn, true],
+    ['not approved', unapproved, false],
+  ])('keeps a refusal whose first read is lost: the campaign is %s', async (_, read, stored) => {
+    const { now, alerts } = await approve(conflict, lost, stored)
+    now.answer = read
+    await pass(3000)
+    expect(alerts()).toContain('Kampanya değişti.')
+  })
+
+  it('drops a refusal with the next action of the marketer', async () => {
+    const { app, alerts } = await approve(conflict, unapproved, false)
+    expect(alerts()).toContain('Kampanya değişti.')
+    await app.get(offered).trigger('click')
+    await pass(0)
+    await flushPromises()
+    expect(alerts()).not.toContain('Kampanya değişti.')
+    expect(app.get('[data-test="progress"]').text()).toContain('5 bekliyor')
+  })
+})
