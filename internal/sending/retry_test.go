@@ -75,6 +75,11 @@ func (w world) ended(before int) int {
 // 50 ms for the two readings of the clock.
 func (w world) within(low, high float64) {
 	w.t.Helper()
+	// The send can be an attempt after the one that asked: its end is awaited.
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline) &&
+		w.text("SELECT count(*) FROM attempts WHERE ended_at IS NULL") != "0"; {
+		time.Sleep(10 * time.Millisecond)
+	}
 	least, most, n := w.waits()
 	if n != 1 || least < low-0.05 || most > high+0.05 {
 		w.t.Errorf("%d messages wait, %.2f s; want 1 that waits %.0f to %.0f s", n, least, low, high)
