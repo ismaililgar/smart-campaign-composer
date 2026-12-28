@@ -35,6 +35,9 @@ const sending = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
+// An approval was tried and the campaign has not been read since: what is shown
+// is out of date.
+let unread = false
 
 // Each state that asks the marketer to write the brief again.
 const rewrite = ['question', 'unsupported', 'not_recognized']
@@ -45,10 +48,17 @@ async function load() {
   try {
     campaign.value = await fetchCampaign(id)
     error.value = ''
+    unread = false
   } catch (e) {
     error.value = (e as Error).message
   }
   if (left) return
+  // Read again until it is known what became of the approval, and offer none.
+  if (unread) {
+    preview.value = undefined
+    timer = setTimeout(load, pollMillis)
+    return
+  }
   // Also after a lost answer: the last thing known is that it is being prepared.
   if (campaign.value?.state === 'preparing') {
     timer = setTimeout(load, pollMillis)
@@ -128,14 +138,18 @@ const choose = (channels: Channels) =>
   change(() => saveChannels(id, campaign.value!.version!, channels))
 
 const approve = () =>
-  change(() =>
-    approveCampaign(
-      id,
-      campaign.value!.version!,
-      preview.value!.list,
-      preview.value!.repeats.map((repeat) => repeat.id),
-    ),
-  )
+  change(async () => {
+    try {
+      await approveCampaign(
+        id,
+        campaign.value!.version!,
+        preview.value!.list,
+        preview.value!.repeats.map((repeat) => repeat.id),
+      )
+    } finally {
+      unread = true
+    }
+  })
 
 onUnmounted(() => {
   left = true
