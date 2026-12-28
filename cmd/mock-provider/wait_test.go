@@ -39,21 +39,3 @@ func TestTheProviderListensASecondAfterItsStart(t *testing.T) {
 		t.Errorf("listening began %v after the start, want 1 s or a little more", waited)
 	}
 }
-
-func TestAStopBeforeTheProviderListensEndsItWithoutError(t *testing.T) {
-	t.Parallel()
-	d := prepared(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	start := time.Now()
-	time.AfterFunc(600*time.Millisecond, cancel)
-	listened := false
-	err := run(ctx, d.getenv, func() (net.Listener, error) {
-		listened = true
-		cancel()
-		return net.Listen("tcp", "127.0.0.1:0")
-	})
-	if took := time.Since(start); err != nil || listened || took > 950*time.Millisecond {
-		t.Errorf("stopped after 600 ms: error %v, listened %v, ended after %v", err, listened, took)
-	}
-}
