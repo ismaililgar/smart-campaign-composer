@@ -76,7 +76,8 @@ func read(brief string) source {
 		s.codes = append(s.codes, w.text)
 	}
 	rest = take(rest, codes(rest), func(string) {})
-	s.numbers = numbers(rest)
+	// What the brief says in words, "iki halı", a text may say in digits.
+	s.numbers = numbers(rest, true)
 	return s
 }
 
@@ -96,7 +97,7 @@ func (s source) check(text string, add func(code, found string)) {
 			add("code", code)
 		}
 	})
-	for _, n := range numbers(rest) {
+	for _, n := range numbers(rest, false) {
 		if !s.allows(n) {
 			add("number", n.written)
 		}

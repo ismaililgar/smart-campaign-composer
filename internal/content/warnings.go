@@ -73,7 +73,7 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 		rest := marked.Replace(f.text)
 		rest = take(rest, links(rest), func(string) {})
 		rest = take(rest, codes(rest), func(string) {})
-		for _, n := range numbers(rest) {
+		for _, n := range numbers(rest, false) {
 			if onlyCondition(n, source.numbers, conditions) {
 				add(f.name, "audience", n.written)
 			}

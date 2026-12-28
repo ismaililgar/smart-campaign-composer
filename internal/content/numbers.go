@@ -158,8 +158,10 @@ func value(digits string, times int64) string {
 }
 
 // numbers returns every number in digits of s, and those in words that stand
-// with a percent sign, an amount or a unit: "bir tıkla" is no number.
-func numbers(s string) []number {
+// with a percent sign, an amount or a unit: "bir tıkla" is no number. With
+// bareWords it returns the other numbers in words too, except a "bir" alone,
+// which is mostly "a".
+func numbers(s string, bareWords bool) []number {
 	texts, at := tokens(s)
 	is := func(i int, words ...string) bool { return i >= 0 && i < len(texts) && slices.Contains(words, texts[i]) }
 	digits := func(i int) bool {
@@ -225,7 +227,8 @@ func numbers(s string) []number {
 		}
 		// "bir gün" and "bir hafta" count nothing.
 		oneOfAUnit := end == i+1 && texts[i] == "bir" && n.kind != "percent" && n.kind != "lira"
-		if !inWords || n.kind != "" && !oneOfAUnit {
+		loneBir := end == i+1 && texts[i] == "bir"
+		if !inWords || n.kind != "" && !oneOfAUnit || bareWords && n.kind == "" && !loneBir {
 			n.written = s[at[first][0]:at[last][1]]
 			list = append(list, n)
 		}
