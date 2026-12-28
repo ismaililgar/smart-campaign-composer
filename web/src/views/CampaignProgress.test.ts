@@ -249,3 +249,57 @@ describe('the page while a campaign is sent', () => {
     expect(now.reads).toBe(2)
   })
 })
+
+// Row 24: what became of an approval cannot be read at once.
+describe('the page after an approval whose outcome it could not read', () => {
+  // As stub, but the approval is answered by post, if given, and the campaign
+  // by read from the approval on.
+  async function approve(read: Answer, post?: Answer) {
+    const now = stub(() => Response.json(campaign()))
+    const server = fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const answer = await server(url, init)
+      if (init?.method !== 'POST') return answer
+      now.answer = read
+      return post ? post() : answer
+    })
+    const { app } = await page()
+    await app.get('button[data-test="approve"]').trigger('click')
+    await pass(0)
+    await flushPromises()
+    return { app, now }
+  }
+
+  const offered = 'button[data-test="approve"]:not([disabled])'
+
+  it.each([
+    ['the read is lost', lost, undefined],
+    ['the read is answered 500', refused, undefined],
+    ['the answer of the approval and the read are lost', lost, lost],
+  ])('reads until it can when %s', async (_, read, post) => {
+    const { app, now } = await approve(read, post)
+    const first = now.reads
+    for (const seconds of [0, 1, 2]) {
+      if (seconds) await pass(1000)
+      expect(now.reads).toBe(first + seconds)
+      expect(app.find('[role="alert"]').exists()).toBe(true)
+      expect(app.find(offered).exists()).toBe(false)
+    }
+
+    now.answer = approved(progress({ queued: 5 }))
+    await pass(1000)
+    expect(app.get('[data-test="receipt"]').text()).toContain('1.234')
+    expect(app.get('[data-test="progress"]').text()).toContain('5 bekliyor')
+    expect(app.find('[role="alert"]').exists()).toBe(false)
+    expect(app.find(offered).exists()).toBe(false)
+  })
+
+  it('keeps a refusal and reads nothing more once the campaign is read', async () => {
+    const refusal = () => Response.json({ error: 'Kampanya değişti.' }, { status: 409 })
+    const { app, now } = await approve(() => Response.json(campaign()), refusal)
+    const first = now.reads
+    await pass(10_000)
+    expect(now.reads).toBe(first)
+    expect(app.text()).toContain('Kampanya değişti.')
+  })
+})
