@@ -28,15 +28,14 @@ func main() {
 	}
 }
 
-// quiet is how long after its start the provider does not listen. It does not
-// know what a provider before it passed in its last second, which the limit of a
-// channel spans.
+// quiet is how long the provider does not listen after what a provider before it
+// left is decided. It does not know what that one passed in its last second,
+// which the limit of a channel spans.
 const quiet = time.Second
 
 // run serves until ctx ends. It opens its listener only after the database is
-// prepared, and no earlier than quiet after the start.
+// prepared, and no earlier than quiet after the last commit of an earlier one.
 func run(ctx context.Context, getenv func(string) string, listen func() (net.Listener, error)) error {
-	start := time.Now()
 	s, err := readSettings(getenv)
 	if err != nil {
 		return err
@@ -50,8 +49,14 @@ func run(ctx context.Context, getenv func(string) string, listen func() (net.Lis
 	}
 	defer pool.Close()
 
+	if err := provider.Settle(ctx, pool); err != nil {
+		if ctx.Err() != nil {
+			return nil // stopped while waiting
+		}
+		return err
+	}
 	select {
-	case <-time.After(time.Until(start.Add(quiet))):
+	case <-time.After(quiet):
 	case <-ctx.Done():
 		return nil
 	}
