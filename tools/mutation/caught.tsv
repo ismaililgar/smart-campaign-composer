@@ -15,6 +15,7 @@ To is ignored	TestCountCartCountInAPeriod
 a bad answer is final	TestABadAnswerIsAskedForOnceMoreWithItsProblems
 a bare number may be a percentage	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
 a bare number may be an amount	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a beginning is no same word	TestAWordNumberBeforeTheSameWordIsNotWarnedAbout
 a body counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
 a body that shows nothing	TestATextThatShowsNothingIsRefused
 a changed list is approved	TestAChangedListIsNotApproved
@@ -49,7 +50,12 @@ a late result is taken	TestFailedProductionChannelsApproval
 a line break outside the body	TestControlAndFormatCharactersAreRefused
 a link made with a variable	TestAVariableNextToALinkIsRefused
 a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
+a lira sign before a number is not read	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a lira sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
+a lira sign right after a number is lost	TestANumberOfTheBriefIsAccepted
+a lira sign that ends a number is free	TestASignOfTheNumberBeforeIsNotReadAgain
 a lone bir is a number	TestADigitNumberThatTheBriefsWordsDoNotSayIsRefused
+a longer number counts as alone	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 a message carries another time than it was judged by	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
 a message is settled by a time before its commit	TestASlowCommitAtOneProviderDoesNotLetAnotherPassMore
 a message may repeat	TestTheDatabaseRefusesASecondOrATooLongMessage
@@ -58,12 +64,17 @@ a message over the limit is stored	TestMessagesHeldBackByTheDatabaseDoNotComeOnT
 a missing parent is taken for a group	TestAListThatIsNoTreeIsRejected
 a missing value is accepted	TestAKeyThatDoesNotBelongIsRejected
 a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
+a number in words of a text is warned about	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 a number of a condition is not named	TestAConditionInWeeksOrMonthsIsWarnedAbout
 a number of another kind	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
 a number that is also promised is named	TestANumberThatIsAlsoPromisedIsNotWarnedAbout
 a number that is not in the brief	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a percent sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
+a percent sign right after a number is lost	TestANumberOfTheBriefIsAccepted
+a percent sign that ends a number is free	TestASignOfTheNumberBeforeIsNotReadAgain
 a percentage allows every promise	TestAPercentageAllowsNoOtherPromiseThanADiscount
 a percentage does not allow a discount	TestADiscountNeedsAPercentageOrAnAmountInTheBrief
+a percentage is warned about for its word	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 a period by dates is dropped	TestEveryFieldWithEveryOperator
 a period by days is dropped	TestEveryFieldWithEveryOperator
 a permanent refusal is an acceptance	TestEveryChosenErrorIsRecorded
@@ -107,6 +118,8 @@ a transaction has no end of its own	TestAWriteThatArrivesAfterThe503StoresNothin
 a violation names the group	TestAKeyThatDoesNotBelongIsRejected
 a window of less than a second	TestTheProvidersOwnSecondHoldsAClockSetForward
 a window shorter than a second	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+a word with a unit is doubtful	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+after an amount altı may be a number	TestAltiRightAfterAnAmountInLiraIsNeverANumber
 after cart: anyone's cart is enough	TestCountJudgesEveryoneByTheirOwnHistory
 after cart: cart of any person	TestCountPurchaseAfterLastCartAmongOthers
 after cart: no without a cart	TestCountPurchaseAfterLastCart
@@ -228,10 +241,14 @@ allow TotalSpent NotInLastDays	TestTreesOfARuleShareNoMemory
 allow TotalSpent OnOrAfter	TestTreesOfARuleShareNoMemory
 allow TotalSpent OnOrBefore	TestTreesOfARuleShareNoMemory
 allow TotalSpent Yes	TestTreesOfARuleShareNoMemory
+altı after any number is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+altı anywhere after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+altı is like any word	TestAltiAloneAwayFromAnAmountIsWarnedAbout
 an SMS although the channel is off	TestGeneratedApprovals
 an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an SMS of 161 characters	TestATextLongerThanTheAppAllowsIsRefused
 an SMS without permission	TestGeneratedApprovals
+an amount is warned about for its word	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 an approval of another version gets the receipt	TestTheSameApprovalAgainGivesTheFirstReceipt
 an approved campaign can be changed	TestTheDatabaseRefusesAnyChangeOfAnApprovedCampaign
 an approved campaign can be deleted	TestTheDatabaseRefusesAnyChangeOfAnApprovedCampaign
@@ -268,6 +285,7 @@ another version is approved	TestAnApprovalOfAnOldVersionIsRefused
 any address and text is taken	TestATextLongerThanTheAppAllowsIsRefused
 any confirmation is enough	TestARepeatNeedsToBeConfirmed
 any part of a link is enough	TestOnlyTheLinkOfTheBriefIsAccepted
+any word after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 approvals do not wait for each other	TestManyApprovalsAtOnce
 approved while content runs	TestWhatIsNotFinishedCannotBeApproved
 approved without a text	TestFailedProductionChannelsApproval
@@ -290,6 +308,7 @@ described days are always 30	TestDescribeRegistration
 described period is always 30	TestDescribeOtherNumbersOfDays
 description ignores not in last days	TestDescribeRecentEvents
 description ignores not_in_dates	TestDescribeDateRanges
+digits of the brief are doubtful	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 drop CartAdded Ever	TestNewChecksDatePeriods
 drop CartAdded InDates	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 drop CartAdded InLastDays	TestDescribeRecentEvents
@@ -336,7 +355,9 @@ ever described as never	TestDescribeTimelessCartConditions
 ever looks at anyone's cart	TestCountJudgesEveryoneByTheirOwnHistory
 ever reads orders	TestARuleInAnotherOrderIsARepeat
 every field has a period	TestNewChecksDatePeriods
+every next word is another one	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 everyone may have items	TestEveryone
+four letters are no same word	TestAWordNumberBeforeTheSameWordIsNotWarnedAbout
 four levels allowed	TestNewRejectsAGroupThatContainsItself
 gt compares as gte	TestCountCartCountThreshold
 gte compares as gt	TestCountCartCountThreshold
@@ -360,8 +381,10 @@ never counts as ever	TestCountJudgesEveryoneByTheirOwnHistory
 never described as ever	TestDescribeTimelessCartConditions
 no delay	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
 no lock for a channel	TestARequestWhoseSenderLeavesIsHandledToTheEnd
+no next word is the same word	TestPunctuationAfterBothNumbersIsNoSameWord
 no order has no largest one	TestCountLargestOrder
 no orders is not zero spending	TestCountTotalsInDates
+no word is doubtful by itself	TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord
 nobody is approved	TestAnEmptyRecipientListCannotBeApproved
 nobody reachable counts as everyone	TestCountWithNobodyReachable
 not in last days is ignored	TestCountLastDaysBoundary
@@ -374,6 +397,7 @@ one alternation for both channels	TestRetryAfterAlternatesAndIsNotTooShort
 one day described as a range	TestDescribeARangeOfOneDay
 one day too many	TestAChangedListIsNotApproved
 one decimal means one cent	TestAmountsInLira
+one doubtful source is enough	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 one limit for both channels	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
 only 99 unknown results are counted	TestTheProvidersOwnSecondCounts100LostAnswers
 only the first city counts	TestGeneratedApprovals
@@ -384,6 +408,7 @@ people outside the segment	TestGeneratedApprovals
 people without a permission are counted	TestCountComparesWithTheReachablePeople
 periods are not range checked	TestNewLimitsTheLargestOrder
 permissions swapped	TestGeneratedApprovals
+punctuation is a next word	TestPunctuationAfterBothNumbersIsNoSameWord
 purchase in dates of any person	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
 purchase in dates reads carts	TestCountInDates
 purchase not_in_dates is ignored	TestCountInDates
@@ -429,6 +454,8 @@ the last days have no upper bound	TestTheLastDaysEndWithToday
 the last name for the first	TestGeneratedApprovals
 the limit is open again exactly a second later	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the list names no channel	TestAPermissionThatMovesToTheOtherChannelChangesTheList
+the next word is not looked at	TestPunctuationAfterBothNumbersIsNoSameWord
+the number before takes no sign with it	TestASignOfTheNumberBeforeIsNotReadAgain
 the number of cities not named	TestAValueOutOfRangeNamesTheAcceptedRange
 the number of days is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the period is always 30 days	TestCountCartCountInAPeriod
@@ -445,11 +472,13 @@ the time a message was settled is ignored	TestTheProvidersOwnSecondHoldsAClockSe
 the time is read before the turn	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the window counts from the judging, not the commit	TestTheProvidersOwnSecondStartsAtTheCommit
 the window is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
+the word is named with its kind	TestAltiRightAfterAnAmountInLiraIsNeverANumber
 the work ends with the sender	TestTheStateOfAQueuedRequestIsToldWhenItIsDecided
 the years named wrong	TestAValueOutOfRangeNamesTheAcceptedRange
 thousands in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
 three calls	TestTwoBadAnswersAreAnErrorWithTheProblems
 three decimals allowed	TestAmountsInLira
+three letters are a same word	TestANumberThatOnlyAWordGivesIsWarnedAbout
 too large an amount allowed	TestNewLimitsTheLargestOrder
 too many orders allowed	TestNewLimitsTheCartCount
 total spending has no period	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
@@ -463,3 +492,4 @@ until described as since	TestDescribeDateRanges
 what another provider passed since is settled too	TestMessagesNeverSettledCountAsJustNowUntilTheNextProviderSettlesThem
 words of the brief are no numbers	TestADigitNumberThatTheBriefWritesInWordsIsAccepted
 yes and no described the other way	TestDescribePurchaseAfterLastCart
+yüz is like any word	TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord
