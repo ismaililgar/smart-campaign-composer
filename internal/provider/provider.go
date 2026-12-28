@@ -109,36 +109,18 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, unusable.Error())
 		return
 	}
-	j, err := p.judge(ctx, m)
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !j.passed {
-		p.tooMany(w, m.Channel, j.at)
-		return
-	}
-
 	outcome := p.options.Choose(m)
-	switch outcome {
-	case Temporary:
-		if err := p.recordOutcome(ctx, j, outcome); err != nil {
-			unavailable(w, err)
-			return
-		}
-		writeError(w, http.StatusServiceUnavailable, "try again")
-		return
-	case RateLimited:
-		if err := p.recordOutcome(ctx, j, outcome); err != nil {
-			unavailable(w, err)
-			return
-		}
-		p.tooMany(w, m.Channel, j.at)
-		return
-	}
-	a, same, err := p.store(ctx, m, outcome, j)
+	j, err := p.judge(ctx, m, outcome)
 	if err != nil {
 		unavailable(w, err)
+		return
+	}
+	switch {
+	case !j.passed || outcome == RateLimited:
+		p.tooMany(w, m.Channel, j.at)
+		return
+	case outcome == Temporary:
+		writeError(w, http.StatusServiceUnavailable, "try again")
 		return
 	}
 	// The message is stored. Nothing is held while the answer waits.
@@ -149,8 +131,8 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 			return // the client has gone
 		}
 	}
-	switch {
-	case !same:
+	switch a := j.record; {
+	case !j.same:
 		writeError(w, http.StatusConflict, "the key belongs to another content")
 	case a.State == "refused":
 		writeJSON(w, http.StatusUnprocessableEntity, answer{State: a.State, Reason: a.Reason})
@@ -159,42 +141,6 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, a)
 	}
-}
-
-// store records m for its key and returns the record the key has afterwards,
-// and whether that record has the content of m.
-//
-// One statement checks the key and records the message, so that two requests
-// with one key cannot both find it free. The update changes nothing: it makes
-// the statement return the row that was there. The same statement writes what
-// became of the request.
-func (p *provider) store(ctx context.Context, m Message, outcome Outcome, j judgement) (a answer, same bool, err error) {
-	state, reason := "accepted", ""
-	if outcome == Permanent {
-		state, reason = "refused", refusal
-	}
-	// How an accepted message is answered, for the record of the request.
-	answered := "accepted"
-	if outcome == Delayed || outcome == Dropped {
-		answered = string(outcome)
-	}
-	err = p.pool.QueryRow(ctx, `
-		WITH stored AS (
-			INSERT INTO messages (key, channel, address, subject, body, state, reason)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			ON CONFLICT (key) DO UPDATE SET key = messages.key
-			RETURNING state, id, at, reason, (channel, address, subject, body) = ($2, $3, $4, $5) AS same
-		), recorded AS (
-			UPDATE requests SET outcome = CASE
-				WHEN NOT stored.same THEN 'conflict'
-				WHEN stored.state = 'refused' THEN 'refused'
-				ELSE $8 END
-			FROM stored WHERE requests.id = $9
-		)
-		SELECT state, id, at, reason, same FROM stored`,
-		m.Key, m.Channel, m.Address, m.Subject, m.Body, state, reason, answered, j.id).
-		Scan(&a.State, &a.ID, &a.At, &a.Reason, &same)
-	return a, same, err
 }
 
 // tooMany answers 429 for a request judged at the time at. The channel is free
