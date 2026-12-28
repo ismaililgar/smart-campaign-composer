@@ -359,3 +359,31 @@ func TestManyCutConnectionsAreLateThoughTheProviderIsReady(t *testing.T) {
 	}
 	r.stop()
 }
+
+// Few connections are cut, but the provider was away meanwhile: they count.
+func TestFewCutConnectionsAreLateIfTheProviderWasAway(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, 3)
+	w.campaign(1, 3, one)
+	var ready atomic.Bool
+	d := open(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "POST":
+			panic(http.ErrAbortHandler)
+		case ready.Load():
+			accepted(w, r)
+		default:
+			reply(503, `{}`)(w, r)
+		}
+	}))
+	r := w.send(d.url)
+	r.until("3 cut, and a question asked after them", func() bool { return postCount(d) == 3 && probeCount(d) >= 2 })
+	ready.Store(true)
+	r.until("the places free", func() bool {
+		return w.text("SELECT count(*) FROM send_places WHERE held_until > '-infinity'") == "0"
+	})
+	if n := w.text("SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"); n != "3" {
+		t.Errorf("%s places count as late, want 3", n)
+	}
+	r.stop()
+}
