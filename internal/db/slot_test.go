@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	interval = 10500 * time.Microsecond
+	// (1 s + 25 ms) / 89 while no place is late, in the microseconds of the database.
+	interval = ((time.Second+25*time.Millisecond)/89 + time.Microsecond/2) / time.Microsecond * time.Microsecond
 	ahead    = 25 * time.Millisecond
 )
 
@@ -75,6 +76,18 @@ func slot(t *testing.T, q *db.Queue, channel string) db.Slot {
 	return s
 }
 
+// free gives the place of s back, as after an answer: what is tested here is the
+// time, and a channel has only 10 places.
+func free(t *testing.T, q *db.Queue, channel string, s db.Slot) {
+	t.Helper()
+	if !s.Given {
+		return
+	}
+	if err := q.Free(context.Background(), channel, s); err != nil {
+		t.Errorf("free %s: %v", channel, err)
+	}
+}
+
 func nextAt(t *testing.T, pool *pgxpool.Pool, channel string) time.Time {
 	t.Helper()
 	var at time.Time
@@ -126,6 +139,7 @@ func TestASlotIsGivenAtMost25MillisecondsAhead(t *testing.T) {
 	} {
 		setNextAt(t, f.pool, "sms", at.Add(c.next))
 		s := slot(t, q, "sms")
+		free(t, q, "sms", s)
 		if s.Given != c.given || s.Wait > c.wait || s.Wait < c.least || s.Read.IsZero() {
 			t.Errorf("%s: given %t, wait %s; want %t, %s to %s", name, s.Given, s.Wait, c.given, c.least, c.wait)
 		}
@@ -150,9 +164,10 @@ func TestNoBunchAfterAnIdleTimeOrAClockSetForward(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Three fit between now and 25 ms ahead: at 0, 10.5 and 21 ms.
+		// Three fit between now and 25 ms ahead: at 0, 11.5 and 23 ms.
 		for i := range 3 {
 			s := slot(t, q, "sms")
+			free(t, q, "sms", s)
 			if !s.Given || s.Wait != time.Duration(i)*interval {
 				t.Errorf("clock forward %s, slot %d: given %t, wait %s", forward, i, s.Given, s.Wait)
 			}
@@ -183,6 +198,7 @@ func TestSlotsGoOnSoonAfterTheClockIsSetBack(t *testing.T) {
 						t.Fatal("no more slots are given")
 					}
 					s := slot(t, q, "sms")
+					free(t, q, "sms", s)
 					if s.Wait > 1100*time.Millisecond {
 						t.Fatalf("told to wait %s", s.Wait)
 					}
@@ -205,7 +221,7 @@ func TestSlotsGoOnSoonAfterTheClockIsSetBack(t *testing.T) {
 			if pause := given[before].Sub(setBack); pause > 2*time.Second {
 				t.Errorf("the next slot came %s after the clock was set back", pause)
 			}
-			// 10.5 ms apart is at most 96 in any second.
+			// 11.5 ms apart is at most 87 in any second.
 			for i := 1; i < len(given); i++ {
 				if apart := given[i].Sub(given[i-1]); apart < interval {
 					t.Errorf("slots %d and %d are %s apart in real time", i-1, i, apart)
@@ -244,6 +260,7 @@ func TestSlotsOfManyTakersAreApartAndTheChannelsIndependent(t *testing.T) {
 					t.Errorf("slot of %s: %v", channel, err)
 					return
 				}
+				free(t, q, channel, s)
 				if s.Given {
 					given++
 					mu.Lock()
@@ -261,15 +278,15 @@ func TestSlotsOfManyTakersAreApartAndTheChannelsIndependent(t *testing.T) {
 		var all, near, far int
 		err := f.pool.QueryRow(context.Background(), `
 			SELECT count(*),
-				count(*) FILTER (WHERE next_at - before < interval '10.5 milliseconds'),
-				count(*) FILTER (WHERE next_at - at > interval '35.5 milliseconds')
+				count(*) FILTER (WHERE next_at - before < $2::interval),
+				count(*) FILTER (WHERE next_at - at > $3::interval)
 			FROM (SELECT next_at, at, lag(next_at) OVER (ORDER BY n) AS before
-				FROM given WHERE channel = $1) AS g`, channel).Scan(&all, &near, &far)
+				FROM given WHERE channel = $1) AS g`, channel, interval, ahead+interval).Scan(&all, &near, &far)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if count[channel] != 50 || all != 50 || near != 0 || far != 0 {
-			t.Errorf("%s: %d given, %d stored, %d closer than 10.5 ms, %d further than 25 ms ahead; want 50, 50, 0, 0",
+			t.Errorf("%s: %d given, %d stored, %d closer than the interval, %d further than 25 ms ahead; want 50, 50, 0, 0",
 				channel, count[channel], all, near, far)
 		}
 	}
