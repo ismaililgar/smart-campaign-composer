@@ -12,6 +12,8 @@
 - [ ] The lease is 60 seconds and the provider timeout 10 seconds; no transaction is open while waiting for the provider's answer
 - [ ] Permission and campaign state are read right before every attempt; without permission the message becomes "skipped: no permission" and the provider is not called
 - [ ] Every attempt for the same message carries the same idempotency key and the same content
+- [ ] The key of a message is never used again for another campaign, also after the numbers of the campaigns start over (tables emptied, an older copy of the database put back) while the provider keeps its keys. Seen on 2026-12-28: after `TRUNCATE campaigns RESTART IDENTITY CASCADE` the next campaign is number 1 again. Question for the scope: what is added to campaign + person + channel
+- [ ] Messages of an approved campaign cannot be deleted or emptied, and their text and address cannot be changed, also by the owner of the tables (tried in the review of 05: all of it succeeds today)
 - [ ] One attempt is one request at the provider: the HTTP client of the worker repeats nothing by itself, also when the connection drops (path 13 of 09)
 - [ ] The message of a worker that crashes before sending or after the provider's answer is completed by the other; the provider records a single delivery
 - [ ] The late result of a worker whose lease has expired is not written

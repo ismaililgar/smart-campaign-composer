@@ -6,19 +6,20 @@ The host needs only Docker and `make`; Go and Node run in containers.
 
 | Command | What it does |
 |---|---|
-| `docker compose up --build` | Starts PostgreSQL and `api`: http://127.0.0.1:8080. `--build` is needed after a code change. |
+| `docker compose up --build` | Starts PostgreSQL, `mock-provider` and `api`: http://127.0.0.1:8080. `--build` is needed after a code change. |
 | `docker compose down` | Stops them; the data stays in the `pgdata` volume. |
 | `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
 | `make test` | Vue type check and tests, `go vet`, Go tests with the race detector (and a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
 | `make audit` | `govulncheck` for the Go packages and `npm audit` (from "high" up) for the npm packages. Needs the network, so it is not part of `make test`. |
 | `make test-mutation` | Plants faults in the code one at a time; fails if the scenario tests of the segment rule (without the comparison test) miss one, or if a line of the list no longer matches the code. Can run at the same time as `make test`. |
 
-Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET` and `POST /api/campaigns`, `GET /api/campaigns/{id}`, `GET /api/campaigns/{id}/recipients`, `POST /api/campaigns/{id}/segment` (try again).
+Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET` and `POST /api/campaigns`, `GET /api/campaigns/{id}`, `GET /api/campaigns/{id}/recipients`, `POST /api/campaigns/{id}/segment` (try again), `POST /api/campaigns/{id}/content`, `PUT /api/campaigns/{id}/channels`, `GET` and `POST /api/campaigns/{id}/approval`. `mock-provider`, inside compose only: `POST /messages`, `GET /messages/{key}`, `/healthz`, `/readyz`.
 
 ## Structure
 
 ```
 cmd/api/            the api process: migrations (+ seed if asked) as the owner, HTTP server as campaign_app
+cmd/mock-provider/  the provider process: makes its role and database as the owner, HTTP server as mock_provider
 internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
 internal/calendar/  calendar day in Türkiye
 internal/visible/   whether a text shows anything (brief, question, reason)
@@ -28,6 +29,7 @@ internal/composer/  brief to segment rule: system prompt, three tools, loop, fla
 internal/mockllm/   the mock LLM
 internal/seed/      pure code that generates 5,000 fake people from a reference day
 internal/db/        migrations/*.sql, setup (one transaction), queries, SQL from the rule; dbtest/ gives tests a database
+internal/provider/  the mock SMS and email provider: keys, limit, errors, its own migrations (knows nothing of campaigns)
 internal/httpapi/   JSON endpoints, preparation in the background, health checks, serving the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
 tools/mutation/     `make test-mutation`: the list of faults to plant and its runner
@@ -88,6 +90,9 @@ The main session manages, a subagent writes the code, the user approves every ti
 7. **Handoff:** Every ticket has its own main session. When the ticket is `done`, the main session writes a `## Handoff` section of at most 15 lines in the ticket file, commits it and gives the user the starting prompt of the next ticket. The next ticket is not started in the same session, apart from its draft (see below); the user runs `/clear` and pastes the prompt.
    - The handoff holds only what is not written elsewhere in the repository: open decisions, points that affect the next ticket, methods that worked. Decisions and the review record are not repeated.
    - A new main session starts by reading the `## Handoff` section of the previous ticket.
+   - The starting prompt covers one ticket. If the approval of a ticket is still open when its session ends, the prompt covers that approval and the merge only, and ends with the prompt for the next ticket.
+   - Changes of the process (rules, hooks, this file) are noted in `## Comments` and done in a short session of their own between two tickets, unless a hole in a critical outcome needs them at once.
+   - Trying a screen in the browser is given to a subagent (Sonnet 5.6), which returns what it saw in words and the path of at most one screenshot for each finding.
 
 **Proposals and questions to the user:**
 
@@ -122,6 +127,13 @@ What must never happen is written as an outcome for people, not as the mechanism
 - **Look from outside, before the test scope:** A subagent with a clean context (Sonnet 5.6) gets only `docs/case.md` without the user's notes, two or three sentences on what the ticket builds, and the five outcomes plus "the marketer sees something untrue, loses work or pays for something needless". It gets none of our decisions, scope, design or code. It asks of every action that changes something: twice in a row, at the same time, the answer lost and done again, from another tab, cut off in the middle, on stale data. It follows each path across tickets to the person who gets the message and answers with at most 12 paths.
 - **Every path is settled in the ticket file**, under `## Paths`: a row of the test scope, or the line of code or constraint that closes it, or a question to the user.
 - **A gap is tested, not offered for acceptance.** A case without a test that can lead to a critical outcome gets its test before the presentation; it is never proposed as a known limit. Any other gap reaches the user only after a test was tried, with what stood in the way and what it would cost. "Rare" and "something similar is tested" are no reasons. Gaps are ordered by what the person who gets the message would experience, not by how likely they are.
+- **A label needs an experiment.** Until a case has been run, it is called `UNTRIED: possible hole`, never a limit, a gap, an edge case, rare or low. Four things follow:
+  - "Hard to test" is a claim to check: the attempt is made, for at most 15 minutes, and the row says what was run and what came out in numbers. A reason taken over from a subagent counts as untried until the main session has run it.
+  - An outcome is read in its widest wording. A narrower sentence elsewhere ("requests received" for "messages") does not make a case harmless; the difference between the two is itself a finding.
+  - What breaks a critical outcome in the experiment is called a hole in the first sentence about it, with its number, and is fixed before the presentation. It is not offered as a question.
+  - The words stay the same when a case turns out worse than reported: the user is told what was said before and that it was wrong.
+- **The matrix finds what nobody thought of.** From 09 on every ticket that changes something has a table `## Matrix`, filled with the test scope and again in review. Rows: every action, with the endpoints and the writing statements it consists of in backticks (`POST /messages`, `INSERT INTO messages`). Columns, always these: Twice, At once, Answer lost, Cut off, Slow database (between any two steps), Restart, Clock moved, Stale data, At the limit. A cell names a test, or `tried:` with what came out in numbers, or `none:` with the reason why it cannot happen. An empty cell is a case to try, not one to explain away.
+- **`.githooks/ticket-check` stops the merge** of a ticket whose "Not covered" has a row without a trial or something untried, or whose matrix lacks an endpoint or writing statement that the branch adds, has an unfilled cell or names a test that does not exist. It cannot see whether what is written is true: the main session runs again what a cell claims, and the user reads.
 - **The evaluators have no API key.** A ticket with a screen is also tried with the mock and with briefs that are not among its examples.
 - **Only the user accepts a risk.** The main session does not call a path harmless. It writes the final effect on the marketer and on the person who gets the message; "not in this ticket" names the ticket that closes it and adds the criterion there.
 - **Before the code the user gets one screen:** at most 5 of the most serious paths, told as events, how each is closed, and the questions. The table of the test scope stays in the file.
@@ -141,7 +153,7 @@ The user reviews tests before code and must see what is covered, and what is not
 
 **In the conversation** (Turkish, fits on one screen):
 
-1. **Not covered**, first: every case without a test, one line each: the case, what the marketer and the person who gets the message would experience in the end, why it has no test. In two groups, in this order: first what is really not tested and nothing will close, which is where the user looks closely; then what another ticket or a proposed fix closes, each with where and how. This list is never shortened or summed up. A case covered in one layer only (the rule, but not the mock or the screen) belongs here.
+1. **Not covered**, first: every case without a test, one line each: the case, what the marketer and the person who gets the message would experience in the end, what was tried and what came out (or `UNTRIED: possible hole`, and those rows come first), why it has no test. In two groups, in this order: first what is really not tested and nothing will close, which is where the user looks closely; then what another ticket or a proposed fix closes, each with where and how. This list is never shortened or summed up. A case covered in one layer only (the rule, but not the mock or the screen) belongs here.
 2. **Covered:** one row per behavior, at most about 12 rows, a short sentence per cell: the case and its expected result, in concrete words ("a brief with a cart condition but no time is refused", not "invalid input"); the fault that breaks the test; the criterion; `file:line`. Similar cases share a row with their count ("all 81 provinces").
 3. One line with the results of `make test` and `make test-mutation`, and the link to the full table.
 
@@ -162,7 +174,7 @@ It holds for every session and subagent throughout development. Only the user de
 5. **Pinning test:** A test that protects existing correct behavior passes from the start. The report says so, and shows that the test fails when the code is broken on purpose.
 6. **Verification:** The main session runs the `Red-Test` commits in a separate copy to see that the tests really fail, and lists every `Test-Change-Approved` line in the presentation.
 
-`.githooks/commit-msg` enforces the commit order of 2-4 and the ticket branches (see "Commits"); `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it and from rewriting the history. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
+`.githooks/commit-msg` enforces the commit order of 2-4, the ticket branches (see "Commits") and, at the merge, `ticket-check`; `.claude/hooks/tdd-guard.sh` keeps Claude from bypassing it and from rewriting the history. The git hook turns itself on when a Claude Code session opens; by hand: `git config core.hooksPath .githooks`. The hook's test: `.githooks/test.sh`. The hook cannot know whether a test really failed or an approval was really given; step 6 checks that.
 
 **Sufficient coverage:** The test scope is not built around a single example brief. Finite lists (fields, operators, states) are not sampled; all of them are tried. Work that changes the segment rule code, and 05, 10, 12 and 15, also extend the mutation list; the main session runs `make test-mutation` in review, and the ticket is not presented to the user while any fault goes uncaught.
 

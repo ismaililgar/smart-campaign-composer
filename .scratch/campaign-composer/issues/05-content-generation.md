@@ -230,14 +230,17 @@ Written on 2026-12-28, after the agent review. Planted: the fault was put into a
 
 **Not covered**
 
-| Case | What happens | Why there is no test |
-|---|---|---|
-| A promise without a listed word ("fiyatınız bir yıl sabit", "vale aracınızı karşılıyor"), or a code without a digit and without "kod" next to it ("BAHAR ile alın") | No warning; if the marketer does not notice it, a person may get an offer or a code that does not exist | A list cannot name them all: 13 of 60 invented promises of the trial went unnoticed |
-| A brief with "yüz" as a face ("yüz bakım ürünleri") | A bare "100" in the text is not refused | Found after row 63; "%100" and "100 TL" are still refused |
-| A date or time the brief writes another way ("10.00-18.00" and "18.00 saatleri", "ikinci ürün" and "2. ürün", "12 taksit" and "on iki ay") | A second call, at worst an error; nobody gets anything wrong | 5 of 220 honest texts of the trial |
-| How the page looks in a real browser, line breaks in the email included | The marketer could misread a text | Seen by hand on 2026-12-28 with the mock; 19 is good to have only |
-| The owner of the database empties the tables (`TRUNCATE`) or changes messages | The queue of an approved campaign could be lost or changed | The app has no such right (tested); the owner is not limited |
-| Every number in words between 1,000 and 999,999 | A number read wrongly would be refused or let through | 1-999 all, then every 7919th and the edges |
+Reviewed again on 2026-12-28 under the rule "a label needs an experiment" (`CLAUDE.md`), at the request of the user. Two rows were worse than written before.
+
+| Case | What the marketer and the person who gets the message could experience | Tried, and what came out | Why there is no test |
+|---|---|---|---|
+| A word of the brief that is also a number: "500 TL altı" (6), "yüz bakım" (100), "kırk yılda bir" (40), "bin kere" (1,000) | The text may name that number without a unit, "6 ürün", although the brief does not; if the marketer does not notice it, a person may get a wrong number | 19 texts for 4 briefs: 7 pass, all without a unit; every one with %, TL, gün, ay, kat, puan or taksit is refused. **Before, the row named only "yüz"** | Would pin a wrong behavior; question to the user |
+| The owner of the database empties the tables or changes messages | The page says "approved, sent to N" while nobody gets anything, or people get a changed text. After `RESTART IDENTITY` a new campaign gets an old number, and with it old keys at the provider: people may get nothing although it looks sent | `UPDATE`, `DELETE` and `TRUNCATE` of `messages` and `TRUNCATE campaigns CASCADE` all succeed as the owner; `UPDATE` and `DELETE` of an approved campaign are refused. **Before, the row did not name the numbers used again** | Criteria added to 10 |
+| A promise without a listed word, or a code without a digit and without "kod" next to it ("BAHAR ile alın") | No warning; if the marketer does not notice it, a person may get an offer or a code that does not exist | 60 invented promises: 13 unnoticed | A list cannot name them all |
+| A date or time the brief writes another way ("10.00-18.00" and "18.00 saatleri", "ikinci ürün" and "2. ürün") | A second call, at worst an error; nobody gets anything wrong | 220 honest texts: 5 refused | Would pin a wrong refusal |
+| How the page looks in a real browser, line breaks in the email included | The marketer could misread a text | Seen by hand once, with the mock | 19: the small part tries the way through the page, not its looks |
+
+No longer open: every amount in words from 1,000 to 999,999, also in one word, against its digits and against the next number: 3,996,000 comparisons, 0 wrong (3.5 min, so the test keeps every 7919th). The test of "onay, altın, yüzünden" was seen to fail with a planted fault (a word that begins with a number word counts).
 
 Closed by another ticket:
 
@@ -359,7 +362,7 @@ Closed by another ticket:
 | 5 | `internal/content/digits_joined_test.go:34` | yüzdeelli, ellibin TL, kırksekiz saat: `number` | red; planted: a number that is not in the brief, a word that begins like a number counts |
 | 5 | `internal/content/digits_joined_test.go:41` | 2-999 joined, as percentage and lira, compared with digits | red; planted: a number that is not in the brief, hundreds in words are lost, every number is refused |
 | 5 | `internal/content/digits_joined_test.go:60` | %30ʼa, yüzdeotuz: accepted | planted: every number is refused, a word that begins like a number counts |
-| 5 | `internal/content/digits_joined_test.go:66` | onay, altın, yüzünden: no numbers | **not tried** |
+| 5 | `internal/content/digits_joined_test.go:66` | onay, altın, yüzünden: no numbers | planted: a word that begins with a number word counts |
 | 5 | `internal/content/half_and_quoted_after_test.go:10` | yüzde-elli, yüzde otuz buçuk: `number` | red; planted: a number that is not in the brief, a word that begins like a number counts |
 | 5 | `internal/content/half_and_quoted_after_test.go:20` | %30,5 = yüzde otuz buçuk | red; planted: every number is refused, a word that begins like a number counts |
 | 8 | `internal/content/long_word_test.go:36` | six texts of one word, 4,000 characters: under 2 s each | planted: the slow split of b3e3ddb |

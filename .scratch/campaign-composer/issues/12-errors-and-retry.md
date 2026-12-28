@@ -9,6 +9,7 @@
 **Estimate:** 2.5 h, 50 min of them the user. **Actual:** -
 
 - [ ] On 429, `Retry-After` is applied in both formats and all workers of that channel wait; the other channel is not affected
+- [ ] The wait of a `Retry-After` date is the date minus the `Date` header of the same answer, never less than 1 s, so that a clock of the worker that differs from the one of the provider does not matter. Tested with a worker clock an hour ahead and an hour behind. Without a usable `Date` header the clock of the worker is used, with the same 1 s at least
 - [ ] A missing or malformed `Retry-After` falls back to a safe default wait
 - [ ] 5xx, timeouts and dropped connections are retried with a growing wait and random jitter: from 2 seconds to at most 5 minutes
 - [ ] The time of the next attempt is in the database; the worker sends other messages meanwhile, and a restart does not lose it

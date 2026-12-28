@@ -255,6 +255,10 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
   - The limit counts the requests that passed in any window of 1 second. Counting refused ones too shut a channel for good at 130/s. It is kept in the database under a lock per channel, so that neither a restart nor a second process starts a limit of its own; judging a request took about 2 ms.
   - Accepted and permanently refused are kept for a key; a temporary error or a 429 is not, so the next try can still be accepted. The result is stored before any delay, so that a state query does not miss it.
   - The keys are in a second database on the same server, with a role of its own; `docker compose down -v` deletes both together, so old keys never meet new campaigns.
+  - Unusable requests and state queries are recorded but do not count for the limit: they deliver nothing. Proposed by the AI, approved by the user.
+  - If the clock of the database is set back while a channel is full, the channel stays shut until the clock has caught up. The alternative, ignoring times in the future, could let more than 100 pass. Proposed by the AI, approved by the user.
+  - **Clocks of worker and provider that differ:** The user asked for the action to be written down together with the limitation. The worker (ticket 12) takes the wait of a `Retry-After` date from the `Date` header of the same answer, not from its own clock, and waits at least 1 s. Tried: both headers are in the 429 of the mock, 2 s apart. **Limitation:** without a usable `Date` header the worker has only its own clock; and the mock takes `Date` from its process and `Retry-After` from the database, so a difference between those two remains (in compose they share one machine).
+  - Judging a request and storing its message are one transaction. In two, messages that waited for a slow database were stored together: 117 in one second in a trial, 100 with one transaction. The price: if storing fails, the request is not recorded either (it gets 503), and requests of a channel wait for each other. The user asked for the case in detail; the AI had presented it as an untested gap.
   - Alternative for the limit: times in the memory of the process, the AI's first proposal. It changed it while answering the user's questions about restarts and several processes; the user approved.
 
 ## Withdrawing permission: a test screen with two scenarios
@@ -280,7 +284,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 1. What the marketer wanted once, a person gets once: also when the same brief request or approval arrives again or at the same time. The provider does not deliver the same idempotency key more than once; there is a single message per campaign + person + channel.
 2. No check made after a permission is withdrawn results in a send.
 3. No check made after a stop is recorded results in a send.
-4. The provider receives no more than 100 requests on a channel in any 1-second window.
+4. The provider receives no more than 100 requests, and stores no more than 100 messages, on a channel in any 1-second window.
 5. Every message reaches a definite final state; no message is lost or left hanging.
 6. Every message in the "sent" state has an acceptance record at the provider; no message with an acceptance record at the provider appears as "failed", "skipped" or "cancelled".
 
@@ -506,6 +510,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 0 | 03: closing | L | 0.5 h | Sun |
 | 1 | 05: content and approval (with 08) | D P L | 2.5 h | Mon |
 | 2 | 09: mock provider | D R | 1 h | Mon |
+| 2b | 23: a warning for words that are also numbers | L | 0.7 h | Mon |
 | 3 | 10: sending within the rate limit (with 11) | D R P | 3 h | Mon-Tue |
 | 4 | 12: errors, retry and stopping (with a part of 14) | D R P | 2.5 h | Tue |
 | 5 | 16: chaos test | D R P | 1.5 h | Tue-Wed |
@@ -531,6 +536,26 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Only the table of tests: a missing case would stay invisible in it.
 - **Limitation:** The list of cases is written by the AI; a case it does not think of is missing from both parts. The blind check and the user's reading are the check on that.
 - **User steered:** The user asked for the list of tests before the code and for the lines to read in the critical areas. After the AI's proposal they asked for more detail: they could be told that the tests pass and only find out by opening them that a case, such as a cart condition without a date, is not covered. They also asked that the main sessions know this when they give work to subagents. The AI added the list of uncovered cases and how it is made. Its first form was a table with five columns for every test; the user said that bulk output distracts and breaks the focus, and asked for output that is readable and sufficient. Now the conversation gets one screen and the ticket file the full table.
+
+## A gap has no label until it was tried
+
+- **Choice:** A case without a test is called `UNTRIED: possible hole` until an experiment was run, and its row says what was run and what came out. An outcome is read in its widest wording. What breaks a critical outcome is fixed before the presentation. The full rule: `CLAUDE.md`, "Outcomes, and a look from outside".
+- **Why:** In ticket 09 the AI presented "messages pile up behind a slow database" as not covered, "needs a set-up that was not written". The user asked for detail; a short test then showed 117 messages of a channel stored in one second. Causes, as the AI sees them from the records:
+  - The label came before the experiment. The reason was the one of the subagent, passed on unchecked.
+  - The outcome was read by its narrow wording: the limit counts requests received, so it looked fulfilled, although the outcome speaks of messages.
+  - The rule against this existed ("a gap is tested, not offered for acceptance") but nothing in the report showed whether it had been followed.
+  - It is a pattern: the second campaign from a lost answer (03), and the untried limits and promises (05), were also played down until the user asked.
+- **Alternative:** Only a reminder to be careful. The rule existed and was not followed, so the row itself now has to show the experiment.
+- **Added the same day: a matrix and a hook.** Every action of a ticket is crossed with the same nine disturbances, and a cell without a test, a trial or a reason stops the merge (`.githooks/ticket-check`; the endpoints and writing statements are read from the diff). A person has to remember a case; an empty cell shows itself. The chaos test (16) judges the outcomes without knowing the cause, for what has no column.
+- **Limitation:** The hook sees that a cell is filled, not that it is true. A disturbance without a column, and an action that is neither an endpoint nor a writing statement in Go, stay unseen by it. The tickets before 09 have no matrix. The user's reading, the blind check and running the claims again remain.
+- **User steered:** The user pointed out that the AI tends to play down real holes and bigger problems with labels such as "not a problem" or "known limit", and asked for the cause and an improvement. The causes and the rule are the AI's. The user then asked whether the remaining weakness, the case nobody thinks of, could be solved and how a hook could check it; the AI proposed the matrix and the hook and the user had both added.
+
+## A session holds one ticket
+
+- **Choice:** The starting prompt of a session covers one ticket; process changes get a session of their own; the browser is tried by a subagent.
+- **Why:** Measured on 2026-12-28: the session of 05 reached 360,000 tokens and was compacted twice, with screenshots of the browser as its largest results; the next one reached 333,000 with the closing of 05, all of 09 and a change of the process. A compaction keeps a summary only.
+- **Alternative, open:** Reading files in parts and printing less. The user pointed out that something could be missed that way and left it to be measured in another session if needed; until then the main session reads as before, the whole diff included.
+- **User steered:** The user asked what could be improved. The AI had written the prompt that joined the closing of 05 with 09; the user remarked that they could have changed it too. They accepted the separate sessions, the browser by a subagent and the handoff.
 
 ## A brief sent again opens no second campaign
 
