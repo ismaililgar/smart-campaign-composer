@@ -46,8 +46,9 @@ func oneLine(s string) string {
 }
 
 // Warnings returns what the marketer should look at in texts that may be stored:
-// a number the brief has only as a condition, a promise the brief does not make,
-// and a link or code of the brief that the SMS leaves out.
+// a number the brief has only as a condition or in a word that may be no number,
+// a promise the brief does not make, and a link or code of the brief that the SMS
+// leaves out.
 func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 	var conditions []figure
 	if root, ok := rule.Root(); ok {
@@ -60,8 +61,8 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 	discount := slices.ContainsFunc(source.numbers, func(n number) bool { return n.kind == "percent" || n.kind == "lira" })
 
 	var warnings []Problem
-	add := func(field, code, found string) {
-		p := Problem{Field: field, Code: code, Found: found}
+	add := func(field, code, found, word string) {
+		p := Problem{Field: field, Code: code, Found: found, Word: word}
 		if !slices.Contains(warnings, p) {
 			warnings = append(warnings, p)
 		}
@@ -75,7 +76,10 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 		rest = take(rest, codes(rest), func(string) {})
 		for _, n := range numbers(rest, false) {
 			if onlyCondition(n, source.numbers, conditions) {
-				add(f.name, "audience", n.written)
+				add(f.name, "audience", n.written, "")
+			}
+			if word := source.onlyWord(n); word != "" {
+				add(f.name, "word", n.written, word)
 			}
 		}
 		// lower and oneLine keep the number of characters, so a place in low is one in
@@ -89,15 +93,51 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 				continue
 			}
 			from := utf8.RuneCountInString(low[:m[2]])
-			add(f.name, "promise", string(text[from:from+utf8.RuneCountInString(low[m[2]:m[1]])]))
+			add(f.name, "promise", string(text[from:from+utf8.RuneCountInString(low[m[2]:m[1]])]), "")
 		}
 	}
 	if on.SMS {
 		for _, piece := range source.missing(t.SMS, brief) {
-			add("sms", "missing", piece)
+			add("sms", "missing", piece, "")
 		}
 	}
 	return warnings
+}
+
+// onlyWord returns the word of the brief that n comes from, if the brief has n
+// only in words that may be no number.
+func (s source) onlyWord(n number) string {
+	word := ""
+	for _, b := range s.numbers {
+		if !b.allows(n) {
+			continue
+		}
+		if !b.doubtful(n) {
+			return ""
+		}
+		if word == "" {
+			word = b.word
+		}
+	}
+	return word
+}
+
+// doubtful reports whether b, of a brief, may be no number where a text says n: a
+// word without a unit that is "altı" or "yüz" by itself, or stands before another
+// word than n does.
+func (b number) doubtful(n number) bool {
+	return b.word != "" && b.kind == "" && (b.alone || !sameWord(b.next, n.next))
+}
+
+// sameWord reports whether a and b are one word with other endings: one is the
+// beginning of the other, or their first four letters agree.
+func sameWord(a, b string) bool {
+	x, y := []rune(a), []rune(b)
+	same := 0
+	for same < len(x) && same < len(y) && x[same] == y[same] {
+		same++
+	}
+	return same > 0 && (same == min(len(x), len(y)) || same >= 4)
 }
 
 // missing returns the links and codes of the brief that text does not hold.

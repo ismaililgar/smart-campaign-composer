@@ -74,7 +74,8 @@ func fullView(c db.Campaign) campaignView {
 // fieldNames is what the screen calls each field.
 var fieldNames = map[string]string{"sms": "SMS", "subject": "E-posta konusu", "body": "E-posta metni"}
 
-// sentences say a problem or a warning; %s is the piece of the text.
+// sentences say a problem or a warning; %s is the piece of the text, and in that of
+// "word" the second is the word of the brief.
 var sentences = map[string]string{
 	"json":      "Yanıt okunamadı.",
 	"empty":     "Metin boş.",
@@ -88,12 +89,16 @@ var sentences = map[string]string{
 	"audience":  "%s brief'te yalnızca kitle koşulu olarak geçiyor; alıcı bunu bir söz sanabilir.",
 	"promise":   "“%s” brief'te geçmiyor; bir söz veriyor olabilir.",
 	"missing":   "Brief'teki %s bu metinde yok.",
+	"word":      "%s için brief'te yalnızca “%s” sözcüğü var; orada bir sayı olmayabilir.",
 }
 
 func sentence(p content.Problem) string {
 	text := sentences[p.Code]
-	if strings.Contains(text, "%s") {
+	switch strings.Count(text, "%s") {
+	case 1:
 		text = fmt.Sprintf(text, p.Found)
+	case 2:
+		text = fmt.Sprintf(text, p.Found, p.Word)
 	}
 	if p.Field == "" {
 		return text

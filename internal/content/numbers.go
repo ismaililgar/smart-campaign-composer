@@ -17,6 +17,10 @@ type number struct {
 	value   string // the same for every way of writing it
 	kind    string // percent, lira, a unit such as gün, or empty
 	written string // as it stands in the text, with what gives its kind
+
+	word  string // of a number in words: those words as they stand, without the kind
+	alone bool   // "altı" or "yüz" by itself, each of which is another word too
+	next  string // the word right after it, in lower case; empty before punctuation
 }
 
 var (
@@ -230,6 +234,15 @@ func numbers(s string, bareWords bool) []number {
 		loneBir := end == i+1 && texts[i] == "bir"
 		if !inWords || n.kind != "" && !oneOfAUnit || bareWords && n.kind == "" && !loneBir {
 			n.written = s[at[first][0]:at[last][1]]
+			if inWords {
+				n.word = s[at[i][0]:at[end-1][1]]
+				n.alone = end == i+1 && (texts[i] == "altı" || texts[i] == "yüz")
+			}
+			if after := last + 1; after < len(texts) {
+				if r, _ := utf8.DecodeRuneInString(texts[after]); unicode.IsLetter(r) {
+					n.next = texts[after]
+				}
+			}
 			list = append(list, n)
 		}
 		i = end - 1

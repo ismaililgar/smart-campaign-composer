@@ -104,13 +104,17 @@ func (s source) check(text string, add func(code, found string)) {
 	}
 }
 
-// allows reports whether the brief has n: the same value of the same kind. A
-// bare number may be any number of the brief that is no percentage and no amount.
+// allows reports whether the brief has n.
 func (s source) allows(n number) bool {
-	return slices.ContainsFunc(s.numbers, func(b number) bool {
-		bare := n.kind == "" && b.kind != "percent" && b.kind != "lira"
-		return b.value == n.value && (bare || b.kind == n.kind)
-	})
+	return slices.ContainsFunc(s.numbers, func(b number) bool { return b.allows(n) })
+}
+
+// allows reports whether b, of a brief, lets a text hold n: the same value of the
+// same kind. A bare number may be any number of the brief that is no percentage
+// and no amount.
+func (b number) allows(n number) bool {
+	bare := n.kind == "" && b.kind != "percent" && b.kind != "lira"
+	return b.value == n.value && (bare || b.kind == n.kind)
 }
 
 // take hands every span of s to found and returns s with the spans blanked out,
