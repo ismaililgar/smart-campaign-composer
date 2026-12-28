@@ -158,6 +158,11 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Closing it as "skipped".
 - **Why:** The first attempt may have arrived; saying "not sent" could be false.
 - **User steered:** The AI proposed closing the message as "uncertain". The user asked for the state to be queried first if the provider supports it. The AI proposed querying by idempotency key.
+- **Decided in ticket 12:**
+  - A question takes a slot and a place of the limit like a message: beside the limit, 387 requests arrived in a second in a trial, inside it 96. The provider itself does not count them.
+  - "No record" closes a message only 10 s after a 5xx, and 60 s after a request that got no answer at all. With 10 s for both, 20 of 20 requests that stood in the network arrived after their message was closed as "cancelled". Without an answer to the question a message is "uncertain" 70 minutes after its first request.
+  - **Limitation:** a request that arrives later than 60 s after it was sent still reaches the person, though the marketer reads "cancelled", "skipped" or "failed". Not tried; looked at after Wednesday 2026-12-30.
+  - **User decided:** accepted the AI's proposals and asked that this case be written down as a limitation; the 60 s change if the later trials say so.
 
 ## Worker crashes: leases with a time limit
 
