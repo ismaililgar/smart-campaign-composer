@@ -26,6 +26,8 @@ services:
       DATABASE_URL: postgres://campaign_app:campaign_app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
       # The owner of the database: migrations and the seed, before listening.
       MIGRATION_DATABASE_URL: postgres://app:app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
+      # The role of the workers: api gives it the password written here.
+      WORKER_DATABASE_URL: postgres://campaign_worker:campaign_worker@postgres:5432/campaign?sslmode=disable&connect_timeout=5
       # Adds the 5,000 fake people to a database that has nobody.
       SEED_PEOPLE: "true"
     ports:
@@ -52,12 +54,14 @@ services:
       # the owner if they are missing. Local development only.
       PROVIDER_DATABASE_URL: postgres://mock_provider:mock_provider@postgres:5432/mock_provider?sslmode=disable&connect_timeout=5
       PROVIDER_OWNER_DATABASE_URL: postgres://app:app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
-      # How it errs. Empty keeps the default: 5, 1, 3, 1 and 0.2 percent, and a delay of 2s.
-      PROVIDER_TEMPORARY_ERROR_PERCENT: ${PROVIDER_TEMPORARY_ERROR_PERCENT:-}
-      PROVIDER_PERMANENT_ERROR_PERCENT: ${PROVIDER_PERMANENT_ERROR_PERCENT:-}
-      PROVIDER_DELAY_PERCENT: ${PROVIDER_DELAY_PERCENT:-}
-      PROVIDER_DROPPED_PERCENT: ${PROVIDER_DROPPED_PERCENT:-}
-      PROVIDER_RATE_LIMIT_PERCENT: ${PROVIDER_RATE_LIMIT_PERCENT:-}
+      # How it errs, in percent. No random errors until ticket 12 brings the retries:
+      # until then a failed attempt waits for the end of its lease, and nothing ends
+      # one whose errors do not stop. PROVIDER_DELAY empty keeps the default of 2s.
+      PROVIDER_TEMPORARY_ERROR_PERCENT: ${PROVIDER_TEMPORARY_ERROR_PERCENT:-0}
+      PROVIDER_PERMANENT_ERROR_PERCENT: ${PROVIDER_PERMANENT_ERROR_PERCENT:-0}
+      PROVIDER_DELAY_PERCENT: ${PROVIDER_DELAY_PERCENT:-0}
+      PROVIDER_DROPPED_PERCENT: ${PROVIDER_DROPPED_PERCENT:-0}
+      PROVIDER_RATE_LIMIT_PERCENT: ${PROVIDER_RATE_LIMIT_PERCENT:-0}
       PROVIDER_DELAY: ${PROVIDER_DELAY:-}
     depends_on:
       postgres:
@@ -68,6 +72,27 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    restart: on-failure
+
+  # Sends the messages of approved campaigns, inside the rate limit of the
+  # provider. The limit holds for any number of them.
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      DATABASE_URL: postgres://campaign_worker:campaign_worker@postgres:5432/campaign?sslmode=disable&connect_timeout=5
+      PROVIDER_URL: http://mock-provider:8080
+    deploy:
+      replicas: 2
+    depends_on:
+      # api has migrated the database and set the password of the role.
+      api:
+        condition: service_healthy
+      mock-provider:
+        condition: service_healthy
+    # To finish what it holds after SIGTERM.
+    stop_grace_period: 20s
     restart: on-failure
 
 volumes:
