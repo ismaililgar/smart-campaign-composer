@@ -19,7 +19,7 @@ import CampaignContent from '../components/CampaignContent.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 
-// How often a campaign that is being prepared is read again.
+// How often a campaign that is being prepared or sent is read again.
 const pollMillis = 1000
 
 const id = String(useRoute().params.id)
@@ -60,7 +60,9 @@ async function load() {
     await readPreview()
     // The content starts right after the segment is ready, maybe not yet.
     const starting = before === 'preparing' && campaign.value.content?.state === 'none'
-    if (!left && (starting || campaign.value.content?.state === 'running')) {
+    // Until every message is final, also after a read that failed.
+    const unsent = campaign.value.progress?.completed === false
+    if (!left && (starting || unsent || campaign.value.content?.state === 'running')) {
       timer = setTimeout(load, pollMillis)
     }
   }
