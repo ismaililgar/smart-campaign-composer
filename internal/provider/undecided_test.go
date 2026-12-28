@@ -247,3 +247,25 @@ func TestTheStateOfAKeyUndecidedTooLongIsNotTold(t *testing.T) {
 		t.Errorf("after the release: %+v, want 404", a)
 	}
 }
+
+// A provider knows nothing of the requests of another one, and of one that has
+// ended: there the database has to say that the key is undecided.
+func TestTheStateAskedAtAnotherProviderIsToldWhenTheRequestIsDecided(t *testing.T) {
+	t.Parallel()
+	pool := database(t)
+	a := serving(t, pool, provider.Options{})
+	b := serving(t, pool, provider.Options{})
+
+	release := held(t, pool)
+	sent := later(a, "k")
+	time.Sleep(500 * time.Millisecond)
+	state := asked(b, "k")
+	time.Sleep(time.Second)
+	release()
+	if got := <-sent; got.status != 200 {
+		t.Errorf("the request: %+v", got)
+	}
+	if got := <-state; got.status != 200 || got.State != "accepted" {
+		t.Errorf("the state asked at the other provider: %+v, want 200 accepted", got)
+	}
+}
