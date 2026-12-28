@@ -29,6 +29,8 @@ type lane struct {
 	sent  []byte   // all of it, as it left the client
 	queue [][]byte // not passed on yet
 	gone  bool     // its client has given the connection up
+
+	client net.Conn
 }
 
 func between(t *testing.T, url string) *relay {
@@ -60,6 +62,7 @@ func between(t *testing.T, url string) *relay {
 				continue
 			}
 			l := &lane{}
+			l.client = client
 			r.mu.Lock()
 			r.lanes, r.conns = append(r.lanes, l), append(r.conns, client, server)
 			r.mu.Unlock()
@@ -85,6 +88,15 @@ func (r *relay) open()  { r.set(func() { r.still = false }) }
 // keep holds what is given up from now on, also after open, until deliver.
 func (r *relay) keep()    { r.set(func() { r.keeping = true }) }
 func (r *relay) deliver() { r.set(func() { r.keeping = false }) }
+
+// cut ends the connections of the clients, but keeps what they have sent.
+func (r *relay) cut() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, l := range r.lanes {
+		l.client.Close()
+	}
+}
 
 // read takes what the client sends, also while the network stands still, and so
 // sees it give the connection up.

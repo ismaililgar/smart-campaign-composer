@@ -199,6 +199,52 @@ func TestNeverMoreThan100ASecondWhenRequestsGivenUpArriveLate(t *testing.T) {
 	}
 }
 
+// Something on the way ends the connections while the network stands still, but
+// passes on what it took, as a second stall ends.
+func TestNeverMoreThan100ASecondWhenCutRequestsArriveLate(t *testing.T) {
+	const each = 300
+	w := newWorld(t, each)
+	w.campaign(1, each, bothChannels...)
+	h, records := mock(t, nil)
+	d := open(t, h)
+	network := between(t, d.url)
+	var senders []running
+	for range 2 {
+		senders = append(senders, start(t, w.workerPool(8), network.url, sending.Options{}))
+	}
+	t.Cleanup(network.open)
+	grows(t, senders[0], d, 100)
+
+	before := map[string]int{}
+	for _, channel := range bothChannels {
+		before[channel] = network.messagesLeft(channel)
+	}
+	network.keep()
+	network.stall()
+	for range 15 { // 3 s: at least one question is not answered in its 2 s
+		time.Sleep(200 * time.Millisecond)
+		network.cut()
+	}
+	for _, channel := range bothChannels {
+		left, held := network.messagesLeft(channel)-before[channel], network.abandoned(channel)
+		if left > 10 || held < 5 {
+			t.Fatalf("%s: %d messages left without an answer, %d of them held; want at most 10, and 5 to prove something",
+				channel, left, held)
+		}
+	}
+	network.open()
+	grows(t, senders[0], d, 200)
+	network.stall()
+	time.Sleep(time.Second)
+	network.deliver()
+	network.open()
+	senders[0].until("the cut and all others", func() bool { return w.settled() && postCount(d) == 2*each })
+	for _, r := range senders {
+		r.stop()
+	}
+	limitHeld(t, d, records, 2*each)
+}
+
 // Row 41: what a connection has not sent when it is given up is dropped, so the
 // client resets it instead of closing it.
 func TestAConnectionThatIsGivenUpIsReset(t *testing.T) {

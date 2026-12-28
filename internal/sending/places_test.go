@@ -310,10 +310,28 @@ func TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady(t *testing.T) {
 					t.Fatalf("a message left %s after the provider was ready, want 1.1 s or more", after)
 				}
 			}
-			// Cut connections are common: they do not slow the channel for a minute.
-			if n := w.text("SELECT count(*) FROM send_places WHERE late_until > '-infinity'"); n != "0" {
-				t.Errorf("%s places count as late after a cut connection", n)
+			// A question failed meanwhile: the cut requests may still arrive.
+			if n := w.text("SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"); n != "10" {
+				t.Errorf("%s places count as late after the provider was away, want 10", n)
 			}
 		})
 	}
+}
+
+// The provider cuts some connections but is ready: common, so it does not slow
+// the channel for a minute.
+func TestCutConnectionsOfAReadyProviderAreNotLate(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, 30)
+	w.campaign(1, 30, one)
+	d := open(t, first(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }), accepted))
+	r := w.send(d.url)
+	r.until("one cut, 29 sent", func() bool { return w.states() == "sending 1, sent 29" })
+	r.until("the place free", func() bool {
+		return w.text("SELECT count(*) FROM send_places WHERE held_until > '-infinity'") == "0"
+	})
+	if n := w.text("SELECT count(*) FROM send_places WHERE late_until > '-infinity'"); n != "0" {
+		t.Errorf("%s places count as late, want 0", n)
+	}
+	r.stop()
 }
