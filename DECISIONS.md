@@ -250,6 +250,12 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 - **Choice:** Default rates: 5% temporary errors, 3% delays, 1% permanent errors, 1% "accepted but the connection dropped", 0.2% random 429. Environment variables change them. The provider itself also enforces the limit of 100/s per channel and answers 429 above it. `Retry-After` alternates between seconds and an HTTP date.
 - **Why:** The 429 rate is low because a 429 stops the whole channel; at 2%, with each one causing a 1-second wait, the speed would drop to about 33/s.
+- **Decided in ticket 09:**
+  - The key travels in the body, not in the header `Idempotency-Key`: with that header Go's HTTP client repeats a dropped request by itself, past the rate limit and the permission check. Tried: two requests at the provider, no error at the client.
+  - The limit counts the requests that passed in any window of 1 second. Counting refused ones too shut a channel for good at 130/s. It is kept in the database under a lock per channel, so that neither a restart nor a second process starts a limit of its own; judging a request took about 2 ms.
+  - Accepted and permanently refused are kept for a key; a temporary error or a 429 is not, so the next try can still be accepted. The result is stored before any delay, so that a state query does not miss it.
+  - The keys are in a second database on the same server, with a role of its own; `docker compose down -v` deletes both together, so old keys never meet new campaigns.
+  - Alternative for the limit: times in the memory of the process, the AI's first proposal. It changed it while answering the user's questions about restarts and several processes; the user approved.
 
 ## Withdrawing permission: a test screen with two scenarios
 
