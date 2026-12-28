@@ -4,39 +4,39 @@
 
 **Blocked by:** 03 (From a clear brief to a segment)
 
-**Status:** in review: built and reviewed by the agent, awaits the approval of the user; not merged
+**Status:** done (approved by the user on 2026-12-28)
 
 **Estimate:** 2 h 10 min, 1 h of them the user (first 2.5 h; given again on 2026-12-28 with the paths). **Actual:** about 3 h 20 min up to the handoff, waiting for the user included
 
-- [ ] If the segment is not valid, no content call is made; the content call has no tools
-- [ ] Only the variables `first_name`, `last_name` and `city` are accepted
-- [ ] The limits of 160 characters for SMS, 80 for the subject and 2,000 for the body are applied; text above a limit is shown with its error
-- [ ] Content with a link that is not in the brief is rejected
-- [ ] If a percentage or amount is not in the brief and answers, the content is produced once more; if it still does not match, an error is shown
-- [ ] The marketer can have the content produced again
-- [ ] No content is produced for a channel that is turned off
-- [ ] The content is JSON bound to a schema and is stored only after the whole has been validated
+- [x] If the segment is not valid, no content call is made; the content call has no tools
+- [x] Only the variables `first_name`, `last_name` and `city` are accepted
+- [x] The limits of 160 characters for SMS, 80 for the subject and 2,000 for the body are applied; text above a limit is shown with its error
+- [x] Content with a link that is not in the brief is rejected
+- [x] If a percentage or amount is not in the brief and answers, the content is produced once more; if it still does not match, an error is shown
+- [x] The marketer can have the content produced again
+- [x] No content is produced for a channel that is turned off
+- [x] The content is JSON bound to a schema and is stored only after the whole has been validated
 
 Approval (from 08):
 
-- [ ] The recipient list is computed again at the moment of approval; the approval and queueing the messages are in one transaction
-- [ ] Campaign + person + channel is a unique constraint in the database
-- [ ] If the same approval arrives concurrently or again, it is carried out once and the first result is returned
-- [ ] If the version has changed, the approval is rejected
-- [ ] The length check is repeated with the real recipients at the moment of approval; it cannot be approved if a limit is exceeded
-- [ ] It cannot be approved if the recipient list is empty
-- [ ] No message is created on a channel for a person without permission for it
-- [ ] An approved campaign cannot be changed
-- [ ] The result of the approval shows the number of recipients per channel
-- [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
+- [x] The recipient list is computed again at the moment of approval; the approval and queueing the messages are in one transaction
+- [x] Campaign + person + channel is a unique constraint in the database
+- [x] If the same approval arrives concurrently or again, it is carried out once and the first result is returned
+- [x] If the version has changed, the approval is rejected
+- [x] The length check is repeated with the real recipients at the moment of approval; it cannot be approved if a limit is exceeded
+- [x] It cannot be approved if the recipient list is empty
+- [x] No message is created on a channel for a person without permission for it
+- [x] An approved campaign cannot be changed
+- [x] The result of the approval shows the number of recipients per channel
+- [x] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
 
 Paths found by the look from outside (2026-12-27); the scope settles each, and the estimate is given again with it:
 
-- [ ] A content call that ends after the approval, or after a newer one, changes nothing: checked in the same write
-- [ ] If a campaign with the same brief is already approved, the approval needs a separate confirmation; the backend refuses it without one, also when both are approved at the same time
-- [ ] If the number of recipients at the approval differs from the one the marketer saw, they are told and decide again; from which difference on is a question to the user
-- [ ] "Produce again" sent twice or at the same time makes one call of the LLM; one that was cut off does not block the campaign
-- [ ] An email subject with a line break or another control character is rejected
+- [x] A content call that ends after the approval, or after a newer one, changes nothing: checked in the same write
+- [x] If a campaign with the same brief is already approved, the approval needs a separate confirmation; the backend refuses it without one, also when both are approved at the same time
+- [x] If the number of recipients at the approval differs from the one the marketer saw, they are told and decide again; from which difference on is a question to the user
+- [x] "Produce again" sent twice or at the same time makes one call of the LLM; one that was cut off does not block the campaign
+- [x] An email subject with a line break or another control character is rejected
 
 ## Paths
 
@@ -402,8 +402,6 @@ A planted fault without an effect: content asked for although the segment was no
 
 ## Handoff
 
-- **Open: the approval of 05.** The user approved the test repairs, the wider warnings (row 62), numbers in words (row 63) and the small part of 19, but not yet the ticket. After the approval: tick the criteria, status `done`, commit, then `git merge --no-ff ticket/05 -m "ticket 05: <what works now>"`. The branch `ticket/09` starts only after that.
-- **To tell the user:** the time is more than 30% over the estimate; they rejected making 13 smaller for now.
 - **For 10:** `messages` only knows the state `queued`, and `campaign_app` may only add and read messages: 10 needs a migration for the states and rights, and `appRights` in `internal/db/role_test.go`. Address and text are already filled in the row; permission is not checked again after the approval.
 - **For 07:** an edited text has to go through `content.Check` and raise the version like the other changes (`changeable` in `internal/db/content.go`).
 - **For 04:** the channels of a campaign are stored and default to both; proposing only one is still open there.
