@@ -60,5 +60,9 @@ func AppConfig(url string) (*pgxpool.Config, error) {
 	// The server ends a statement itself if the limit of the app, 5 s for a
 	// count, is not enough.
 	config.ConnConfig.RuntimeParams["statement_timeout"] = "6s"
+	// If the network goes silent inside a transaction, the server keeps it, and
+	// its locks, unless it ends it. Between two statements the app only works on
+	// what it has read, far less than this.
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "10s"
 	return config, nil
 }
