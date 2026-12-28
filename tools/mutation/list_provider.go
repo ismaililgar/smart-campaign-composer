@@ -91,7 +91,7 @@ var listedProvider = []mutant{
 	{"an email address with a control character", usableFile, `unicode.IsSpace(r) || unicode.IsControl(r)`, `unicode.IsSpace(r)`},
 	{"a subject that shows nothing", usableFile, `!visible.Any(m.Subject)`, `m.Subject == ""`},
 	{"a body that shows nothing", usableFile, `!visible.Any(m.Body)`, `m.Body == ""`},
-	{"an SMS of 161 characters", usableFile, `maxSMSText     = 160`, `maxSMSText     = 161`},
+	{"the provider takes an SMS of 161 characters", usableFile, `maxSMSText     = 160`, `maxSMSText     = 161`},
 	{"an SMS of 159 characters at most", usableFile, `maxSMSText     = 160`, `maxSMSText     = 159`},
 	{"a subject of 81 characters", usableFile, `maxSubjectText = 80`, `maxSubjectText = 81`},
 	{"a subject of 79 characters at most", usableFile, `maxSubjectText = 80`, `maxSubjectText = 79`},

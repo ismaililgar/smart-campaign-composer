@@ -15,6 +15,7 @@ import (
 // appRights is every table of the schema with what the app may do with it. A new
 // table needs an entry here, also when the app gets no right on it.
 var appRights = map[string][]string{
+	"attempts":          nil,
 	"campaigns":         {"INSERT", "SELECT", "UPDATE"},
 	"cart_additions":    {"SELECT"},
 	"messages":          {"INSERT", "SELECT"},
@@ -22,6 +23,8 @@ var appRights = map[string][]string{
 	"people":            {"SELECT"},
 	"provinces":         nil,
 	"schema_migrations": nil,
+	"send_places":       nil,
+	"send_slots":        nil,
 }
 
 // asApp returns a pool on the database of pool whose statements run with the

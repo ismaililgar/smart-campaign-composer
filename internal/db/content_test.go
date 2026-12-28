@@ -481,6 +481,7 @@ var changes = map[string]string{
 	"sms_on": "NOT sms_on", "email_on": "NOT email_on", "sms_text": "'changed'", "email_subject": "'changed'",
 	"email_body": "'changed'", "content_attempt": "content_attempt + 1", "content_ends_at": "now() + interval '1 day'",
 	"content_problem": "'changed'", "approved_at": "NULL",
+	"send_key": "gen_random_uuid()",
 }
 
 // Row 27: what the app can ask for.

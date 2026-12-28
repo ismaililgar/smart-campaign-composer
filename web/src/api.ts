@@ -15,22 +15,30 @@ export async function fetchPeopleCount(): Promise<number> {
 }
 
 // ApiError carries the text the screen shows.
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  // The server said no (a 4xx). Otherwise what became of the request is unknown.
+  readonly refused: boolean
+
+  constructor(message: string, status = 0) {
+    super(message)
+    this.refused = status >= 400 && status < 500
+  }
+}
 
 // request returns the JSON of the answer. general is shown when the server says
 // nothing that can be shown.
 async function request<T>(general: string, url: string, init?: RequestInit): Promise<T> {
-  let response: Response
+  let response: Response | undefined
   let body: unknown
   try {
     response = await (init ? fetch(url, init) : fetch(url))
     body = await response.json()
   } catch {
-    throw new ApiError(general)
+    throw new ApiError(general, response?.status)
   }
   if (!response.ok) {
     const error = (body as { error?: unknown } | null)?.error
-    throw new ApiError(typeof error === 'string' ? error : general)
+    throw new ApiError(typeof error === 'string' ? error : general, response.status)
   }
   return body as T
 }
@@ -96,6 +104,17 @@ export interface Receipt {
   email: number
 }
 
+// Progress is where the messages of an approved campaign stand.
+export interface Progress {
+  queued: number
+  sending: number
+  sent: number
+  failed: number
+  skipped: number
+  uncertain: number
+  completed: boolean
+}
+
 export interface Campaign extends CampaignSummary {
   message: string
   can_retry: boolean
@@ -105,6 +124,7 @@ export interface Campaign extends CampaignSummary {
   channels?: Channels
   content?: Content
   approved?: Receipt
+  progress?: Progress
 }
 
 export interface ChannelCounts {

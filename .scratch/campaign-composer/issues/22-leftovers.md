@@ -4,7 +4,7 @@
 
 **Blocked by:** the ticket each part comes from
 
-**Status:** ready-for-agent
+**Status:** not planned (user, 2026-12-28; `DECISIONS.md`, "Scope and order until the delivery")
 
 **Estimate:** 2.5 h in all. **Actual:** -
 

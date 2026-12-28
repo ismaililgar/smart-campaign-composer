@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 (Errors, retry and stopping)
 
-**Status:** ready-for-agent
+**Status:** merged into 12
 
 **Estimate:** 1.5 h, 30 min of them the user. **Actual:** -
 

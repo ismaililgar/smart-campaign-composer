@@ -13,6 +13,8 @@ import (
 type settings struct {
 	app   *pgxpool.Config // serves requests, as campaign_app
 	owner *pgxpool.Config // migrates, and is closed before the server listens
+	// worker names the password the role of the workers gets; nil: left as it is.
+	worker *pgxpool.Config
 
 	staticDir string
 	seed      bool // add the fake people to an empty database
@@ -34,6 +36,11 @@ func readSettings(getenv func(string) string) (settings, error) {
 	}
 	if s.owner, err = db.ParseURL(getenv("MIGRATION_DATABASE_URL")); err != nil {
 		return s, fmt.Errorf("MIGRATION_DATABASE_URL: %w", err)
+	}
+	if url := getenv("WORKER_DATABASE_URL"); url != "" {
+		if s.worker, err = db.WorkerConfig(url); err != nil {
+			return s, fmt.Errorf("WORKER_DATABASE_URL: %w", err)
+		}
 	}
 	switch getenv("SEED_PEOPLE") {
 	case "true":

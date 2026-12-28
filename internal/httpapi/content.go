@@ -20,10 +20,21 @@ import (
 
 // readyView is what a campaign with a ready segment adds.
 type readyView struct {
-	Version  int          `json:"version"`
-	Channels channelsView `json:"channels"`
-	Content  contentView  `json:"content"`
-	Approved *receiptView `json:"approved,omitempty"`
+	Version  int           `json:"version"`
+	Channels channelsView  `json:"channels"`
+	Content  contentView   `json:"content"`
+	Approved *receiptView  `json:"approved,omitempty"`
+	Progress *progressView `json:"progress,omitempty"`
+}
+
+type progressView struct {
+	Queued    int  `json:"queued"`
+	Sending   int  `json:"sending"`
+	Sent      int  `json:"sent"`
+	Failed    int  `json:"failed"`
+	Skipped   int  `json:"skipped"`
+	Uncertain int  `json:"uncertain"`
+	Completed bool `json:"completed"`
 }
 
 type channelsView struct {
@@ -67,6 +78,10 @@ func fullView(c db.Campaign) campaignView {
 	if c.Receipt != nil {
 		approved := receiptView(*c.Receipt)
 		v.Approved = &approved
+	}
+	if c.Progress != nil {
+		progress := progressView(*c.Progress)
+		v.Progress = &progress
 	}
 	return v
 }

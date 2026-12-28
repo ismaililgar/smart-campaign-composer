@@ -89,7 +89,7 @@ func openDatabase(ctx context.Context, s settings) (*pgxpool.Pool, error) {
 }
 
 // prepare migrates the database, adds the people if asked to, and lets the app
-// log in. The connections of the owner are closed when it returns.
+// and, if asked to, the workers log in. The connections of the owner are closed when it returns.
 func prepare(ctx context.Context, s settings) error {
 	owner, err := pgxpool.NewWithConfig(ctx, s.owner)
 	if err != nil {
@@ -104,5 +104,11 @@ func prepare(ctx context.Context, s settings) error {
 	if err != nil {
 		return fmt.Errorf("database setup: %w", err)
 	}
-	return db.SetAppPassword(ctx, owner, s.app.ConnConfig.Password)
+	if err := db.SetAppPassword(ctx, owner, s.app.ConnConfig.Password); err != nil {
+		return err
+	}
+	if s.worker == nil {
+		return nil
+	}
+	return db.SetWorkerPassword(ctx, owner, s.worker.ConnConfig.Password)
 }

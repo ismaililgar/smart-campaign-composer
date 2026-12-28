@@ -12,6 +12,15 @@ import (
 // SetAppPassword lets the role of the app log in with password. owner must be
 // allowed to change that role.
 func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) error {
+	return setPassword(ctx, owner, "campaign_app", password)
+}
+
+// SetWorkerPassword is SetAppPassword for the role of the worker.
+func SetWorkerPassword(ctx context.Context, owner *pgxpool.Pool, password string) error {
+	return setPassword(ctx, owner, "campaign_worker", password)
+}
+
+func setPassword(ctx context.Context, owner *pgxpool.Pool, role, password string) error {
 	err := pgx.BeginFunc(ctx, owner, func(tx pgx.Tx) error {
 		// The role belongs to the whole server, which the advisory lock of Setup
 		// does not cover: without this lock, two databases changing it at once
@@ -21,8 +30,8 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 		}
 		// ALTER ROLE takes no parameters, so the server quotes the password.
 		var statement string
-		err := tx.QueryRow(ctx, "SELECT format('ALTER ROLE campaign_app LOGIN PASSWORD %L', $1::text)",
-			password).Scan(&statement)
+		err := tx.QueryRow(ctx, "SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text)",
+			role, password).Scan(&statement)
 		if err != nil {
 			return err
 		}
@@ -30,7 +39,7 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("password of campaign_app: %w", err)
+		return fmt.Errorf("password of %s: %w", role, err)
 	}
 	return nil
 }
@@ -48,21 +57,34 @@ func ParseURL(url string) (*pgxpool.Config, error) {
 // AppConfig returns the configuration of the pool that serves requests. url must
 // name the role of the app, which has only the rights the app needs.
 func AppConfig(url string) (*pgxpool.Config, error) {
+	// If the network goes silent inside a transaction, the server keeps it, and
+	// its locks, unless it ends it. Between two statements the app only works on
+	// what it has read, far less than this.
+	return roleConfig(url, "campaign_app", "10s")
+}
+
+// WorkerConfig is AppConfig for the worker.
+func WorkerConfig(url string) (*pgxpool.Config, error) {
+	// A worker holds locks that others wait for, and does nothing between two
+	// statements of a transaction.
+	return roleConfig(url, "campaign_worker", "1s")
+}
+
+// roleConfig is the configuration of a pool that logs in as role. idle is how
+// long the server leaves a transaction waiting for its next statement.
+func roleConfig(url, role, idle string) (*pgxpool.Config, error) {
 	config, err := ParseURL(url)
 	if err != nil {
 		return nil, err
 	}
-	if config.ConnConfig.User != "campaign_app" {
-		return nil, errors.New("the user must be campaign_app")
+	if config.ConnConfig.User != role {
+		return nil, errors.New("the user must be " + role)
 	}
 	// Compiling a heavy rule just in time takes longer than it saves.
 	config.ConnConfig.RuntimeParams["jit"] = "off"
 	// The server ends a statement itself if the limit of the app, 5 s for a
 	// count, is not enough.
 	config.ConnConfig.RuntimeParams["statement_timeout"] = "6s"
-	// If the network goes silent inside a transaction, the server keeps it, and
-	// its locks, unless it ends it. Between two statements the app only works on
-	// what it has read, far less than this.
-	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "10s"
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = idle
 	return config, nil
 }

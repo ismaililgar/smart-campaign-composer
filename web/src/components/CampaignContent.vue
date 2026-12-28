@@ -45,6 +45,19 @@ const approveText = computed(() => {
   return `Onayla: ${counts.join(', ')}`
 })
 
+// Where the messages stand. A state nobody is in is left out, but for those sent.
+const progress = computed(() => {
+  const p = props.campaign.progress
+  if (!p) return ''
+  const waiting = p.queued + p.sending
+  const parts = [`${number(p.sent)} gönderildi`]
+  if (waiting) parts.push(`${number(waiting)} bekliyor`)
+  if (p.failed) parts.push(`${number(p.failed)} gönderilemedi`)
+  if (p.skipped) parts.push(`${number(p.skipped)} izin olmadığı için atlandı`)
+  if (p.uncertain) parts.push(`${number(p.uncertain)} belirsiz (ulaşıp ulaşmadığı bilinmiyor)`)
+  return `${p.completed ? 'Gönderim tamamlandı' : 'Gönderim sürüyor'}: ${parts.join(', ')}.`
+})
+
 const time = (at: string) =>
   new Date(at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })
 
@@ -84,6 +97,7 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
       <span v-if="stored.email">{{ number(campaign.approved.email) }} e-posta</span>
       kuyruğa alındı.
     </p>
+    <p v-if="progress" data-test="progress">{{ progress }}</p>
   </div>
   <p v-else>
     <label>

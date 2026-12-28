@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import {
+  ApiError,
   approveCampaign,
   fetchCampaign,
   fetchLLM,
@@ -19,7 +20,7 @@ import CampaignContent from '../components/CampaignContent.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 
-// How often a campaign that is being prepared is read again.
+// How often a campaign that is being prepared or sent is read again.
 const pollMillis = 1000
 
 const id = String(useRoute().params.id)
@@ -35,6 +36,19 @@ const sending = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
+// An approval was tried and the campaign has not been read since: what is shown
+// is out of date.
+const unread = ref(false)
+// Why the last action failed, if that has to outlast later reads: the server
+// refused it, or an approval got no answer.
+const failure = ref<ApiError>()
+const failureText = computed(() => {
+  const e = failure.value
+  if (!e) return ''
+  // Without a no the approval may have been taken: that it was not is said only
+  // of a campaign that was read and is not approved.
+  return e.refused || !(unread.value || campaign.value?.approved) ? e.message : ''
+})
 
 // Each state that asks the marketer to write the brief again.
 const rewrite = ['question', 'unsupported', 'not_recognized']
@@ -45,10 +59,17 @@ async function load() {
   try {
     campaign.value = await fetchCampaign(id)
     error.value = ''
+    unread.value = false
   } catch (e) {
     error.value = (e as Error).message
   }
   if (left) return
+  // Read again until it is known what became of the approval, and offer none.
+  if (unread.value) {
+    preview.value = undefined
+    timer = setTimeout(load, pollMillis)
+    return
+  }
   // Also after a lost answer: the last thing known is that it is being prepared.
   if (campaign.value?.state === 'preparing') {
     timer = setTimeout(load, pollMillis)
@@ -60,7 +81,9 @@ async function load() {
     await readPreview()
     // The content starts right after the segment is ready, maybe not yet.
     const starting = before === 'preparing' && campaign.value.content?.state === 'none'
-    if (!left && (starting || campaign.value.content?.state === 'running')) {
+    // Until every message is final, also after a read that failed.
+    const unsent = campaign.value.progress?.completed === false
+    if (!left && (starting || unsent || campaign.value.content?.state === 'running')) {
       timer = setTimeout(load, pollMillis)
     }
   }
@@ -97,17 +120,20 @@ async function readPreview() {
 
 // change sends a request that changes the campaign and reads what is stored,
 // whether it was taken, refused or its answer lost.
-async function change(request: () => Promise<void>) {
+async function change(request: () => Promise<void>, approval = false) {
   if (sending.value) return
   sending.value = true
-  let refused = ''
+  failure.value = undefined
+  let failed: ApiError | undefined
   try {
     await request()
   } catch (e) {
-    refused = (e as Error).message
+    failed = e as ApiError
   }
+  const lasting = approval || failed?.refused
+  if (lasting) failure.value = failed
   await load()
-  if (refused) error.value = refused
+  if (failed && !lasting) error.value = failed.message
   sending.value = false
 }
 
@@ -126,14 +152,18 @@ const choose = (channels: Channels) =>
   change(() => saveChannels(id, campaign.value!.version!, channels))
 
 const approve = () =>
-  change(() =>
-    approveCampaign(
-      id,
-      campaign.value!.version!,
-      preview.value!.list,
-      preview.value!.repeats.map((repeat) => repeat.id),
-    ),
-  )
+  change(async () => {
+    try {
+      await approveCampaign(
+        id,
+        campaign.value!.version!,
+        preview.value!.list,
+        preview.value!.repeats.map((repeat) => repeat.id),
+      )
+    } finally {
+      unread.value = true
+    }
+  }, true)
 
 onUnmounted(() => {
   left = true
@@ -145,6 +175,7 @@ void load()
 
 <template>
   <p><RouterLink to="/">← Kampanyalar</RouterLink></p>
+  <p v-if="failureText" role="alert">{{ failureText }}</p>
   <p v-if="error" role="alert">{{ error }}</p>
   <p v-if="!campaign && !error">Yükleniyor…</p>
   <template v-if="campaign">

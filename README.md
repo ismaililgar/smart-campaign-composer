@@ -18,12 +18,14 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The marketer can have the text produced again and turn a channel off. If producing fails, the earlier text stays.
 - The approval names the text and the recipient list the marketer saw. If either has changed, or a text is too long for somebody, nothing is approved and the page shows the present state. If a campaign with the same brief or the same segment is already approved, a separate confirmation is needed.
 - An approval puts one message per person and permitted channel into the queue, all or none. The same approval sent again gives the first result. An approved campaign cannot be changed.
-- A mock provider for SMS and email runs beside the app. It delivers an idempotency key once, also after a restart, lets at most 100 messages of a channel pass in any second, and errs as a real one might. Nothing sends to it yet.
+- A mock provider for SMS and email runs beside the app. It delivers an idempotency key once, also after a restart, lets at most 100 messages of a channel pass in any second, and can err as a real one might.
+- Two workers send the messages of approved campaigns to it, at about 87 a second on each channel. No more than 100 reach it in a second, also when the network stands still for a while. The permission is read again right before every message. If a worker dies, the other finishes its messages after at most a minute, and nobody gets one twice.
+- The page of an approved campaign shows how many messages are sent, waiting, failed, skipped or uncertain. It reads them again every second until sending is completed.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, the workers that send (approved messages wait in the queue), dashboard and metrics.
+**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, quick retries after an error of the provider, stopping a campaign, dashboard and metrics.
 
 ## Setup
 
@@ -35,7 +37,7 @@ docker compose up --build
 
 Open http://127.0.0.1:8080. `docker compose down` stops the app and keeps the data; `docker compose down -v` deletes the data too.
 
-An older installation needs nothing more than `docker compose up --build`: missing roles and the database of the provider are added, and the data stays as it is.
+An older installation needs nothing more than `docker compose up --build`: missing roles and the database of the provider are added, and the data stays as it is. **Campaigns approved earlier are sent at that start:** their messages have been waiting in the queue.
 
 `compose.yaml` sets what `api` reads from its environment:
 
@@ -43,7 +45,10 @@ An older installation needs nothing more than `docker compose up --build`: missi
 |---|---|
 | `DATABASE_URL` | Serves requests. The user must be `campaign_app`; on startup `api` gives that role the password written here. |
 | `MIGRATION_DATABASE_URL` | The owner of the database. Used for the migrations and the seed, closed before the server listens. |
+| `WORKER_DATABASE_URL` | Optional. The user must be `campaign_worker`; on startup `api` gives that role the password written here. |
 | `SEED_PEOPLE` | `true` adds the 5,000 fake people to a database that has nobody; `false` or empty adds none. Anything else stops the startup. |
+
+`worker` reads `DATABASE_URL` (the user must be `campaign_worker`) and `PROVIDER_URL`. `deploy.replicas` in `compose.yaml` says how many run; the limit holds for any number.
 
 `mock-provider` reads these; the rates can be set in the shell before `docker compose up`:
 
@@ -51,7 +56,7 @@ An older installation needs nothing more than `docker compose up --build`: missi
 |---|---|
 | `PROVIDER_DATABASE_URL` | The provider's own database and role, made at its start if they are missing. |
 | `PROVIDER_OWNER_DATABASE_URL` | The owner who makes them, closed before the server listens. |
-| `PROVIDER_TEMPORARY_ERROR_PERCENT`, `PROVIDER_DELAY_PERCENT`, `PROVIDER_PERMANENT_ERROR_PERCENT`, `PROVIDER_DROPPED_PERCENT`, `PROVIDER_RATE_LIMIT_PERCENT` | How many of 100 requests get a 503, a late answer, a permanent refusal, no answer although accepted, a 429. Defaults: 5, 3, 1, 1, 0.2. Together at most 100: to set one to 100, set the others to 0. |
+| `PROVIDER_TEMPORARY_ERROR_PERCENT`, `PROVIDER_DELAY_PERCENT`, `PROVIDER_PERMANENT_ERROR_PERCENT`, `PROVIDER_DROPPED_PERCENT`, `PROVIDER_RATE_LIMIT_PERCENT` | How many of 100 requests get a 503, a late answer, a permanent refusal, no answer although accepted, a 429. Compose sets all to 0 until quick retries exist; without a value the program takes 5, 3, 1, 1, 0.2. Together at most 100. |
 | `PROVIDER_DELAY` | How late a late answer is; `2s` by default. |
 
 ## Try it
@@ -68,6 +73,12 @@ Paste one of these into the start page:
 
 To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
 
+To see the sending, approve the second brief: about 6,500 messages take a bit over half a minute, and the line under the approval counts along. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
+
+```sh
+docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
+```
+
 The provider has no published port. To hand it a message, twice for the same answer:
 
 ```sh
@@ -77,13 +88,13 @@ docker compose exec mock-provider wget -q -O - http://127.0.0.1:8080/messages/tr
 docker compose exec postgres psql -U app -d mock_provider -c 'SELECT * FROM requests'
 ```
 
-About one request in ten meets one of the errors above.
+With the rates above, set for example as `PROVIDER_TEMPORARY_ERROR_PERCENT=5 docker compose up`, requests meet errors.
 
 ## Tests
 
 ```sh
 make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
-make test-mutation   # plants faults in the segment rule, the content, the approval and the provider, and fails if the tests miss one
+make test-mutation   # plants faults in the segment rule, the content, the approval, the provider and the sending, and fails if the tests miss one
 make test-mutation PKG=internal/provider   # only the faults of one package
 make audit           # govulncheck and npm audit; needs the network
 ```
@@ -107,6 +118,9 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
                         ├─ internal/visible   whether a text shows anything
                         └─ internal/seed      5,000 fake people
 
+worker, two copies (Go) ──> the same PostgreSQL, and mock-provider over HTTP
+                        └─ internal/sending   one message from the queue to the provider
+
 mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQL
                         └─ internal/provider  keys, limit, errors
 ```
@@ -117,7 +131,10 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **The text of the LLM is checked, not trusted.** The content call has no tools; its answer is strict JSON and enters SQL only as a parameter. Names and cities are filled in by the database, never sent to the LLM.
 - **Approval is one transaction.** Approvals wait for each other, the list is computed again and compared with the one shown, and a unique constraint allows one message per campaign, person and channel.
 - **The provider decides in the database.** Checking a key and recording its message are one statement; the limit is judged under a lock per channel, so several processes share one limit. A clock of the machine that cannot be set counts too.
-- **Planned:** a separate `worker` process (two copies), with the queue as a table in PostgreSQL.
+- **The queue is a table.** A worker leases a message for 60 seconds; the number of the attempt proves the lease, and a result without it is not written. No transaction is open while the provider answers.
+- **One row per channel holds the time of the next request,** a slot every 11.5 ms, so the number of workers does not matter. A slot that was missed is not used. At most 10 requests of a channel wait for an answer, counted for all workers in the database: what piles up while the network stands still fits into the limit too.
+- **A message keeps one key for all its attempts,** so the provider delivers it once. The key holds a random part of the campaign and is never used again.
+- **The worker has a database role of its own,** which can change where a message stands but not its text, address or person. After the approval nobody can, not even the owner of the tables.
 
 ## Known limitations
 
@@ -135,7 +152,8 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
-- **Mock provider.** It asks for no login; only containers of this compose project reach it. It refuses addresses of a wrong form, texts that show nothing and texts over the limits of the app, but does not know whether an address exists. Its limit is kept in the database and in the process. Providers on different machines (compose is one) could together pass more than 100 messages in one second if the clock of the database is set forward or a commit is slow; if that clock is set back, a full channel stays shut until the clock has caught up. When 100 or more requests in a row fail in the database, the channel opens one second after it is back. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the planned worker compares it with the `Date` header of the same answer instead of its own clock.
+- **Sending.** After an error of the provider or a lost answer a message is tried again only when its lease of 60 seconds has ended, and without an end. If the permission is withdrawn after an attempt with an unknown result, the message ends as "belirsiz". An approved campaign cannot be edited into a new one, and there is no screen to withdraw a permission; both were left out. A campaign cannot be stopped, and campaigns are sent in the order of their approval, so a small one waits for a large one before it. After the network stood still for more than 10 seconds, a channel sends about 77 a second for a minute. If something in the network keeps requests and passes them on more than a minute later, more than 100 can reach the provider in a second, but they are copies of messages that were sent again by then: in a trial 107 requests and at most 97 messages. Requests of single cut connections are not counted, because they cannot be told from the ones the provider drops: if something in the network kept many of them and passed them on together, the limit would be passed (109 in a second in a trial). A provider that needs more than about 115 ms for an answer slows sending down. If the database needs more than about 25 ms for a slot and a check, sending stops until it is faster.
+- **Mock provider.** It asks for no login; only containers of this compose project reach it. It refuses addresses of a wrong form, texts that show nothing and texts over the limits of the app, but does not know whether an address exists. Its limit is kept in the database and in the process. Providers on different machines (compose is one) could together pass more than 100 messages in one second if the clock of the database is set forward or a commit is slow; if that clock is set back, a full channel stays shut until the clock has caught up. When 100 or more requests in a row fail in the database, the channel opens one second after it is back. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the planned retry compares it with the `Date` header of the same answer instead of its own clock.
 - **Names.** Only Latin letters are accepted in first and last names.
 
 Reasons and measurements are in `DECISIONS.md`.

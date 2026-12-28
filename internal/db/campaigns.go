@@ -43,6 +43,15 @@ type Campaign struct {
 	ContentProblem string
 	ContentAttempt int
 	Receipt        *Receipt // of an approved campaign
+	// Progress is where the messages of an approved campaign stand, read by
+	// Campaign only.
+	Progress *Progress
+}
+
+// Progress counts the messages of a campaign by their state.
+type Progress struct {
+	Queued, Sending, Sent, Failed, Skipped, Uncertain int
+	Completed                                         bool // every message is final
 }
 
 // Outcome is what an attempt ends with.
@@ -123,12 +132,31 @@ func (s *Store) CreateCampaignOnce(ctx context.Context, brief, key string) (c Ca
 	return c, false, nil
 }
 
+// progressOfCampaign counts the messages of the campaign it is joined to. In the
+// statement that reads the campaign it shares that snapshot: the numbers add up
+// to those of the receipt, and none is told as final before it is.
+const progressOfCampaign = `LATERAL (SELECT
+		count(*) FILTER (WHERE m.state = 'queued') AS queued,
+		count(*) FILTER (WHERE m.state = 'sending') AS sending,
+		count(*) FILTER (WHERE m.state = 'sent') AS sent,
+		count(*) FILTER (WHERE m.state = 'failed') AS failed,
+		count(*) FILTER (WHERE m.state = 'skipped') AS skipped,
+		count(*) FILTER (WHERE m.state = 'uncertain') AS uncertain
+	FROM messages m WHERE m.campaign_id = campaigns.id) AS progress`
+
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the
 // campaign without a rule.
 func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	var rule []byte
-	c, err := scanCampaign(s.pool.QueryRow(ctx,
-		"SELECT "+campaignColumns+", rule FROM campaigns WHERE id = $1", id), &rule)
+	var p Progress
+	c, err := scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+`, rule, progress.*
+		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id),
+		&rule, &p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain)
+	if c.Receipt != nil {
+		// An approval has at least one message.
+		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending == 0
+		c.Progress = &p
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Campaign{}, ErrNoCampaign

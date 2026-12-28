@@ -15,12 +15,12 @@ func TestTheAppCannotRemoveCampaignsOrMessages(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t, customer{})
 	id := readyCampaign(t, f.store, "a brief", segment.Everyone()).ID
-	exec(t, f.pool, "UPDATE campaigns SET approved_at = now()")
 	_, err := f.pool.Exec(ctx, `INSERT INTO messages (campaign_id, person_id, channel, address, subject, body)
 		VALUES ($1, 1, 'sms', '+9000', '', 'a')`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
+	exec(t, f.pool, "UPDATE campaigns SET approved_at = now()")
 	app := asApp(t, f.pool)
 	for _, statement := range []string{
 		"UPDATE messages SET body = 'b'", "DELETE FROM messages", "TRUNCATE messages",

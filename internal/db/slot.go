@@ -1,0 +1,94 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// slotSetBack is how far ahead a row can be before it comes from a clock that
+// was set back, and is pulled to that far ahead.
+const slotSetBack = time.Second
+
+// Slot is the time a worker was given, or not, to send one message of a channel.
+type Slot struct {
+	Given bool
+	Wait  time.Duration // until the slot, or until it is worth asking again
+	Read  time.Time     // just before the clock of the database was read
+	Place int           // of the request among those of the channel that wait
+	Token int64         // proves that the place is still this holder's
+}
+
+// Slot asks for the next time of channel and a place among the requests that
+// wait. A time is given at most SlotAhead before it, and only with a free place:
+// without one the time does not move on. After an error no slot is given, though
+// the row may have moved on: that time goes unused, and a place held with it is
+// lost.
+func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
+	// A connection released inside a transaction is closed by the pool, not reused.
+	conn, err := q.pool.Acquire(ctx)
+	if err != nil {
+		return Slot{}, fmt.Errorf("slot of %s: %w", channel, err)
+	}
+	defer conn.Release()
+
+	// Two round trips: the clock has to be read after the lock, and Read lies
+	// between them, so that waiting for the lock does not count as being late.
+	lock := &pgx.Batch{}
+	lock.Queue("BEGIN")
+	// A slot lost in a crash of the database server lies in the past by the time
+	// the server is back.
+	lock.Queue("SET LOCAL synchronous_commit = off")
+	lock.Queue("SELECT FROM send_slots WHERE channel = $1 FOR UPDATE", channel)
+	if err := conn.SendBatch(ctx, lock).Close(); err != nil {
+		return Slot{}, fmt.Errorf("slot of %s: %w", channel, err)
+	}
+
+	s := Slot{Read: time.Now()}
+	take := &pgx.Batch{}
+	// The clock is read once. A row no more than SlotAhead ahead is given; a time
+	// that has passed is not handed out. The places are read after the lock of the
+	// row of the channel, so no other taker holds the one chosen here. Free and
+	// Late lock one place and nothing else: no deadlock.
+	take.Queue(`
+		WITH seen AS MATERIALIZED (
+			SELECT channel, next_at, clock_timestamp() AS at FROM send_slots WHERE channel = $1
+		), used AS MATERIALIZED (
+			SELECT count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,
+				count(*) FILTER (WHERE p.late_until > seen.at) AS late
+			FROM send_places p, seen WHERE p.channel = $1
+		), free AS (
+			SELECT p.place FROM send_places p, seen, used
+			WHERE p.channel = $1 AND p.held_until = '-infinity' AND p.late_until <= seen.at
+				AND used.waiting < $5 AND seen.next_at <= seen.at + $2::interval
+			ORDER BY p.place LIMIT 1
+		), held AS (
+			UPDATE send_places p SET held_until = seen.at + $6::interval, token = token + 1
+			FROM free, seen WHERE p.channel = $1 AND p.place = free.place
+			RETURNING p.place, p.token
+		)
+		UPDATE send_slots s SET next_at = CASE
+				WHEN seen.next_at > seen.at + $2::interval THEN least(seen.next_at, seen.at + $4::interval)
+				WHEN EXISTS (SELECT FROM held)
+					THEN greatest(seen.next_at, seen.at) + $3::interval / ($7 - (SELECT late FROM used))
+				ELSE seen.next_at
+			END
+		FROM seen WHERE s.channel = seen.channel
+		RETURNING EXISTS (SELECT FROM held),
+			least(greatest(seen.next_at - seen.at, '0'), $4::interval),
+			coalesce((SELECT place FROM held), 0), coalesce((SELECT token FROM held), 0)`,
+		channel, SlotAhead, slotWindow, slotSetBack, places, lostAfter, slotShare)
+	take.Queue("COMMIT")
+	results := conn.SendBatch(ctx, take)
+	err = results.QueryRow().Scan(&s.Given, &s.Wait, &s.Place, &s.Token)
+	// Close reads the answer of the commit: without it no slot is given.
+	if closeErr := results.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return Slot{}, fmt.Errorf("slot of %s: %w", channel, err)
+	}
+	return s, nil
+}
