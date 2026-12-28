@@ -58,7 +58,7 @@ func TestTextThatCannotBeReadAsSentIsRefused(t *testing.T) {
 	}
 
 	// A whole pair and the Turkish letters are text like any other.
-	a, err := exchange("POST", base+"/messages", `{"key":"ş\ud83c\udf81","channel":"sms","address":"a","body":"İğ"}`)
+	a, err := exchange("POST", base+"/messages", `{"key":"ş\ud83c\udf81","channel":"sms","address":"+905550000002","body":"İğ"}`)
 	if err != nil || a.status != 200 {
 		t.Errorf("a whole pair: %+v %v", a, err)
 	}

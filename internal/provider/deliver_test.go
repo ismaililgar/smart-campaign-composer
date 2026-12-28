@@ -30,13 +30,13 @@ func TestAMessageOfEachChannelIsAcceptedAndStoredAsSent(t *testing.T) {
 	}
 	// A subject of "" is what the app stores for an SMS, and is accepted.
 	if a, err := exchange("POST", base+"/messages",
-		`{"key":"k3","channel":"sms","address":"+90","subject":"","body":"b"}`); err != nil || a.status != 200 {
+		`{"key":"k3","channel":"sms","address":"+905550000003","subject":"","body":"b"}`); err != nil || a.status != 200 {
 		t.Fatalf("an empty subject of an SMS: %+v %v", a, err)
 	}
 	want := []string{
 		"7:12:email|email|a@example.com|" + odd.Subject + "|" + odd.Body,
 		"7:12:sms|sms|+905550000001||Merhaba",
-		"k3|sms|+90||b",
+		"k3|sms|+905550000003||b",
 	}
 	if got := records(t, pool); !slices.Equal(got, want) {
 		t.Errorf("stored %q, want %q", got, want)
@@ -157,7 +157,7 @@ func TestTheSameKeyWithAnotherContentIsRefused(t *testing.T) {
 
 	first := send(t, base, email("k"))
 	for name, change := range map[string]func(*provider.Message){
-		"channel": func(m *provider.Message) { m.Channel, m.Subject = "sms", "" },
+		"channel": func(m *provider.Message) { m.Channel, m.Subject, m.Address = "sms", "", "+905550000001" },
 		"address": func(m *provider.Message) { m.Address = "b@example.com" },
 		"subject": func(m *provider.Message) { m.Subject = "Konu " },
 		"body":    func(m *provider.Message) { m.Body = "merhaba" },
