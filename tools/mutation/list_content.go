@@ -81,4 +81,11 @@ var listedContent = []mutant{
 	{"an approved campaign can be deleted", approvalSQL, "BEFORE UPDATE OR DELETE ON campaigns", "BEFORE UPDATE ON campaigns"},
 	{"a bare number may be a percentage", "internal/content/check.go", `b.kind != "percent" && b.kind != "lira"`, `b.kind != "lira"`},
 	{"a bare number may be an amount", "internal/content/check.go", `b.kind != "percent" && b.kind != "lira"`, `b.kind != "percent"`},
+	{"a gift allows no other word for it", warningsFile, "givenFree && isFree.MatchString(word)", "false && givenFree && isFree.MatchString(word)"},
+	{"a gift allows every promise", warningsFile, "givenFree && isFree.MatchString(word)", "givenFree && (true || isFree.MatchString(word))"},
+	{"a percentage does not allow a discount", warningsFile, `discount && word == "indirim"`, `false && discount && word == "indirim"`},
+	{"a percentage allows every promise", warningsFile, `discount && word == "indirim"`, "discount"},
+	{"a promise inside another word", warningsFile, "wordStart = `(?:^|[^\\p{L}])`", "wordStart = `(?:)`"},
+	{"words of the brief are no numbers", checkFile, "numbers(rest, true)", "numbers(rest, false)"},
+	{"a lone bir is a number", numbersFile, `n.kind == "" && !loneBir`, `n.kind == "" && (true || !loneBir)`},
 }
