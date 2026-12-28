@@ -21,6 +21,9 @@ var listedProvider = []mutant{
 	{"another body is the same message", providerFile, "(channel, address, subject, body) = ($2, $3, $4, $5) AS same", "(channel, address, subject) = ($2, $3, $4) AS same"},
 	{"another content is accepted", providerFile, "case !same:", "case false && !same:"},
 
+	{"unreadable keys become one key", providerFile, "len(key) <= maxKey && readAsSent(key) &&", "len(key) <= maxKey && utf8.ValidString(key) &&"},
+	{"unreadable text is stored changed", providerFile, "case !readAsSent(m.Address + m.Subject + m.Body):", "case false && !readAsSent(m.Address+m.Subject+m.Body):"},
+
 	// The limit.
 	{"101 in a second", limitFile, "OFFSET 99 LIMIT 1", "OFFSET 100 LIMIT 1"},
 	{"99 in a second", limitFile, "OFFSET 99 LIMIT 1", "OFFSET 98 LIMIT 1"},
@@ -35,6 +38,8 @@ var listedProvider = []mutant{
 	{"Retry-After is a date cut short", providerFile, "at.Add(2*time.Second - time.Nanosecond)", "at.Add(time.Second)"},
 	{"one alternation for both channels", providerFile, "p.refusals[channel].Add(1)", `p.refusals["sms"].Add(1)`},
 
+	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
+
 	// The errors.
 	{"a temporary error stores the message", providerFile, "case Temporary:", `case "never":`},
 	{"a random 429 stores the message", providerFile, "case RateLimited:", `case "never":`},
@@ -46,6 +51,7 @@ var listedProvider = []mutant{
 	{"ready without the database", providerFile, "p.pool.Ping(ctx)", "ctx.Err()"},
 	{"the draws of the rates overlap", outcomeFile, "draw -= part.rate", "draw -= 0"},
 	{"another default rate", outcomeFile, "Temporary: 5,", "Temporary: 2,"},
-	{"rates of more than 100 in all", outcomeFile, "if sum > 100 {", "if sum > 200 {"},
+	{"rates of more than 100 in all", outcomeFile, "if sum > 100+1e-9 {", "if sum > 200 {"},
+	{"100 percent in all is too much", outcomeFile, "if sum > 100+1e-9 {", "if sum > 100 {"},
 	{"a rate that is no number", outcomeFile, "!(rate >= 0 && rate <= 100)", "rate < 0 || rate > 100"},
 }
