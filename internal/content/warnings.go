@@ -9,15 +9,41 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/segment"
 )
 
-// promised are words that give something away, with their endings. "yarın" is
-// not one of them.
-var promised = regexp.MustCompile(`(?:^|[^\p{L}])(ücretsiz|bedava|hediye|armağan|yarı fiyat|yarı yarıya)\p{L}*`)
+// Words that give something away. Those of free say the same thing, so a brief
+// with one of them or of oldFree allows any other. They are found by their
+// beginning: an ending may follow.
+const (
+	free = `bizden|ikram|cabası|cabadan|masrafsız|karşılıksız|bedelsiz|beleş|` +
+		`ücret +yok|ücreti +yok|ücret +alın|ücreti +alm`
+	oldFree = `ücretsiz|bedava|hediye|armağan`
+	// "yarın" is not "yarı" or "yarım".
+	others = `yarı fiyat|yarı yarıya|yarım +fiyat|kupon|indirim|iade|faiz|vade +fark|` +
+		`taksit|peşinat|çekiliş|ekstra|puan|bonus|cayma|garanti`
+	wordStart = `(?:^|[^\p{L}])`
+)
+
+var (
+	promised  = regexp.MustCompile(wordStart + `(` + free + `|` + oldFree + `|` + others + `)\p{L}*`)
+	isFree    = regexp.MustCompile(`^(?:` + free + `)$`)
+	givesFree = regexp.MustCompile(wordStart + `(?:` + free + `|` + oldFree + `)`)
+)
+
+// oneLine turns every kind of space into a plain one, for words written apart.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
 
 // Warnings returns what the marketer should look at in texts that may be stored:
 // a number the brief has only as a condition, a promise the brief does not make,
@@ -28,7 +54,10 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 		conditions = figures(root)
 	}
 	source := read(brief)
-	lowered := lower(brief)
+	lowered := oneLine(lower(brief))
+	givenFree := givesFree.MatchString(lowered)
+	// What the brief takes off a price may be called a discount.
+	discount := slices.ContainsFunc(source.numbers, func(n number) bool { return n.kind == "percent" || n.kind == "lira" })
 
 	var warnings []Problem
 	add := func(field, code, found string) {
@@ -49,10 +78,14 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 				add(f.name, "audience", n.written)
 			}
 		}
-		// lower keeps the number of characters, so a place in it is one in the text.
-		low, text := lower(f.text), []rune(f.text)
+		// lower and oneLine keep the number of characters, so a place in low is one in
+		// the text.
+		low, text := oneLine(lower(f.text)), []rune(f.text)
 		for _, m := range promised.FindAllStringSubmatchIndex(low, -1) {
 			if strings.Contains(lowered, low[m[2]:m[3]]) {
+				continue
+			}
+			if word := low[m[2]:m[3]]; givenFree && isFree.MatchString(word) || discount && word == "indirim" {
 				continue
 			}
 			from := utf8.RuneCountInString(low[:m[2]])
