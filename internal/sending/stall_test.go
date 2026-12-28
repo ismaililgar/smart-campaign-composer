@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"syscall"
 	"testing"
 	"time"
@@ -184,8 +185,9 @@ func TestNeverMoreThan100ASecondWhenRequestsGivenUpArriveLate(t *testing.T) {
 			network.deliver()
 			network.open()
 			senders[0].until("the given up and all others", func() bool {
-				return w.settled() && postCount(d) == 2*each
+				return w.settled() && delivered(network) && messagesArrived(d) == 2*each
 			})
+			time.Sleep(300 * time.Millisecond) // for the last passed on to arrive
 			for _, r := range senders {
 				r.stop()
 			}
@@ -195,6 +197,7 @@ func TestNeverMoreThan100ASecondWhenRequestsGivenUpArriveLate(t *testing.T) {
 				}
 			}
 			limitHeld(t, d, records, 2*each)
+			w.moreOnlyAfterNoAnswer(d)
 		})
 	}
 }
@@ -238,11 +241,55 @@ func TestNeverMoreThan100ASecondWhenCutRequestsArriveLate(t *testing.T) {
 	time.Sleep(time.Second)
 	network.deliver()
 	network.open()
-	senders[0].until("the cut and all others", func() bool { return w.settled() && postCount(d) == 2*each })
+	senders[0].until("the cut and all others", func() bool {
+		return w.settled() && delivered(network) && messagesArrived(d) == 2*each
+	})
+	time.Sleep(300 * time.Millisecond) // for the last passed on to arrive
 	for _, r := range senders {
 		r.stop()
 	}
 	limitHeld(t, d, records, 2*each)
+	w.moreOnlyAfterNoAnswer(d)
+}
+
+// delivered says whether nothing given up is held in the network any more.
+func delivered(network *relay) bool {
+	return network.abandoned("sms")+network.abandoned("email") == 0
+}
+
+// messagesArrived is how many different messages have arrived.
+func messagesArrived(d *door) int {
+	keys := map[string]bool{}
+	for _, a := range d.arrivals() {
+		if a.method == "POST" {
+			keys[a.Key] = true
+		}
+	}
+	return len(keys)
+}
+
+// moreOnlyAfterNoAnswer checks that every request of a message beyond its first
+// follows an attempt of it that got no answer: the n-th request follows n-1 of
+// them.
+func (w world) moreOnlyAfterNoAnswer(d *door) {
+	w.t.Helper()
+	arrived := map[string]int{}
+	for _, a := range d.arrivals() {
+		if a.method != "POST" {
+			continue
+		}
+		arrived[a.Key]++
+		if arrived[a.Key] == 1 {
+			continue
+		}
+		unanswered := w.text(`SELECT count(*) FROM attempts t JOIN messages m ON m.id = t.message_id
+			JOIN campaigns c ON c.id = m.campaign_id
+			WHERE c.send_key || ':' || m.person_id || ':' || m.channel = $1
+				AND (t.outcome IS NULL OR t.outcome = 'unknown') AND coalesce(t.ended_at, t.leased_at) < $2`, a.Key, a.at)
+		if n, err := strconv.Atoi(unanswered); err != nil || n < arrived[a.Key]-1 {
+			w.t.Errorf("request %d of %s arrived after %s attempts without an answer", arrived[a.Key], a.Key, unanswered)
+		}
+	}
 }
 
 // Row 41: what a connection has not sent when it is given up is dropped, so the

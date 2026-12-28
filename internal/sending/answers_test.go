@@ -136,8 +136,20 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 			if c.state == "failed" && w.text("SELECT reason <> '' FROM messages") != "true" {
 				t.Error("failed without a reason")
 			}
-			if c.state == "sending" && w.text("SELECT next_at > now() + interval '40 seconds' FROM messages") != "true" {
-				t.Error("the lease did not stay")
+			switch {
+			case c.outcome == "rate_limited": // the message is due, its channel waits
+				if w.text("SELECT coalesce(next_at <= clock_timestamp(), true) FROM messages") != "true" {
+					t.Error("after a 429 the message is not due at once")
+				}
+				if w.text("SELECT blocked_until > clock_timestamp() FROM send_slots WHERE channel = 'sms'") != "true" {
+					t.Error("after a 429 the channel does not wait")
+				}
+			case c.state == "sending": // the first retry
+				if w.text(`SELECT m.next_at - a.ended_at BETWEEN interval '1.95 seconds' AND interval '3.05 seconds'
+					FROM messages m JOIN attempts a ON a.message_id = m.id`) != "true" {
+					t.Errorf("the next try is %s after the answer, want 2 to 3 s",
+						w.text("SELECT m.next_at - a.ended_at FROM messages m JOIN attempts a ON a.message_id = m.id"))
+				}
 			}
 		})
 	}

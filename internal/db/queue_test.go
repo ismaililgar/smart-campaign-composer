@@ -309,7 +309,7 @@ func TestFinishWritesTheResultOfTheHolder(t *testing.T) {
 		"refused":       {State: "failed", Outcome: "refused", Reason: "bad address", SentAgo: time.Second},
 		"no permission": {State: "skipped", Outcome: "no_permission", Reason: "no permission"},
 		"unsure":        {State: "uncertain", Outcome: "no_permission", Reason: "may have arrived"},
-		"not final":     {Outcome: "rate_limited", Reason: "429", SentAgo: time.Second},
+		"not final":     {Outcome: "rate_limited", Reason: "429", SentAgo: time.Second, Wait: 30 * time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -321,8 +321,9 @@ func TestFinishWritesTheResultOfTheHolder(t *testing.T) {
 			state, reason := string(r.State), r.Reason
 			if r.State == "" {
 				state, reason = "sending", ""
-				if !holds(t, f.pool, "next_at > now() + interval '50 seconds' AND attempt = 1", m.ID) {
-					t.Error("the lease did not stay")
+				if !holds(t, f.pool, `attempt = 1 AND (SELECT m.next_at - a.ended_at FROM attempts a WHERE a.message_id = m.id)
+					BETWEEN interval '29.9 seconds' AND interval '30.1 seconds'`, m.ID) {
+					t.Errorf("the next try is not the given wait after the result: %s", record(t, f.pool, m.ID))
 				}
 			}
 			var got [4]string

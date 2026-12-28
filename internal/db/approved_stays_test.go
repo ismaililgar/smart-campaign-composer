@@ -134,7 +134,7 @@ func TestMigrationGivesEveryExistingCampaignItsOwnKey(t *testing.T) {
 	}
 }
 
-// Row 2: every column but the four of the queue is content.
+// Row 2: every column but the five of the queue is content.
 func TestTheContentOfAnApprovedMessageCannotBeChangedByTheOwner(t *testing.T) {
 	t.Parallel()
 	f, _ := approved(t)
@@ -146,7 +146,7 @@ func TestTheContentOfAnApprovedMessageCannotBeChangedByTheOwner(t *testing.T) {
 		"id": nil, "campaign_id": other.ID, "person_id": 4, "channel": "email", "address": "+901111111111",
 		"subject": "another", "body": "another", "created_at": now.Add(-time.Hour),
 	}
-	queueColumns := []string{"state", "attempt", "next_at", "reason"}
+	queueColumns := []string{"state", "attempt", "next_at", "reason", "waiting"}
 	var columns []string
 	var column string
 	forEachRow(t, f.pool, `SELECT column_name::text FROM information_schema.columns

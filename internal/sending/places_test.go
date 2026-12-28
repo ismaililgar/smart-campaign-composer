@@ -58,10 +58,23 @@ func TestThePlaceIsFreeAfterEveryAnswer(t *testing.T) {
 			w.campaign(1, 12, one)
 			d := open(t, answer)
 			r := w.send(d.url)
+			// A 429 stops its channel, so the wait is lifted here. The message is
+			// due again at once: then there can be more than 12 outcomes.
+			lift := func() {
+				if name == "429" {
+					w.exec("UPDATE send_slots SET blocked_at = DEFAULT, blocked_until = DEFAULT")
+				}
+			}
 			r.until("12 outcomes", func() bool {
-				return w.text("SELECT count(*) FROM attempts WHERE outcome IS NOT NULL") == "12"
+				lift()
+				n := "SELECT count(*) FROM attempts WHERE outcome IS NOT NULL"
+				if name == "429" {
+					return w.text("SELECT ("+n+") >= 12") == "true"
+				}
+				return w.text(n) == "12"
 			})
 			r.stop()
+			lift()
 			w.allPlacesFree()
 		})
 	}
