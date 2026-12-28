@@ -105,8 +105,12 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 }
 
 // onlyWord returns the word of the brief that n comes from, if the brief has n
-// only in words that may be no number.
+// only in words that may be no number. Only a number in digits that is no
+// percentage and no amount is looked at.
 func (s source) onlyWord(n number) string {
+	if n.word != "" || n.kind == "percent" || n.kind == "lira" {
+		return ""
+	}
 	word := ""
 	for _, b := range s.numbers {
 		if !b.allows(n) {
@@ -122,11 +126,11 @@ func (s source) onlyWord(n number) string {
 	return word
 }
 
-// doubtful reports whether b, of a brief, may be no number where a text says n: a
-// word without a unit that is "altı" or "yüz" by itself, or stands before another
-// word than n does.
+// doubtful reports whether b, of a brief, may be no number where a text says n:
+// "altı" right after an amount, or a word without a unit that is "altı" or "yüz"
+// by itself or stands before another word than n does.
 func (b number) doubtful(n number) bool {
-	return b.word != "" && b.kind == "" && (b.alone || !sameWord(b.next, n.next))
+	return b.under || b.word != "" && b.kind == "" && (b.alone || !sameWord(b.next, n.next))
 }
 
 // sameWord reports whether a and b are one word with other endings: one is the

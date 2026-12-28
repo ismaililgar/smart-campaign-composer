@@ -21,6 +21,7 @@ type number struct {
 	word  string // of a number in words: those words as they stand, without the kind
 	alone bool   // "altı" or "yüz" by itself, each of which is another word too
 	next  string // the word right after it, in lower case; empty before punctuation
+	under bool   // its first word is "altı" right after an amount in lira: "under"
 }
 
 var (
@@ -177,7 +178,8 @@ func numbers(s string, bareWords bool) []number {
 	}
 
 	var list []number
-	before := -1 // the last token of the number before
+	before := -1      // the last token of the number before
+	afterAmount := -1 // the token right after the last amount in lira
 	for i := 0; i < len(texts); i++ {
 		n := number{}
 		end := i + 1 // the token after the number
@@ -242,6 +244,7 @@ func numbers(s string, bareWords bool) []number {
 			if inWords {
 				n.word = s[at[i][0]:at[end-1][1]]
 				n.alone = end == i+1 && (texts[i] == "altı" || texts[i] == "yüz")
+				n.under = i == afterAmount && texts[i] == "altı"
 			}
 			if after := last + 1; after < len(texts) {
 				if r, _ := utf8.DecodeRuneInString(texts[after]); unicode.IsLetter(r) {
@@ -249,6 +252,9 @@ func numbers(s string, bareWords bool) []number {
 				}
 			}
 			list = append(list, n)
+			if n.kind == "lira" {
+				afterAmount = last + 1
+			}
 		}
 		i = end - 1
 	}
