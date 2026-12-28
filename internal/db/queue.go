@@ -21,6 +21,12 @@ const (
 	// after its time it is still good.
 	SlotAhead = 25 * time.Millisecond
 	SlotLate  = 25 * time.Millisecond
+
+	// leaseAhead is the furthest the end of a lease can be from the clock of the
+	// database. Further ahead comes from a clock that was set back, and the
+	// message is due. The margin over LeaseTime is for a clock set back by a
+	// little just after a take: without it that take would be free at once.
+	leaseAhead = LeaseTime + 500*time.Millisecond
 )
 
 // MessageState is where a message stands.
@@ -49,15 +55,14 @@ func NewQueue(pool *pgxpool.Pool) *Queue { return &Queue{pool} }
 // Take leases up to limit due messages of channel, the oldest first, and records
 // an attempt for each. It is one statement: both happen or neither.
 func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, error) {
-	// A next_at further ahead than a lease comes from a clock that was set back:
-	// due. That comparison needs clock_timestamp(): now() is the start of this
-	// statement, and a lease another taker committed after it would look too far
-	// ahead, so that the message is taken twice.
+	// The comparison with leaseAhead needs clock_timestamp(): now() is the start
+	// of this statement, and a lease another taker committed after it would look
+	// too far ahead, so that the message is taken twice.
 	rows, err := q.pool.Query(ctx, `
 		WITH due AS (
 			SELECT id FROM messages m
 			WHERE channel = $1 AND state IN ('queued', 'sending')
-				AND (next_at IS NULL OR next_at <= now() OR next_at > clock_timestamp() + $3::interval)
+				AND (next_at IS NULL OR next_at <= now() OR next_at > clock_timestamp() + $4::interval)
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
 			ORDER BY id LIMIT $2
 			FOR UPDATE SKIP LOCKED
@@ -72,7 +77,7 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 		SELECT t.id, t.attempt, c.send_key || ':' || t.person_id || ':' || t.channel,
 			t.channel, t.address, t.subject, t.body
 		FROM taken t JOIN campaigns c ON c.id = t.campaign_id
-		ORDER BY t.id`, channel, limit, LeaseTime)
+		ORDER BY t.id`, channel, limit, LeaseTime, leaseAhead)
 	if err != nil {
 		return nil, fmt.Errorf("take %s messages: %w", channel, err)
 	}
