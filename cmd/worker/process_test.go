@@ -14,8 +14,10 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -476,4 +478,161 @@ func TestLoginOfAWorkerStartedBeforeTheOthers(t *testing.T) {
 	d.allSent()
 	d.deliveredOnce()
 	p.terminate(t, 20*time.Second)
+}
+
+// proxy stands between a worker and the database. Once silent, its connections,
+// new ones too, stay open and nothing is passed on in either direction.
+type proxy struct {
+	address string
+	silent  atomic.Bool
+	mu      sync.Mutex
+	open    []net.Conn
+}
+
+// newProxy starts a proxy to target and returns it; close ends its connections.
+func newProxy(t *testing.T, target string) *proxy {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &proxy{address: listener.Addr().String()}
+	t.Cleanup(func() {
+		listener.Close()
+		p.close()
+	})
+	keep := func(c net.Conn) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.open = append(p.open, c)
+	}
+	pipe := func(to, from net.Conn) {
+		defer to.Close()
+		buffer := make([]byte, 32<<10)
+		for {
+			n, err := from.Read(buffer)
+			if n > 0 && !p.silent.Load() {
+				to.Write(buffer[:n])
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+	go func() {
+		for {
+			worker, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			keep(worker)
+			database, err := net.Dial("tcp", target)
+			if err != nil {
+				worker.Close()
+				continue
+			}
+			keep(database)
+			go pipe(database, worker)
+			go pipe(worker, database)
+		}
+	}()
+	return p
+}
+
+func (p *proxy) close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, c := range p.open {
+		c.Close()
+	}
+}
+
+// spawnBehind starts a worker that reaches the database through a proxy.
+func (d *deployment) spawnBehind() (*process, *proxy) {
+	d.t.Helper()
+	address, err := url.Parse(os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	between := newProxy(d.t, address.Host)
+	address.Host = between.address
+	address.User = url.UserPassword("campaign_worker", workerPassword)
+	address.Path = "/" + d.database()
+	saved := d.env
+	d.env = append(slices.Clip(saved), "DATABASE_URL="+address.String()) // the last one counts
+	p := d.spawn()
+	d.env = saved
+	return p, between
+}
+
+// lockSlots makes every worker wait before its requests, until release.
+func (d *deployment) lockSlots() (release func()) {
+	d.t.Helper()
+	tx, err := d.owner.Begin(context.Background())
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	release = sync.OnceFunc(func() { tx.Rollback(context.Background()) })
+	d.t.Cleanup(release)
+	if _, err := tx.Exec(context.Background(), "SELECT FROM send_slots FOR UPDATE"); err != nil {
+		d.t.Fatal(err)
+	}
+	return release
+}
+
+// Row 22: a stop ends in time, also when what is held cannot be finished. The
+// time is that which compose gives before it kills.
+func TestLoginOfAWorkerThatIsToldToStopWhileTheDatabaseFails(t *testing.T) {
+	t.Parallel()
+	const within = 20 * time.Second
+	held := func(d *deployment) bool {
+		return d.count("SELECT count(*) FROM messages WHERE state = 'sending'") == d.messages
+	}
+	// Each stops the worker that holds the messages, then repairs the database.
+	for name, stop := range map[string]func(t *testing.T, d *deployment){
+		"every slot fails": func(t *testing.T, d *deployment) {
+			d.exec(`CREATE FUNCTION broken() RETURNS trigger LANGUAGE plpgsql
+				AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$`)
+			d.exec("CREATE TRIGGER broken BEFORE UPDATE ON send_slots FOR EACH ROW EXECUTE FUNCTION broken()")
+			p := d.spawn()
+			d.until("the worker holds all", func() bool { return held(d) })
+			p.terminate(t, within)
+			d.exec("DROP TRIGGER broken ON send_slots")
+		},
+		"the database goes silent": func(t *testing.T, d *deployment) {
+			release := d.lockSlots()
+			p, between := d.spawnBehind()
+			d.until("the worker holds all", func() bool { return held(d) })
+			between.silent.Store(true)
+			release()
+			p.terminate(t, within)
+			between.close()
+		},
+		"the database goes silent before the result": func(t *testing.T, d *deployment) {
+			answer := d.hold(true)
+			p, between := d.spawnBehind()
+			d.until("the provider has all", func() bool {
+				return d.asked() == d.messages &&
+					number(t, d.records, "SELECT count(*) FROM messages") == d.messages
+			})
+			between.silent.Store(true)
+			time.AfterFunc(500*time.Millisecond, answer) // after the signal
+			p.terminate(t, within)
+			between.close()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := deploy(t, 10) // as many per channel as a worker takes at once
+			d.listen("127.0.0.1:0")
+			stop(t, d)
+			if t.Failed() {
+				return
+			}
+			d.spawn()
+			d.expire()
+			d.until("all sent", func() bool { return d.sent() == d.messages })
+			d.deliveredOnce()
+		})
+	}
 }
