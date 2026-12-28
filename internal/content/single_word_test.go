@@ -12,3 +12,8 @@ func TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout(t *testing.T) {
 func TestPunctuationAfterBothNumbersIsNoSameWord(t *testing.T) {
 	warnedByWord(t, "Sayımız yedi, herkese duyur", "Sayınız 7, bekliyoruz", "7", "yedi")
 }
+
+// 23, row 4: "altı" by itself is doubtful also away from any amount.
+func TestAltiAloneAwayFromAnAmountIsWarnedAbout(t *testing.T) {
+	warnedByWord(t, "altı halı alanlara haber ver", "6 halı sizi bekliyor", "6", "altı")
+}
