@@ -261,3 +261,59 @@ func TestThePlacesOfADeadWorkerAreFreedAfterTheProviderAnswers(t *testing.T) {
 	r.until("all sent", func() bool { return w.states() == "sent 20" })
 	provider.waited(t, d, 0)
 }
+
+// A connection that ends without an answer says nothing about its request, which
+// something on the way may still hold. As long as the provider is not ready, or
+// cuts the question too, no more than the 10 places are used.
+func TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady(t *testing.T) {
+	t.Parallel()
+	cut := func(w http.ResponseWriter, _ *http.Request) {
+		if c, _, err := http.NewResponseController(w).Hijack(); err == nil {
+			c.Close()
+		}
+	}
+	for name, probe := range map[string]http.HandlerFunc{"not ready": reply(503, `{}`), "cut": cut} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, 30)
+			w.campaign(1, 30, one)
+			var mu sync.Mutex
+			var ready time.Time
+			d := open(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				up := !ready.IsZero()
+				mu.Unlock()
+				switch {
+				case up:
+					accepted(w, r)
+				case r.Method == "GET":
+					probe(w, r)
+				default:
+					cut(w, r)
+				}
+			}))
+			r := w.send(d.url)
+			r.until("10 requests", func() bool { return postCount(d) >= 10 })
+			time.Sleep(2500 * time.Millisecond) // two questions and the 1.1 s after them
+			if n := postCount(d); n != 10 {
+				t.Errorf("%d messages left while the provider was not ready, want 10", n)
+			}
+			if probeCount(d) == 0 {
+				t.Error("nobody asked whether the provider is ready")
+			}
+			mu.Lock()
+			ready = time.Now()
+			mu.Unlock()
+			r.until("the other 20 sent", func() bool { return w.states() == "sending 10, sent 20" })
+			for _, a := range d.arrivals() {
+				if after := a.at.Sub(ready); a.method == "POST" && after > 0 && after < 1100*time.Millisecond {
+					t.Fatalf("a message left %s after the provider was ready, want 1.1 s or more", after)
+				}
+			}
+			// Cut connections are common: they do not slow the channel for a minute.
+			if n := w.text("SELECT count(*) FROM send_places WHERE late_until > '-infinity'"); n != "0" {
+				t.Errorf("%s places count as late after a cut connection", n)
+			}
+		})
+	}
+}
