@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Skeleton), 21 (Database role, seed switch and audit)
 
-**Status:** in review: holes left to fix, see `## Handoff`; not merged
+**Status:** in review, waits for the approval of the user; not merged
 
 **Estimate:** 1 h, 25 min of them the user. **Actual:** about 1 h 40 min up to the handoff, waiting for the user and the change of the process included; more than 30% over
 
@@ -111,23 +111,30 @@ From the look from outside (2026-12-28, Sonnet 5.6, 48,000 tokens, 13 s), in its
   - Client: with the key in the header, 2 requests are recorded for one send; without it, 1. So the count can tell the two apart.
   - Slow database: with `messages` locked for 2 s, 117 messages were stored in one second although at most 100 passed the limit in any second. With the judging and the storing in one transaction it is 100, and all existing tests pass. Awaits the user.
 - **2026-12-28, the user approved** the fix of the hole of 117 messages (085a2d9, 029f75a) and the control test of the client (42e5240). Both are built by the subagent and **not yet reviewed by the main session**.
+- **2026-12-28, second review.** The main session read a74210f..2a1e32b, found it right, and repeated the four holes: stored after 503 and "no record"; 200 messages in 0.09 s; 101 with the 100th exactly 1 s before; 101 visible in one second. The user had asked for 1 and 3 to be fixed test first, and for 2 and 4 to look for a solution that costs nothing and to ask otherwise. The solution (a window in the process, by its own clock and from the end of each commit) changed no expectation, rate or wait, so it was built.
+  - More holes found by trying, all fixed test first: a write the network delivers late and a commit that hangs ("no record", then stored); a restart at the moment the clock is set (200); a dead process whose commit is still at work (101); a request queued inside the provider ("no record", then stored; seen by the subagent); 20 state queries on one key kept the other channel waiting 4.8 s.
+  - Each new `test:` commit and 085a2d9 were run in copies and fail on assertions. 7 faults planted by hand: 6 caught; the channel locked one step too early was not, a test was added.
+  - Stops of 5 s in the first trials came from looking up names in the trial containers: by address they were gone. Not the provider.
 
 ## Test report
 
-As the subagent left it at 2a1e32b, not checked by the main session. Files without a folder are in `internal/provider`.
+Checked by the main session at the last commit of code. Files without a folder are in `internal/provider`.
 
 **Not covered**
 
-| Case | What the marketer / the person would experience | Why no test |
-|---|---|---|
-| TRIED, open: the database clock is set forward 2 s while a channel is full | 200 messages of one channel stored within 0.1 s, with 1 and with 2 providers | No test in the repository. A 10 ms hold under the channel lock closed it in a copy, at about 80/s and with 6 existing tests failing |
-| TRIED, open: the database clock is set back while a channel is full | Every request of that channel is refused until the clock catches up, Retry-After says 1 s: nobody gets a message on it meanwhile | Left unchanged on the reviewer's instruction |
-| TRIED, open: the commit of one message takes 2 s after its time was read | 101 messages of a channel become visible in one second (by messages.at: 100) | OFFSET 98 (99 per second by judged time) gave 100 in a copy; it changes existing expectations |
-| TRIED, open (also before today's fix): the network to the database goes silent while the write waits for a lock | The sender gets 503, the state query says no record, and the message is stored later, when the lock is gone: the person may get a message the app believes was not sent | statement_timeout 4 s on the provider's connections stopped it in a copy; not in the code |
-| TRIED: a request answered 503 because a write was held over 5 s | It is not in `requests` (judgement and message are one transaction): the record of every request has a gap there | Consequence of closing the hole |
-| Exactly 1,000,000 us after the 100th request | It passes, so a closed window holds 101 | A red test is possible (a clock function found first by search_path, tried in a copy) and `<` turns it green with every test passing; not committed |
-| The provider and the sender on clocks that differ, Retry-After as a date | The sender comes back too early or too late | One host in compose; the date is from the database clock |
-| A subject of only spaces, an address that is no phone number or email, text over the limits of the app | Accepted | Recorded gap: the database of the app checks these |
+| Case | What the marketer / the person would experience | Tried | Why no test |
+|---|---|---|---|
+| Two providers at the same time, the database clock set forward 2 s while a channel is full | Up to 200 messages of a channel in one second | 200 within 0.21 s; with one provider 100 | The window is in the process. Compose runs one. Closing it needs a clock in the database that nobody can set, so a function with the rights of a superuser |
+| Two providers at the same time, a commit that takes 2 s | 101 messages in one second | 101; with one provider 100 | The same |
+| Two providers at the same time: a request queued in one, the state asked at the other | "No record", and the person gets the message | 404, then the sender got 200 | The keys that wait are known to their process |
+| A provider dies, its last write reaches the database after the next one has started, and the clock is set forward 2 s in between | 101 messages in one second | 101; without the change of the clock 100 | Three faults at once; the server ends such a write 4.5 s after it began |
+| The body of a request arrives slowly and the state is asked meanwhile | "No record", and the person gets the message | Body complete after 2 s: 404, then the sender got 200; after 6 s: 503 and nothing stored | Its key is not known yet. Approved gap; 12 asks only when no request can be on its way (criterion there) |
+| The database clock is set back, or set right after it ran ahead, while a channel is full | Nobody gets a message on it until the clock has caught up; Retry-After says 1 s | 2 s back: still 429 after 1.1 s. 1 h ahead and set right: 429 after 1.1 s, free after an hour | Approved by the user for a clock set back |
+| A commit hangs in the server | The sender gets 503, the message may still arrive; the state query says 503, never "no record" | Server process stopped while committing: 503 after 5.0 s, state 503 after 9.5 s, delivered when it went on; email went on, sms waited | Needs a stopped server process; the parts are tested (undecided_test.go:224, window_test.go:100) |
+| A request answered 503 because it waited over 5 s | None; the count of requests at the provider is too low | 30 of 30 not in `requests`, 0 stored | Price of one transaction; 10 and 16 must not count on it |
+| 100 or more judgings in a row fail in the database | Nobody gets a message for one second more | 300 failed: the next 150 refused, 100 pass 1.1 s later | Wanted: their fate is unknown. The case of 100 lost answers is tested |
+| Provider and sender on clocks that differ, Retry-After as a date | The sender comes back too late or too early | Database 1 h ahead: a date 1 h and 1 s from now | 12 uses the `Date` header (criterion there) |
+| A subject of only spaces, an address that is no phone number or email, a very long text | Accepted | 200 for spaces, for the address "nobody", for an SMS of 60,000 characters | Recorded gap: the database of the app checks these |
 
 **Closed by hand or by another ticket**
 | Case | Where and how |
@@ -139,6 +146,7 @@ As the subagent left it at 2a1e32b, not checked by the main session. Files witho
 | Worker uses one key and content per message; permission read before each attempt | Tickets 10, 12 |
 
 **Covered**
+
 | File:line | Row | Case and expected result | Known by |
 |---|---|---|---|
 | deliver_test.go:15 | 1 | SMS and email with odd text: accepted, stored as sent | red |
@@ -180,22 +188,39 @@ As the subagent left it at 2a1e32b, not checked by the main session. Files witho
 | cmd/mock-provider/stop_test.go | 17 | Role without database: next start comes up | pinning; planted |
 | cmd/mock-provider/stop_test.go | 14, 17 | Stop during a 30 s delay: ends without error in under 10 s, same key gives the first result | pinning; planted (deadline as error; stop that waits) |
 | held_test.go | 8,14 | Messages table locked 2 s under 250 requests: at most 100 of a channel visible or stamped in a second, message time = judged time, email unaffected, messages pass afterwards | red (085a2d9: 200 in one second); mutation (message time) |
-| held_test.go | 5,14 | Write held over 5 s: 503, nothing stored | pinning; NOT TRIED with a planted fault |
+| held_test.go | 5,14 | Write held over 5 s: 503 within 5.5 s, nothing stored, the next try accepted | pinning; planted (limit of 8 s: 503 after 7.5 s) |
 | repeat_test.go | 15 | Reused connection: with the header Idempotency-Key 2 recorded requests, without it 1 | pinning; planted (header renamed: 1, want 2) |
+| edge_test.go:41 | 8 | Exactly 1 s after the 100th before it: 429; 1 microsecond later: 200 | red (200); mutation |
+| undecided_test.go:37 | 5 | The way to the database falls silent after each write while the table is locked 6 s: 503, nothing stored afterwards, state 404 | red (stored, state 200); mutation; planted (limit of the server 7 s) |
+| undecided_test.go:171 | 5 | Each write kept by the network and delivered after the 503: nothing stored | red (stored); mutation |
+| undecided_test.go:196 | 7 | State asked while the write waits: 200 accepted | red (404); mutation |
+| undecided_test.go:224 | 7 | Key undecided for longer than a state query may take: 503, 404 once it is free | red (404 after 6 ms); mutation |
+| pending_test.go:58 | 7 | State of a request that queues inside the provider, its sender gone: 200 accepted | red (404); mutation |
+| pending_test.go:94 | 7 | 20 state queries on an undecided key with 4 connections: the other channel answers within 1 s | red (3.9 s) |
+| pending_test.go:125 | 7 | Key queued for too long: 503 | red (404) |
+| pending_test.go:153 | 7 | A request that panicked or failed leaves no key undecided: 404 at once | pinning; planted for the panic (503 after 5 s) |
+| window_test.go:27 | 8 | 100 passed, clock of the database +2 s: 100 more refused; 100 pass 1.1 s later | red (200 in 0.13 s); mutation; planted (no turn) |
+| window_test.go:100 | 8,14 | 1 and 3 commits of 2 s with bursts behind them: at most 100 visible in 990 ms | 1: red (101), mutation; 3: passed before the fix, planted (window ignored: 101) |
+| window_test.go:269 | 5,8 | 99 passed and one stored whose answer was lost, clock +2 s: 429 | red (200); mutation |
+| window_test.go:296 | 5,8 | 100 stored with lost answers, clock +2 s: 429, 200 after 1.1 s | red (200); mutation |
+| window_test.go:336 | 8 | Clock +2 s, asked at 0.96 s: 429 | pinning; mutation (window of 0.9 s) |
+| silent_test.go:11 | 10 | While a request of a silent provider is undecided, another provider sends: 200 within 1 s | pinning; planted (channel locked one step early: 4.0 s); mutation |
+| cmd/mock-provider/wait_test.go:23 | 8,10 | Listens no earlier than 1 s after its start | red (12 ms); mutation; planted (0.7 s) |
+| cmd/mock-provider/wait_test.go:43 | 17 | Stop 0.6 s after the start: no error, never listened | red (listened) |
+| cmd/mock-provider/settle_test.go:56 | 8,10 | A commit left at work for 1.5 s: listens no earlier than 1 s after its end | red (0.5 s before its end); mutation; planted (0.7 s) |
+| cmd/mock-provider/settle_test.go:79, 115 | 17 | Stop while it waits for that commit, and in the second after it: no error, never listened | red; pinning, planted |
+
+## Matrix
+
+What a cell names was run on the last code; `tried:` was run by hand.
+
+| Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
+|---|---|---|---|---|---|---|---|---|---|
+| Send: `POST /messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameRequestAgainGivesTheFirstResult | TestADroppedRequestIsStoredAndNotAnswered | TestARequestWhoseSenderLeavesIsHandledToTheEnd | TestAWriteHeldTooLongIsAnswered503AndStoresNothing | TestAKilledProviderRemembersItsKeys | TestAClockSetForwardDoesNotLetASecond100Through; tried: two providers, +2 s, 200 passed | TestTheSameKeyWithAnotherContentIsRefused | TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused |
+| Store and judge: `INSERT INTO messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameKeyWithAnotherContentIsRefused | TestAMessageWhoseAnswerWasLostCountsForTheLimit | TestAConnectionToTheDatabaseLostAtAnyStatementLeavesOneRecord, TestAWriteThatArrivesAfterThe503StoresNothing | TestASlowCommitDoesNotLetMoreThan100Through, TestAWriteOfASilentProviderIsNotStoredAfterThe503; tried: commit that hangs, 503 and state 503 | TestTheRecordOutlivesTheProcessAndItsConnections, TestTheProviderListensASecondAfterACommitLeftAtWork | TestAClockSetForwardDoesNotLetASecond100Through | TestTheStateOfAKeyIsToldWhenItsRequestIsDecided | TestEachChannelPasses100MessagesInASecond, TestAfter100LostAnswersTheChannelIsShutForASecond |
+| Record a request: `INSERT INTO requests` | TestEveryRequestIsRecordedOnce | TestEveryRequestIsRecordedOnce | TestTheCountOfRequestsSeesARepeatByTheHTTPClient | TestARequestWhoseSenderLeavesIsHandledToTheEnd | tried: channel held over 5 s, 30 of 30 answered 503 and not recorded | TestTwoProvidersAndARestartShareOneLimit | TestARequestIsJudgedByTheTimeOfItsTurn; tried: 2 s back, 429 until it catches up | none: a row is only added, never changed or read back by a sender | TestRepeatsCountForTheLimit |
+| Prepare the database at the start: `INSERT INTO schema_migrations` | TestTheProviderMakesItsDatabaseAndKeepsItAtTheNextStart | TestTwoStartsAtOnceBothComeUp | none: no sender waits for it; a start that fails is a start again | TestAStartAfterACrashBetweenTheRoleAndTheDatabase | TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError | TestTheProviderMakesItsDatabaseAndKeepsItAtTheNextStart | none: it stores and compares names of files, no times | TestTheProviderStartsBesideTheCampaignData | none: it has no limit; two files, each applied once |
 
 ## Handoff
 
-- **State:** in review at 2a1e32b, not merged, not approved. Reviewed up to a74210f; `make test` passed there. **Not reviewed:** a74210f..2a1e32b (one transaction, `held_test.go`, `repeat_test.go`, mutation list), and no full `make test` since.
-- **Holes that experiments of the subagent showed, to be fixed test first before the presentation** (rule "a label needs an experiment"); repeat each trial yourself:
-  1. No permission, untrue: the network goes silent while a write waits for a lock; the sender gets 503, the state query says "no record", and the message is stored afterwards. A `statement_timeout` of 4 s on the provider's connections stopped it in a copy.
-  2. Too fast: a clock set forward by 2 s passed 200 messages in 0.1 s, also with two providers. The one remedy tried (holding the lock for 10 ms) breaks 6 tests and allows about 80/s. Look for another, or take it to the user as a hole with its number.
-  3. Too fast: exactly 1 s after the 100th request one more passes, 101 in a closed second. `<` for `<=` closes it, with a red test.
-  4. Too fast: when a commit takes 2 s, 101 messages become visible in one second.
-- **To hole 1:** the trial was a write that waited 8 s; the state query in between said 404. The code before 029f75a does the same. **To hole 3:** the red test gives the database a `clock_timestamp` of its own, found first by `search_path`. **To hole 4:** 99 instead of 100 by judged time gave 100 visible, but changes existing expectations, which only the user can approve.
-- **Price of the one transaction:** a request that gets 503 because its write was held over 5 s is not in `requests` (0 rows): 10 and 16 cannot count on every request being there.
-- **UNTRIED: possible holes:** a commit that stalls and never returns (sender sees 503, the person may or may not get the message); several stalled commits in a row; a shorter hold than 10 ms for hole 2.
-- **Mutation:** the subagent reports 38 of 38 for the provider; not run by the main session.
-- **Then:** the column "Tried" in the table above, a planted fault for the row "not tried", the section `## Matrix` (rows named by `.githooks/ticket-check 09 main ticket/09`, which must exit 0), README and `DECISIONS.md` where a hole changes them, `make test`, `make test-mutation`, presentation. Say there what was wrong in the first one.
-- **Approved already:** 400 and state queries do not count; a channel stays shut after a clock set back; the action for clocks that differ (12).
-- **After the merge:** ticket 23, in a session of its own, then 10. `23` has a draft, untried.
-- **Limitation of the hook:** it reads committed files of the branch; run it after the document commit.
+- **State:** holes fixed, reviewed, presented to the user on 2026-12-28; not approved, not merged. The handoff is written when the ticket is closed.

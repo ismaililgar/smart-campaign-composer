@@ -115,7 +115,7 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Permission is not part of the rule.** The backend applies it to every count, so no rule can widen it.
 - **The text of the LLM is checked, not trusted.** The content call has no tools; its answer is strict JSON and enters SQL only as a parameter. Names and cities are filled in by the database, never sent to the LLM.
 - **Approval is one transaction.** Approvals wait for each other, the list is computed again and compared with the one shown, and a unique constraint allows one message per campaign, person and channel.
-- **The provider decides in the database.** Checking a key and recording its message are one statement; the limit is judged under a lock per channel, so several processes share one limit.
+- **The provider decides in the database.** Checking a key and recording its message are one statement; the limit is judged under a lock per channel, so several processes share one limit. The process counts too, by a clock that cannot be set.
 - **Planned:** a separate `worker` process (two copies), with the queue as a table in PostgreSQL.
 
 ## Known limitations
@@ -134,7 +134,7 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
-- **Mock provider.** It asks for no login; only containers of this compose project reach it. It does not check phone numbers, email addresses or text lengths. Its limit follows the clock of the database: if that is set forward while a channel is full, up to 200 messages could pass in one second; if it is set back, a full channel stays shut until the clock has caught up. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the planned worker compares it with the `Date` header of the same answer instead of its own clock.
+- **Mock provider.** It asks for no login; only containers of this compose project reach it. It does not check phone numbers, email addresses or text lengths. Its limit is kept in the database and in the process. Two providers running at once (compose starts one) could together pass 200 messages in one second if the clock of the database is set forward; if it is set back, a full channel stays shut until the clock has caught up. When 100 or more requests in a row fail in the database, the channel opens one second after it is back. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the planned worker compares it with the `Date` header of the same answer instead of its own clock.
 - **Names.** Only Latin letters are accepted in first and last names.
 
 Reasons and measurements are in `DECISIONS.md`.
