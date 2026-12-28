@@ -191,6 +191,10 @@ As the subagent left it at 2a1e32b, not checked by the main session. Files witho
   2. Too fast: a clock set forward by 2 s passed 200 messages in 0.1 s, also with two providers. The one remedy tried (holding the lock for 10 ms) breaks 6 tests and allows about 80/s. Look for another, or take it to the user as a hole with its number.
   3. Too fast: exactly 1 s after the 100th request one more passes, 101 in a closed second. `<` for `<=` closes it, with a red test.
   4. Too fast: when a commit takes 2 s, 101 messages become visible in one second.
+- **To hole 1:** the trial was a write that waited 8 s; the state query in between said 404. The code before 029f75a does the same. **To hole 3:** the red test gives the database a `clock_timestamp` of its own, found first by `search_path`. **To hole 4:** 99 instead of 100 by judged time gave 100 visible, but changes existing expectations, which only the user can approve.
+- **Price of the one transaction:** a request that gets 503 because its write was held over 5 s is not in `requests` (0 rows): 10 and 16 cannot count on every request being there.
+- **UNTRIED: possible holes:** a commit that stalls and never returns (sender sees 503, the person may or may not get the message); several stalled commits in a row; a shorter hold than 10 ms for hole 2.
+- **Mutation:** the subagent reports 38 of 38 for the provider; not run by the main session.
 - **Then:** the column "Tried" in the table above, a planted fault for the row "not tried", the section `## Matrix` (rows named by `.githooks/ticket-check 09 main ticket/09`, which must exit 0), README and `DECISIONS.md` where a hole changes them, `make test`, `make test-mutation`, presentation. Say there what was wrong in the first one.
 - **Approved already:** 400 and state queries do not count; a channel stays shut after a clock set back; the action for clocks that differ (12).
 - **After the merge:** ticket 23, in a session of its own, then 10. `23` has a draft, untried.
