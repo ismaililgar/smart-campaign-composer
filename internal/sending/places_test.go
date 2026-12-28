@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -332,6 +333,29 @@ func TestCutConnectionsOfAReadyProviderAreNotLate(t *testing.T) {
 	})
 	if n := w.text("SELECT count(*) FROM send_places WHERE late_until > '-infinity'"); n != "0" {
 		t.Errorf("%s places count as late, want 0", n)
+	}
+	r.stop()
+}
+
+// Many connections are cut at once though the provider says it is ready: more
+// than its own drops, so something on the way may hold the requests.
+func TestManyCutConnectionsAreLateThoughTheProviderIsReady(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, 30)
+	w.campaign(1, 30, one)
+	var posted atomic.Int32
+	d := open(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && posted.Add(1) <= 10 {
+			panic(http.ErrAbortHandler)
+		}
+		accepted(w, r)
+	}))
+	r := w.send(d.url)
+	r.until("10 cut, 20 sent", func() bool { return w.states() == "sending 10, sent 20" })
+	// The ten can fall into two looks, of which one may see up to four.
+	if n := w.text("SELECT count(*) >= 6 FROM send_places WHERE late_until > clock_timestamp()"); n != "true" {
+		t.Errorf("fewer than 6 places count as late after 10 connections were cut at once: %s",
+			w.text("SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"))
 	}
 	r.stop()
 }
