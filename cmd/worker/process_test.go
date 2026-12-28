@@ -399,6 +399,10 @@ func TestLoginOfAWorkerThatIsToldToStop(t *testing.T) {
 
 	// Idle: connected, nothing due.
 	d.exec("UPDATE messages SET next_at = now() + interval '50 seconds' WHERE state = 'queued'")
+	d.until("the connections of the first worker gone", func() bool { // or they pass for those of the idle one
+		return d.count(`SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND usename = 'campaign_worker'`) == 0
+	})
 	idle := d.spawn()
 	d.until("the idle worker", func() bool {
 		return d.count(`SELECT count(*) FROM pg_stat_activity
