@@ -646,3 +646,12 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** One thing after another: no risk from load, but most of the time is spent waiting.
 - **Limitation:** Tests that depend on time can fail from load alone: three tests of the limit fail on a database held to 0.4 CPU. So they, the measurements and the mutation list get the machine without other heavy work. The room to keep free is an estimate, not measured.
 - **User steered:** The user asked to turn the use of the processors and of parallel runs into knowledge for all main sessions and subagents, with no holding back on resources wherever it brings no risk. The AI wrote the rule and its exceptions.
+
+## Two ways of working: critical and plain
+
+- **Choice:** What touches sending, the limit, permission or the safety of the LLM (12 with 16, 04, parts of 06 and 07) keeps two subagents, the look from outside, the matrix, planted faults, the blind check and the full test report. Everything else is written by the session itself, tests first, with one review and a short report; 07, 13, 19 and 20 share a session. The draft for the next ticket is dropped. A subagent ends with its report. `CLAUDE.md` is about half as long. This replaces what "Fewer rounds" says about the draft and "Independent work runs side by side" about its details.
+- **Why:** 56% of the week's limit of the plan was used on Monday 2026-12-28. The review of the process found that subagents that waited cost about 11% of the use, and that `CLAUDE.md` is read with every request.
+- **Hooks:** `refusal-reminder` reminds when an output shows that the provider refused messages of ours. `tdd-guard` looks at git only where a command starts: replayed over the 1,535 past commands with "git", 27 are no longer blocked, all of them reads or texts, and 6 that really bypass or were probes still are.
+- **Price:** No independent review of plain work; small faults on screens may be missed.
+- **Limitation:** `tdd-guard` does not see git inside a script file or a variable. `refusal-reminder` also fires on a text that quotes a refusal, and does not see what is read with another tool.
+- **User accepted** the result of the review and set what stays: the five critical outcomes, tests before the code and the blind check for critical code.
