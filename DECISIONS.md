@@ -250,6 +250,22 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 - **Choice:** Default rates: 5% temporary errors, 3% delays, 1% permanent errors, 1% "accepted but the connection dropped", 0.2% random 429. Environment variables change them. The provider itself also enforces the limit of 100/s per channel and answers 429 above it. `Retry-After` alternates between seconds and an HTTP date.
 - **Why:** The 429 rate is low because a 429 stops the whole channel; at 2%, with each one causing a 1-second wait, the speed would drop to about 33/s.
+- **Decided in ticket 09:**
+  - The key travels in the body, not in the header `Idempotency-Key`: with that header Go's HTTP client repeats a dropped request by itself, past the rate limit and the permission check. Tried: two requests at the provider, no error at the client.
+  - The limit counts the requests that passed in any window of 1 second. Counting refused ones too shut a channel for good at 130/s. It is kept in the database under a lock per channel, so that neither a restart nor a second process starts a limit of its own; judging a request took about 2 ms.
+  - An address that is no phone number with its country code or no email address, a text that shows nothing and a text over the limits of the app get a 400, as a real service would answer. **User steered:** the AI had left this out, saying that the database of the app checks it; the user asked how such messages could be accepted. For the form of an address nothing checked it.
+  - Accepted and permanently refused are kept for a key; a temporary error or a 429 is not, so the next try can still be accepted. The result is stored before any delay, so that a state query does not miss it.
+  - The keys are in a second database on the same server, with a role of its own; `docker compose down -v` deletes both together, so old keys never meet new campaigns.
+  - Unusable requests and state queries are recorded but do not count for the limit: they deliver nothing. Proposed by the AI, approved by the user.
+  - If the clock of the database is set back while a channel is full, the channel stays shut until the clock has caught up. The alternative, ignoring times in the future, could let more than 100 pass. Proposed by the AI, approved by the user.
+  - **Clocks of worker and provider that differ:** The user asked for the action to be written down together with the limitation. The worker (ticket 12) takes the wait of a `Retry-After` date from the `Date` header of the same answer, not from its own clock, and waits at least 1 s. Tried: both headers are in the 429 of the mock, 2 s apart. **Limitation:** without a usable `Date` header the worker has only its own clock; and the mock takes `Date` from its process and `Retry-After` from the database, so a difference between those two remains (in compose they share one machine).
+  - Judging a request and storing its message are one transaction. In two, messages that waited for a slow database were stored together: up to 200 in one second in a trial, 100 with one transaction. The price: if storing fails, the request is not recorded either (it gets 503), and requests of a channel wait for each other. The user asked for the case in detail; the AI had presented it as an untested gap.
+  - **The limit is judged by three clocks:** the times in the database, a window in the process, and in the database the time at which each message was known to be committed, by the clock of the machine since its boot (`CLOCK_BOOTTIME`), which nobody can set and all processes of the machine share. The times in the database alone let 200 messages pass in 0.09 s when its clock was set 2 s forward, and 101 become visible in one second when a commit took 2 s. The window closed that for one provider; two at once still passed 200 and 101. With the third it is 100. The next judging writes the time, so there is no write more. After its start a provider waits until the commits of the one before it have ended, and one second more.
+    - **Price:** about 14% fewer judged on one channel (5,850 to 5,000 a second), and after an idle spell behind another provider a burst may pass 99 instead of 100. **Limitation:** providers on two machines have no such clock in common; there the database decides alone.
+    - Alternatives: holding the channel for 10 ms for each message (80 a second, six tests fail); 99 instead of 100 (does not help against the clock); a function that reads the clock in the database (needs the rights of a superuser); a write of its own after each commit (one existing test fails).
+    - **User steered:** The user asked for solutions that cost nothing. The AI presented the holes with two providers as gaps, because compose starts one; the user did not accept that they were passed over, and the third clock was found.
+  - **A 503 is final, and the state is not told too early:** the server ends the transaction of a request 0.5 s before the provider stops waiting, and a state query waits until the request for its key is decided, or answers 503. Before, a message could be stored after the sender had been told 503 and "no record": when the network to the database fell silent, when a write arrived late and when a commit hung. The one exception is a commit that hangs in the server: the sender gets 503 and the message may still be delivered, and the state query says 503 until that is known, never "no record".
+  - Alternative for the limit: times in the memory of the process only, the AI's first proposal. It changed it while answering the user's questions about restarts and several processes; the user approved.
 
 ## Withdrawing permission: a test screen with two scenarios
 
@@ -274,7 +290,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 1. What the marketer wanted once, a person gets once: also when the same brief request or approval arrives again or at the same time. The provider does not deliver the same idempotency key more than once; there is a single message per campaign + person + channel.
 2. No check made after a permission is withdrawn results in a send.
 3. No check made after a stop is recorded results in a send.
-4. The provider receives no more than 100 requests on a channel in any 1-second window.
+4. The provider receives no more than 100 requests, and stores no more than 100 messages, on a channel in any 1-second window.
 5. Every message reaches a definite final state; no message is lost or left hanging.
 6. Every message in the "sent" state has an acceptance record at the provider; no message with an acceptance record at the provider appears as "failed", "skipped" or "cancelled".
 
@@ -500,6 +516,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 0 | 03: closing | L | 0.5 h | Sun |
 | 1 | 05: content and approval (with 08) | D P L | 2.5 h | Mon |
 | 2 | 09: mock provider | D R | 1 h | Mon |
+| 2b | 23: a warning for words that are also numbers | L | 0.7 h | Mon |
 | 3 | 10: sending within the rate limit (with 11) | D R P | 3 h | Mon-Tue |
 | 4 | 12: errors, retry and stopping (with a part of 14) | D R P | 2.5 h | Tue |
 | 5 | 16: chaos test | D R P | 1.5 h | Tue-Wed |
@@ -516,6 +533,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **When we fall behind:** If the thin flow does not work by the end of Tuesday, everything but the must haves is dropped. If 07 is not done by the end of Wednesday, 13 is made smaller first, then the eval. The critical areas, the chaos test and the 2 hours of the delivery stay.
 - **Alternative:** The order of the ticket numbers. The first message would have been sent on the seventh ticket, and a delay would have hit sending, the chaos test and the delivery.
 - **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, the browser test, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
+- **Changed on 2026-12-28:** 05 took 1.5 times its estimate and 09 about seven times. The must haves left are estimated at about 20 h, about what is left until Friday 15:00. Improving the screens moves behind everything else: of 07, 13 and 19 first only what the case asks for is built; streaming, the finer dashboard and the browser test come if time is left. Sending, limit, permission, the chaos test, the safety of the LLM and the 2 hours of the delivery stay.
+  - **User steered:** The AI asked for the order of what to cut. The user answered that improving the screens can come if time is left, and that the priorities had been talked about several times.
 - **User steered:** In the first round of questions the user had answered "as much time as needed"; now they gave the real time and the deadline, asked for the three groups, merged tickets and the thin flow first, and named the four areas that are never cut. The decisions, TDD, the chaos and mutation tests and the hook were not to change. The AI proposed the groups, the order, the estimates and the thresholds; the user found them sensible. On 2026-12-28 the user made the small part of 19 a must, which uses up most of the spare hour; the AI proposed to make 13 smaller because 05 took longer than estimated, and the user rejected that for now.
 
 ## Review starts with the tests, and with what they do not cover
@@ -525,6 +544,26 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Only the table of tests: a missing case would stay invisible in it.
 - **Limitation:** The list of cases is written by the AI; a case it does not think of is missing from both parts. The blind check and the user's reading are the check on that.
 - **User steered:** The user asked for the list of tests before the code and for the lines to read in the critical areas. After the AI's proposal they asked for more detail: they could be told that the tests pass and only find out by opening them that a case, such as a cart condition without a date, is not covered. They also asked that the main sessions know this when they give work to subagents. The AI added the list of uncovered cases and how it is made. Its first form was a table with five columns for every test; the user said that bulk output distracts and breaks the focus, and asked for output that is readable and sufficient. Now the conversation gets one screen and the ticket file the full table.
+
+## A gap has no label until it was tried
+
+- **Choice:** A case without a test is called `UNTRIED: possible hole` until an experiment was run, and its row says what was run and what came out. An outcome is read in its widest wording. What breaks a critical outcome is fixed before the presentation. The full rule: `CLAUDE.md`, "Outcomes, and a look from outside".
+- **Why:** In ticket 09 the AI presented "messages pile up behind a slow database" as not covered, "needs a set-up that was not written". The user asked for detail; a short test then showed 117 messages of a channel stored in one second. Causes, as the AI sees them from the records:
+  - The label came before the experiment. The reason was the one of the subagent, passed on unchecked.
+  - The outcome was read by its narrow wording: the limit counts requests received, so it looked fulfilled, although the outcome speaks of messages.
+  - The rule against this existed ("a gap is tested, not offered for acceptance") but nothing in the report showed whether it had been followed.
+  - It is a pattern: the second campaign from a lost answer (03), and the untried limits and promises (05), were also played down until the user asked.
+- **Alternative:** Only a reminder to be careful. The rule existed and was not followed, so the row itself now has to show the experiment.
+- **Added the same day: a matrix and a hook.** Every action of a ticket is crossed with the same nine disturbances, and a cell without a test, a trial or a reason stops the merge (`.githooks/ticket-check`; the endpoints and writing statements are read from the diff). A person has to remember a case; an empty cell shows itself. The chaos test (16) judges the outcomes without knowing the cause, for what has no column.
+- **Limitation:** The hook sees that a cell is filled, not that it is true. A disturbance without a column, and an action that is neither an endpoint nor a writing statement in Go, stay unseen by it. The tickets before 09 have no matrix. The user's reading, the blind check and running the claims again remain.
+- **User steered:** The user pointed out that the AI tends to play down real holes and bigger problems with labels such as "not a problem" or "known limit", and asked for the cause and an improvement. The causes and the rule are the AI's. The user then asked whether the remaining weakness, the case nobody thinks of, could be solved and how a hook could check it; the AI proposed the matrix and the hook and the user had both added.
+
+## A session holds one ticket
+
+- **Choice:** The starting prompt of a session covers one ticket; process changes get a session of their own; the browser is tried by a subagent.
+- **Why:** Measured on 2026-12-28: the session of 05 reached 360,000 tokens and was compacted twice, with screenshots of the browser as its largest results; the next one reached 333,000 with the closing of 05, all of 09 and a change of the process. A compaction keeps a summary only.
+- **Alternative, open:** Reading files in parts and printing less. The user pointed out that something could be missed that way and left it to be measured in another session if needed; until then the main session reads as before, the whole diff included.
+- **User steered:** The user asked what could be improved. The AI had written the prompt that joined the closing of 05 with 09; the user remarked that they could have changed it too. They accepted the separate sessions, the browser by a subagent and the handoff.
 
 ## A brief sent again opens no second campaign
 

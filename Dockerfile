@@ -43,6 +43,13 @@ CMD ["govulncheck", "./..."]
 
 FROM go-deps AS go-build
 RUN go build -trimpath -o /out/api ./cmd/api
+RUN go build -trimpath -o /out/mock-provider ./cmd/mock-provider
+
+FROM alpine:3.25.1 AS mock-provider
+COPY --from=go-build /out/mock-provider /app/mock-provider
+USER nobody
+EXPOSE 8080
+ENTRYPOINT ["/app/mock-provider"]
 
 FROM alpine:3.25.1 AS api
 COPY --from=go-build /out/api /app/api

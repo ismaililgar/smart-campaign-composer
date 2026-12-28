@@ -125,11 +125,11 @@ func try(dir string, m mutant) string {
 // set the password of a role that belongs to the whole server, against which
 // the copies run their tests at the same time.
 func goTest(dir, pkg string) (string, error) {
-	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^(TestCompare|TestLogin)", pkg)
+	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=5m", "-skip=^(TestCompare|TestLogin)", pkg)
 }
 
 func run(dir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 7*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = dir

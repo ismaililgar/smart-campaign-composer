@@ -84,6 +84,46 @@ put NOTES.md a;                        expect ok "a docs commit can go to main" 
 merge no "a merge needs the subject of a ticket" "Merge branch 'ticket/01'"
 git merge -q --no-ff --no-commit ticket/01 >/dev/null 2>&1; put internal/a/a.go smuggled
                                        expect no "a merge cannot contain changes of its own" "ticket 01: a works"
+
+# ticket <line>...: writes the ticket file on the ticket branch.
+ticket() {
+  git switch -q ticket/01
+  put .scratch/f/issues/01-a.md "$@"
+  git commit -q -m "docs: ticket" || { echo "FAIL the ticket file was not committed"; failed=1; }
+  git switch -q main
+}
+report=('## Test report' '**Not covered**' '| Case | Tried, and what came out | Why |' '|---|---|---|')
+covered=('**Covered**' '| Row | Test |' '|---|---|' '| 1 | a |')
+head='| Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |'
+line='|---|---|---|---|---|---|---|---|---|---|'
+rest='TestA | tried: 3 of 3 | none: it has no clock | TestA | TestA | TestA | TestA | TestA |'
+works="ticket 01: a works"
+merge no "a ticket without a file cannot enter main" "$works"
+ticket '# 01'
+merge no "a ticket without a test report cannot enter" "$works"
+ticket '## Test report' '**Not covered**' '| Case | Why |' '|---|---|' '| x | hard to test |' "${covered[@]}"
+merge no "a table of what is not covered needs the column Tried" "$works"
+ticket "${report[@]}" '| x |  | hard to test |' "${covered[@]}"
+merge no "a case that was not tried cannot enter" "$works"
+ticket "${report[@]}" '| x | UNTRIED: possible hole | no time |' "${covered[@]}"
+merge no "an untried case cannot enter, whatever its cell says" "$works"
+ticket "${report[@]}" '| x | 200 sent, 117 stored | y |' "${covered[@]}"
+git switch -q ticket/01
+put internal/c/c_test.go 'func TestA(t *testing.T) {'; git commit -q -m "test: c"
+put internal/c/c.go 'mux.HandleFunc("POST /c", c)' 'UPDATE things SET a = 1'
+git commit -q -m "feat: c" -m "Red-Test: $(git rev-parse --short HEAD)" || failed=1
+git switch -q main
+merge no "a new endpoint needs a matrix" "$works"
+good=("${report[@]}" '| x | 200 sent, 117 stored | y |' "${covered[@]}" '## Matrix' "$head" "$line")
+ticket "${good[@]}" "| \`POST /c\` | TestA | $rest"
+merge no "a statement that writes needs a row of the matrix" "$works"
+ticket "${good[@]}" "| \`POST /c\`, \`UPDATE things\` |  | $rest"
+merge no "a cell of the matrix cannot be empty" "$works"
+ticket "${good[@]}" "| \`POST /c\`, \`UPDATE things\` | rare | $rest"
+merge no "a cell of the matrix needs a test, a trial with a number or a reason" "$works"
+ticket "${good[@]}" "| \`POST /c\`, \`UPDATE things\` | TestB | $rest"
+merge no "the matrix cannot name a test that does not exist" "$works"
+ticket "${good[@]}" "| \`POST /c\`, \`UPDATE things\` | TestA | $rest"
 merge ok "a ticket branch enters main by a merge, also when main moved on" "ticket 01: a works"
 
 # guard 0|2 <command>: what the guard answers Claude Code, 2 blocks.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks the TDD order and the ticket branches (see CLAUDE.md, "TDD" and "Commits").
+# Checks the TDD order and the ticket branches (see CLAUDE.md, "TDD" and "Commits"),
+# and that a ticket entering main says what was tried (ticket-check).
 # Setup: git config core.hooksPath .githooks
 # It cannot prove that a test really failed; it makes the order and changed expectations visible in the history.
 set -uo pipefail
@@ -17,6 +18,9 @@ if git rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
   clean="$(git merge-tree --write-tree HEAD MERGE_HEAD 2>/dev/null)" || reject "the merge has conflicts; merge main into the ticket branch and resolve them there."
   [[ "$(git write-tree)" == "$clean" ]] || reject "a merge commit cannot contain changes of its own; commit them on the ticket branch."
   [[ "$branch" != main || "$subject" =~ ^ticket\ [0-9]{2}:\ . ]] || reject "the subject of a merge into main is 'ticket NN: <what works now>'."
+  if [[ "$branch" == main ]]; then
+    missing="$("$(dirname "$0")/ticket-check" "${subject:7:2}" HEAD MERGE_HEAD)" || reject "$missing"
+  fi
   exit 0
 fi
 

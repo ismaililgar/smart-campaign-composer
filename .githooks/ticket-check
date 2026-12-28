@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# ticket-check <NN> <base> <branch>: whether the ticket file on branch says what
+# was tried. commit-msg runs it when a ticket enters main.
+# It sees that a cell is filled and that a named test exists. It cannot see
+# whether what is written is true.
+set -uo pipefail
+
+number="$1" base="$2" branch="$3"
+columns="Twice|At once|Answer lost|Cut off|Slow database|Restart|Clock moved|Stale data|At the limit"
+problems=""
+problem() { problems+="  $1"$'\n'; }
+
+file="$(git ls-tree -r --name-only "$branch" -- .scratch | grep -E "/issues/$number-[^/]*\.md$" | head -n 1)"
+[[ -n "$file" ]] || { echo "there is no file of ticket $number"; exit 1; }
+ticket="$(git show "$branch:$file")"
+section() { awk -v title="## $1" '/^## /{on = ($0 == title)} on' <<<"$ticket"; }
+
+# Rows of the tables under "Not covered", up to what another ticket closes.
+report="$(section 'Test report')"
+[[ -n "$report" ]] || problem "no section '## Test report'"
+open="$(awk '/Not covered/{on=1} /^#*[* ]*(Closed|Covered)/{on=0} on' <<<"$report")"
+[[ -n "$open" ]] || problem "the test report has no 'Not covered'"
+while IFS= read -r line; do problem "$line"; done < <(awk '
+  !/^\|/ {inside=0; next}
+  /^\|[-| :]+\|$/ {next}
+  {n=split($0, cell, "|")}
+  !inside {inside=1; column=0; for (i=2; i<n; i++) if (cell[i] ~ /^ *Tried/) column=i
+           if (!column) print "a table of what is not covered has no column Tried"; next}
+  column && cell[column] ~ /^[ -]*$/ {print "nothing tried:" substr(cell[2], 1, 70)}
+' <<<"$open")
+grep -qiE 'UNTRIED|not tried' <<<"$report" && problem "the test report still has something that was not tried"
+
+# What the ticket adds that changes something: endpoints and statements that write.
+added="$(git diff "$base...$branch" -- 'cmd/*.go' 'internal/*.go' ':!*_test.go' | grep -E '^\+' )"
+actions="$( { grep -oE '"(POST|PUT|PATCH|DELETE) /[^"]*"' <<<"$added" | tr -d '"'
+              grep -oE '(INSERT INTO [a-z_]+|UPDATE [a-z_]+ SET|DELETE FROM [a-z_]+)' <<<"$added" | sed 's/ SET$//'
+            } | sort -u)"
+matrix="$(section Matrix | grep '^|')"
+if [[ -n "$actions" ]]; then
+  header="$(head -n 1 <<<"$matrix" | sed -E 's/^\| *//; s/ *\| *$//; s/ *\| */|/g')"
+  [[ "$header" == "Action|$columns" ]] || problem "'## Matrix' needs the columns: Action|$columns"
+  while IFS= read -r action; do
+    cut -d'|' -f2 <<<"$matrix" | grep -qF "\`$action\`" || problem "no row of the matrix names \`$action\`"
+  done <<<"$actions"
+fi
+while IFS= read -r line; do [[ -z "$line" ]] || problem "$line"; done < <(awk '
+  /^\|[-| :]+\|$/ || NR == 1 {next}
+  {n=split($0, cell, "|")
+   if (n != 12) print "a row of the matrix has not 10 cells:" substr(cell[2], 1, 60)
+   for (i=3; i<n; i++) if (cell[i] !~ /Test[A-Z]|\.test\.ts|tried: .*[0-9]|none: ..../)
+     print "cell " i-2 " names no test, no trial with a number and no reason (none: ...):" substr(cell[2], 1, 60)}
+' <<<"$matrix")
+for test in $(grep -oE 'Test[A-Z][A-Za-z0-9]*' <<<"$matrix" | sort -u); do
+  git grep -qE "^func $test\(" "$branch" -- '*_test.go' || problem "the matrix names $test, which does not exist"
+done
+
+[[ -z "$problems" ]] || { printf 'ticket %s (%s):\n%s' "$number" "$file" "$problems"; exit 1; }
