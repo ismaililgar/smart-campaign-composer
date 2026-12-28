@@ -10,7 +10,9 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,11 +39,14 @@ const (
 
 type provider struct {
 	pool *pgxpool.Pool
+	// refusals counts the 429 answers of each channel, to alternate the two
+	// forms of Retry-After.
+	refusals map[string]*atomic.Uint64
 }
 
 // New returns the HTTP interface of the provider on the database of pool.
 func New(pool *pgxpool.Pool, options Options) http.Handler {
-	p := &provider{pool: pool}
+	p := &provider{pool: pool, refusals: map[string]*atomic.Uint64{"sms": {}, "email": {}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /messages", p.send)
 	mux.HandleFunc("GET /messages/{key}", p.state)
@@ -63,25 +68,45 @@ type answer struct {
 }
 
 func (p *provider) send(w http.ResponseWriter, r *http.Request) {
-	m, err := read(w, r)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
 	ctx, cancel := working(r)
 	defer cancel()
+	m, unusable := read(w, r)
+	if unusable != nil {
+		if err := p.recordInvalid(ctx, m); err != nil {
+			unavailable(w, err)
+			return
+		}
+		writeError(w, http.StatusBadRequest, unusable.Error())
+		return
+	}
+	j, err := p.judge(ctx, m)
+	if err != nil {
+		unavailable(w, err)
+		return
+	}
+	if !j.passed {
+		p.tooMany(w, m.Channel, j.at)
+		return
+	}
 
 	// One statement checks the key and records the message, so that two requests
 	// with one key cannot both find it free. The update changes nothing: it
 	// makes the statement return the row that was there.
 	var a answer
 	var same bool
+	// The outcome of the request is written by the same statement.
 	err = p.pool.QueryRow(ctx, `
-		INSERT INTO messages (key, channel, address, subject, body, state)
-		VALUES ($1, $2, $3, $4, $5, 'accepted')
-		ON CONFLICT (key) DO UPDATE SET key = messages.key
-		RETURNING state, id, at, (channel, address, subject, body) = ($2, $3, $4, $5)`,
-		m.Key, m.Channel, m.Address, m.Subject, m.Body).Scan(&a.State, &a.ID, &a.At, &same)
+		WITH stored AS (
+			INSERT INTO messages (key, channel, address, subject, body, state)
+			VALUES ($1, $2, $3, $4, $5, 'accepted')
+			ON CONFLICT (key) DO UPDATE SET key = messages.key
+			RETURNING state, id, at, (channel, address, subject, body) = ($2, $3, $4, $5) AS same
+		), recorded AS (
+			UPDATE requests SET outcome = CASE WHEN stored.same THEN stored.state ELSE 'conflict' END
+			FROM stored WHERE requests.id = $6
+		)
+		SELECT state, id, at, same FROM stored`,
+		m.Key, m.Channel, m.Address, m.Subject, m.Body, j.id).Scan(&a.State, &a.ID, &a.At, &same)
 	switch {
 	case err != nil:
 		unavailable(w, err)
@@ -92,39 +117,76 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// read returns the message of a request, or why it is unusable.
+// tooMany answers 429 for a request judged at the time at. The channel is free
+// at most one second later. Retry-After says so in seconds and as an HTTP date
+// in turn; a date has whole seconds, so it is rounded up.
+func (p *provider) tooMany(w http.ResponseWriter, channel string, at time.Time) {
+	retry := "1"
+	if p.refusals[channel].Add(1)%2 == 0 {
+		retry = at.Add(2*time.Second - time.Nanosecond).Truncate(time.Second).UTC().Format(http.TimeFormat)
+	}
+	w.Header().Set("Retry-After", retry)
+	writeError(w, http.StatusTooManyRequests, "too many requests")
+}
+
+func knownChannel(channel string) bool { return channel == "sms" || channel == "email" }
+
+// usableKey says whether a key can be stored and asked for.
+func usableKey(key string) bool {
+	return key != "" && len(key) <= maxKey && utf8.ValidString(key) && !strings.ContainsRune(key, 0)
+}
+
+// read returns the message of a request, or why it is unusable, with what could
+// be read of it.
 func read(w http.ResponseWriter, r *http.Request) (Message, error) {
 	var m Message
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&m); err != nil {
-		return Message{}, errors.New("not a message")
+		return m, errors.New("not a message")
 	}
 	if _, err := decoder.Token(); err != io.EOF {
-		return Message{}, errors.New("more than one message")
+		return m, errors.New("more than one message")
 	}
 	switch {
-	case m.Key == "" || len(m.Key) > maxKey:
-		return Message{}, errors.New("key is missing or too long")
-	case m.Channel != "sms" && m.Channel != "email":
-		return Message{}, errors.New("channel must be sms or email")
+	case !usableKey(m.Key):
+		return m, errors.New("key is missing or unusable")
+	case !knownChannel(m.Channel):
+		return m, errors.New("channel must be sms or email")
 	case m.Address == "" || m.Body == "":
-		return Message{}, errors.New("address and body are required")
+		return m, errors.New("address and body are required")
 	case (m.Subject != "") != (m.Channel == "email"):
-		return Message{}, errors.New("an email has a subject and an SMS has none")
+		return m, errors.New("an email has a subject and an SMS has none")
 	// PostgreSQL cannot store a zero byte: the request would fail for ever.
-	case strings.ContainsRune(m.Key+m.Address+m.Subject+m.Body, 0):
-		return Message{}, errors.New("a zero byte cannot be sent")
+	case strings.ContainsRune(m.Address+m.Subject+m.Body, 0):
+		return m, errors.New("a zero byte cannot be sent")
 	}
 	return m, nil
 }
 
+// state answers what is known about a key. The question is recorded too.
 func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := working(r)
 	defer cancel()
+	key := r.PathValue("key")
+	if !usableKey(key) {
+		if err := p.recordInvalid(ctx, Message{}); err != nil {
+			unavailable(w, err)
+			return
+		}
+		writeError(w, http.StatusNotFound, "no record of the key")
+		return
+	}
 	var a answer
-	err := p.pool.QueryRow(ctx, "SELECT state, id, at, reason FROM messages WHERE key = $1",
-		r.PathValue("key")).Scan(&a.State, &a.ID, &a.At, &a.Reason)
+	err := p.pool.QueryRow(ctx, `
+		WITH found AS (
+			SELECT state, id, at, reason, channel FROM messages WHERE key = $1
+		), recorded AS (
+			INSERT INTO requests (at, channel, key, passed, outcome)
+			SELECT clock_timestamp(), (SELECT channel FROM found), $1, false,
+				CASE WHEN EXISTS (SELECT FROM found) THEN 'found' ELSE 'not_found' END
+		)
+		SELECT state, id, at, reason FROM found`, key).Scan(&a.State, &a.ID, &a.At, &a.Reason)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		writeError(w, http.StatusNotFound, "no record of the key")
