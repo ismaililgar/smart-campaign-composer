@@ -15,12 +15,17 @@ const (
 	// RequestTime is how long a worker waits for the answer of the provider.
 	RequestTime = 10 * time.Second
 
-	// SlotInterval is the time between two requests of a channel.
-	SlotInterval = 10500 * time.Microsecond
 	// SlotAhead is how far ahead a slot is given at most, and SlotLate how long
 	// after its time it is still good.
 	SlotAhead = 25 * time.Millisecond
 	SlotLate  = 25 * time.Millisecond
+
+	// The time between two slots of a channel is slotWindow divided by
+	// slotShare less the late places: 11.5 ms without late ones. At most 100
+	// requests then arrive in a second: the 10 that waited and the 90 of the
+	// slots begun within slotWindow.
+	slotWindow = time.Second + SlotLate
+	slotShare  = 100 - places - 1
 
 	// leaseAhead is the furthest the end of a lease can be from the clock of the
 	// database. Further ahead comes from a clock that was set back, and the

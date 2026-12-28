@@ -1,9 +1,10 @@
 package sending
 
-// The request to the provider and what its answer means.
+// The requests to the provider and what the answer to a message means.
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,19 +22,70 @@ const (
 	maxDrain  = 64 << 10 // bytes thrown away after it, to keep the connection
 )
 
+// noRedirect makes an answer that points elsewhere the answer.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 // newClient returns the client of the provider. One attempt is one request: it
 // follows no redirect and uses no proxy.
 func newClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout:       timeout, // of the whole request, the body of the answer too
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Transport:     &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 2 * atOnce, IdleConnTimeout: time.Minute},
+		CheckRedirect: noRedirect,
+		Transport: &http.Transport{Proxy: nil, DialContext: dialToReset,
+			MaxIdleConnsPerHost: 2 * atOnce, IdleConnTimeout: time.Minute},
 	}
 }
 
-// post sends m once and returns what came of it. The reasons are of our own
+// dialToReset makes a connection that is reset when it is closed. So what a
+// request given up has not sent yet is dropped, and does not arrive later.
+func dialToReset(ctx context.Context, network, address string) (net.Conn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	tcp, ok := conn.(*net.TCPConn)
+	if !ok {
+		conn.Close()
+		return nil, fmt.Errorf("dial %s: not a TCP connection", address)
+	}
+	if err := tcp.SetLinger(0); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("dial %s: %w", address, err)
+	}
+	return conn, nil
+}
+
+// newProbe returns the client that asks whether the provider answers. Every
+// question has a connection of its own: an answer on it is from now.
+func newProbe() *http.Client {
+	return &http.Client{
+		Timeout:       probeLimit,
+		CheckRedirect: noRedirect,
+		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
+	}
+}
+
+// providerAnswers asks the provider whether it is ready. The question is no
+// message and takes no slot.
+func (s *Sender) providerAnswers(ctx context.Context, probe *http.Client) bool {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.readyURL, nil)
+	if err != nil {
+		log.Print(err)
+		return false
+	}
+	response, err := probe.Do(request)
+	if err != nil {
+		log.Print(err)
+		return false
+	}
+	response.Body.Close()
+	return response.StatusCode == http.StatusOK
+}
+
+// post sends m once and returns what came of it. unanswered: no answer came in
+// time, so the request may still be on its way. The reasons are of our own
 // words: an answer may quote what it was sent.
-func (s *Sender) post(m db.Leased) db.Result {
+func (s *Sender) post(m db.Leased) (result db.Result, unanswered bool) {
 	// The key is in the body only: with a header Idempotency-Key, Go repeats a
 	// dropped request by itself.
 	body, err := json.Marshal(struct {
@@ -44,11 +96,11 @@ func (s *Sender) post(m db.Leased) db.Result {
 		Body    string `json:"body"`
 	}{m.Key, m.Channel, m.Address, m.Subject, m.Body})
 	if err != nil {
-		return unknown(m, "the request could not be written")
+		return unknown(m, "the request could not be written"), false
 	}
 	request, err := http.NewRequest(http.MethodPost, s.url, bytes.NewReader(body))
 	if err != nil {
-		return unknown(m, "the request could not be made")
+		return unknown(m, "the request could not be made"), false
 	}
 	// Go sends a request again by itself, on a connection it had kept open, only
 	// if it can read the body a second time.
@@ -59,9 +111,9 @@ func (s *Sender) post(m db.Leased) db.Result {
 	if err != nil {
 		var network net.Error
 		if errors.As(err, &network) && network.Timeout() {
-			return unknown(m, "no answer in time")
+			return unknown(m, "no answer in time"), true
 		}
-		return unknown(m, "no answer")
+		return unknown(m, "no answer"), false
 	}
 	defer func() {
 		io.Copy(io.Discard, io.LimitReader(response.Body, maxDrain))
@@ -74,16 +126,16 @@ func (s *Sender) post(m db.Leased) db.Result {
 		var answer struct{ State string }
 		read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
 		if err != nil || json.Unmarshal(read, &answer) != nil || answer.State != "accepted" {
-			return unknown(m, "an answer that does not say accepted")
+			return unknown(m, "an answer that does not say accepted"), false
 		}
-		return db.Result{State: "sent", Outcome: "accepted"}
+		return db.Result{State: "sent", Outcome: "accepted"}, false
 	case http.StatusBadRequest, http.StatusConflict, http.StatusUnprocessableEntity:
-		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}
+		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, false
 	case http.StatusTooManyRequests:
 		log.Printf("message %d: %s", m.ID, status)
-		return db.Result{Outcome: "rate_limited", Reason: status}
+		return db.Result{Outcome: "rate_limited", Reason: status}, false
 	}
-	return unknown(m, status)
+	return unknown(m, status), false
 }
 
 // unknown is a result that is not final: the message may or may not have

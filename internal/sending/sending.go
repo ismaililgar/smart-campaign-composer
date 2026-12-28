@@ -3,6 +3,10 @@
 // For each message, in the loop of its channel: a free place among the requests,
 // a slot, the wait for it, the check of lease and permission, the request, the
 // result. No transaction is open while the provider answers.
+//
+// A slot holds one of the places all workers share. It is given back unless the
+// request got no answer in time; such a place is freed beside the loops once the
+// provider answers again.
 package sending
 
 import (
@@ -23,6 +27,10 @@ const (
 	minWait = 5 * time.Millisecond   // before asking again for a slot that was not given
 	dbLimit = 5 * time.Second        // of one call of the database
 
+	lostLook   = 500 * time.Millisecond  // until the next look for lost places
+	probeLimit = 2 * time.Second         // of the question whether the provider answers
+	settle     = 1100 * time.Millisecond // after its answer: what was on the way has arrived
+
 	// After a stop, what is held has to end before compose kills, 20 s after it.
 	// No request begins later than beginGrace, and one waits db.RequestTime at
 	// most, so results are written until finishGrace. 7 + 10 + 1 = 18 leaves 2 s
@@ -38,9 +46,10 @@ type Options struct {
 
 // Sender sends the messages of a queue.
 type Sender struct {
-	queue  *db.Queue
-	url    string
-	client *http.Client
+	queue    *db.Queue
+	url      string // of the messages
+	readyURL string
+	client   *http.Client
 }
 
 // New returns a Sender of the messages of q to the provider at providerURL.
@@ -48,7 +57,8 @@ func New(q *db.Queue, providerURL string, o Options) *Sender {
 	if o.Timeout == 0 {
 		o.Timeout = db.RequestTime
 	}
-	return &Sender{queue: q, url: strings.TrimRight(providerURL, "/") + "/messages", client: newClient(o.Timeout)}
+	base := strings.TrimRight(providerURL, "/")
+	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout)}
 }
 
 // Run sends until ctx ends. Then it takes nothing new, finishes what it holds
@@ -60,12 +70,15 @@ func (s *Sender) Run(ctx context.Context) {
 	finish, cancelFinish := delayed(ctx, finishGrace)
 	defer cancelFinish()
 	ends := ends{begin, finish}
-	var channels sync.WaitGroup
-	for _, channel := range []string{"sms", "email"} {
-		channels.Go(func() { s.runChannel(ctx, ends, channel) })
+	var work sync.WaitGroup
+	for _, channel := range channels {
+		work.Go(func() { s.runChannel(ctx, ends, channel) })
 	}
-	channels.Wait()
+	work.Go(func() { s.freeLost(ctx) })
+	work.Wait()
 }
+
+var channels = []string{"sms", "email"}
 
 // ends is how long after a stop work goes on. Neither has ended before it.
 type ends struct {
@@ -135,8 +148,12 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		cancel()
 		if err != nil {
 			log.Print(err)
+			s.giveBack(ends.finish, m.Channel, slot)
 			time.Sleep(pause)
 			continue
+		}
+		if verdict != db.MaySend {
+			s.giveBack(ends.finish, m.Channel, slot)
 		}
 		switch verdict {
 		case db.MaySend:
@@ -150,10 +167,15 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				}
 				onTime <- true
 				sentAt := time.Now()
-				s.finish(ends.finish, m, s.post(m), sentAt, until)
+				result, unanswered := s.post(m)
+				if !unanswered {
+					s.giveBack(ends.finish, m.Channel, slot)
+				}
+				s.finish(ends.finish, m, result, sentAt, until)
 				free()
 			})
 			if !<-onTime {
+				s.giveBack(ends.finish, m.Channel, slot)
 				continue // a new slot and a new check, unless stopped for too long
 			}
 			return
@@ -187,6 +209,59 @@ func (s *Sender) waitForSlot(begin context.Context, channel string) (db.Slot, bo
 		time.Sleep(slot.Wait)
 	}
 	return slot, err == nil && slot.Given
+}
+
+// giveBack frees the place of slot: its request is answered, or none was made.
+// If the database fails, the place is lost later and freed as such.
+func (s *Sender) giveBack(end context.Context, channel string, slot db.Slot) {
+	call, cancel := dbCall(end)
+	defer cancel()
+	if err := s.queue.Free(call, channel, slot); err != nil {
+		log.Print(err)
+	}
+}
+
+// freeLost frees, until ctx ends, the places whose request got no answer, of
+// this worker or another. It does so only once the provider has answered a
+// question asked after they were lost, and settle has passed since: what waited
+// in the network with those requests has arrived by then.
+func (s *Sender) freeLost(ctx context.Context) {
+	probe := newProbe()
+	for sleep(ctx, lostLook) {
+		lost := map[string][]db.Slot{}
+		for _, channel := range channels {
+			call, cancel := dbCall(ctx)
+			places, err := s.queue.Lost(call, channel)
+			cancel()
+			if err != nil {
+				log.Print(err)
+			}
+			if len(places) > 0 {
+				lost[channel] = places
+			}
+		}
+		if len(lost) == 0 || !s.providerAnswers(ctx, probe) || !sleep(ctx, settle) {
+			continue
+		}
+		for channel, places := range lost {
+			for _, place := range places {
+				call, cancel := dbCall(ctx)
+				if err := s.queue.Late(call, channel, place); err != nil {
+					log.Print(err)
+				}
+				cancel()
+			}
+		}
+	}
+}
+
+// sleep waits for d and says whether ctx has not ended.
+func sleep(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+	return ctx.Err() == nil
 }
 
 // finish writes the result of the attempt, again and again while the database
