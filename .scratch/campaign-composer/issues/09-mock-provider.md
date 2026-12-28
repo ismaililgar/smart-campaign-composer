@@ -131,6 +131,7 @@ From the look from outside (2026-12-28, Sonnet 5.6, 48,000 tokens, 13 s), in its
      - The session of the process itself takes at most 45 min; what does not fit is left.
   - Not solved by this: much of the time of 09 went into finding its holes one after another. The measurements ran beside other work and are approximate.
   - Found on the way: TestTheProvidersOwnSecondCounts100LostAnswers failed on correct code in 5 of 56 runs with 4 at once, and the mutation tool counted that as a catch. So "440 of 440" was worth less than the AI had told the user. Cause: the test looked for the message once, after 50 ms, and a slow database stores it after 83 to 196 ms. It now looks for up to 2 s (3f614ac).
+- **2026-12-28, the session of the process, about 50 min.** All four points above are in, the hook included. `cmd/api`: 245 s to 38 s; `make test`: 4 min 35 s to 2 min 23 s; the whole mutation list: 4 min 37 s with the known tests, 5 min 23 s since a catch has to fail twice, 466 of 466 caught. The 19 min before are from the record of 09; the first run of the new tool, without known tests and partly beside other work, took 28 min. This closes the "Open" point of the handoff on failures by chance. The hook has not been seen in a real ticket yet. On the way the user asked for a rule on parallel work and for the second run of a catch (`DECISIONS.md`).
 
 ## Test report
 

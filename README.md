@@ -84,10 +84,11 @@ About one request in ten meets one of the errors above.
 ```sh
 make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
 make test-mutation   # plants faults in the segment rule, the content, the approval and the provider, and fails if the tests miss one
+make test-mutation PKG=internal/provider   # only the faults of one package
 make audit           # govulncheck and npm audit; needs the network
 ```
 
-All run in Docker, remove what they create and leave the development database alone. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
+All run in Docker, remove what they create and leave the development database alone. `make test-mutation` also updates `tools/mutation/caught.tsv`, which names the test that caught each fault, so that the next run starts with it. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
 
 ## Architecture
 
