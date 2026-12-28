@@ -8,7 +8,10 @@ type Channels struct{ SMS, Email bool }
 type Texts struct{ SMS, Subject, Body string }
 
 // Problem is something wrong with, or to warn about in, one field.
-type Problem struct{ Field, Code, Found string } // Field: sms, subject, body or "" for the whole answer
+type Problem struct {
+	Field, Code, Found string // Field: sms, subject, body or "" for the whole answer
+	Word               string // the word of the brief that a "word" warning is about
+}
 
 // Limits in characters.
 const (
