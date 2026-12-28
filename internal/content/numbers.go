@@ -177,11 +177,15 @@ func numbers(s string, bareWords bool) []number {
 	}
 
 	var list []number
+	before := -1 // the last token of the number before
 	for i := 0; i < len(texts); i++ {
 		n := number{}
 		end := i + 1 // the token after the number
 		inWords := !digits(i)
-		percentBefore := is(i-1, "%", "yüzde")
+		// A sign that belongs to the number before, as in "500₺ 3 gün", is not read
+		// for this one too.
+		percentBefore := i-1 > before && is(i-1, "%", "yüzde")
+		liraBefore := i-1 > before && is(i-1, "₺")
 		switch {
 		case !inWords:
 			times := int64(1)
@@ -220,7 +224,7 @@ func numbers(s string, bareWords bool) []number {
 			n.kind, first = "percent", i-1
 		case is(end, "%") && !digits(end+1):
 			n.kind, last = "percent", end
-		case is(i-1, "₺"):
+		case liraBefore:
 			n.kind, first = "lira", i-1
 		case end < len(texts) && (texts[end] == "₺" || liraly.MatchString(texts[end])):
 			n.kind, last = "lira", end
@@ -229,6 +233,7 @@ func numbers(s string, bareWords bool) []number {
 				n.kind, last = found[1], end
 			}
 		}
+		before = last
 		// "bir gün" and "bir hafta" count nothing.
 		oneOfAUnit := end == i+1 && texts[i] == "bir" && n.kind != "percent" && n.kind != "lira"
 		loneBir := end == i+1 && texts[i] == "bir"
