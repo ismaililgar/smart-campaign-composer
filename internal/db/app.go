@@ -35,6 +35,10 @@ func SetAppPassword(ctx context.Context, owner *pgxpool.Pool, password string) e
 	return nil
 }
 
+// SetWorkerPassword lets the role of the worker log in with password. Stub: it
+// does nothing yet.
+func SetWorkerPassword(ctx context.Context, owner *pgxpool.Pool, password string) error { return nil }
+
 // ParseURL returns the configuration of a pool for url. Its error leaves out
 // what pgx says, which can quote the URL with the password in it.
 func ParseURL(url string) (*pgxpool.Config, error) {
