@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -175,7 +176,8 @@ func TestALaterAttemptSendsTheSameAndIsDeliveredOnce(t *testing.T) {
 			r.until("a first outcome", w.answered)
 			w.expire()
 			r.until("sent", func() bool { return w.states() == "sent 1" })
-			got := d.arrivals()
+			// After a cut connection the sender also asks whether the provider is ready.
+			got := slices.DeleteFunc(d.arrivals(), func(a arrival) bool { return a.method == "GET" && a.path == "/readyz" })
 			if len(got) != 2 || got[0].raw != got[1].raw || got[0].Key == "" {
 				t.Errorf("%d requests: %+v", len(got), got)
 			}

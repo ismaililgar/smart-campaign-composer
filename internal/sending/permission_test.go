@@ -126,8 +126,8 @@ func TestWithdrawnAfterAnAttemptThatMayHaveArrivedIsUncertain(t *testing.T) {
 			w.exec("UPDATE people SET sms_permission = false")
 			w.expire()
 			r.until("a final state", func() bool { return w.states() == c.state+" 1" })
-			if n := d.count(); n != requests {
-				t.Errorf("%d requests, want %d", n, requests)
+			if n := postCount(d); n != requests {
+				t.Errorf("%d messages, want %d", n, requests)
 			}
 			if got := w.text("SELECT outcome FROM attempts WHERE number = 2"); got != "no_permission" {
 				t.Errorf("outcome of the second attempt: %q", got)
