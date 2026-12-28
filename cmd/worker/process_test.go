@@ -379,6 +379,8 @@ func TestLoginOfAWorkerThatIsToldToStop(t *testing.T) {
 	d.until("requests", func() bool { return d.asked() >= 20 })
 	p.gone = true
 	p.command.Process.Signal(syscall.SIGTERM)
+	time.Sleep(100 * time.Millisecond) // two signals at once would arrive as one
+	p.command.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-p.ended:
 		t.Fatalf("ended while its requests wait: %s", p.out.String())
