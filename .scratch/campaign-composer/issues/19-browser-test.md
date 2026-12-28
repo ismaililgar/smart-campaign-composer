@@ -8,7 +8,13 @@
 
 **Estimate:** 1 h. **Actual:** -
 
-Good to have.
+**Must have (user, 2026-12-28), after 05 and 13:** 0.75 h of the estimate. Protects the marketer from approving something the page shows wrongly.
+
+- [ ] In a real browser against the running `api` with the mock: a brief, its texts with the line breaks of the email, the approval and the receipt with the same numbers as the button
+- [ ] A second campaign with the same rule shows the first one, and can be approved only after the separate confirmation
+- [ ] Both still hold after a reload of the page
+
+**Good to have,** the whole flow:
 
 - [ ] Scenario: example brief, clarification answer, segment, streaming content, editing, approval, and the messages completing on the dashboard
 - [ ] It runs inside `make test`, with Docker only and the mock LLM
