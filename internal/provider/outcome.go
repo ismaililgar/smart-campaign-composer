@@ -76,7 +76,9 @@ func ReadOptions(getenv func(string) string) (Options, error) {
 		sum += *v.rate
 		names = append(names, v.name)
 	}
-	if sum > 100 {
+	// The margin is for binary floating point: 19.7+26.3+6.7+26.6+20.7 comes to
+	// a little more than 100.
+	if sum > 100+1e-9 {
 		return Options{}, fmt.Errorf("%s: together they are %g percent, more than 100",
 			strings.Join(names, ", "), sum)
 	}
