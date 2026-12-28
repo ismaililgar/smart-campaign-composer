@@ -17,6 +17,11 @@ type number struct {
 	value   string // the same for every way of writing it
 	kind    string // percent, lira, a unit such as gün, or empty
 	written string // as it stands in the text, with what gives its kind
+
+	word  string // of a number in words: those words as they stand, without the kind
+	alone bool   // "altı" or "yüz" by itself, each of which is another word too
+	next  string // the word right after it, in lower case; empty before punctuation
+	under bool   // its first word is "altı" right after an amount in lira: "under"
 }
 
 var (
@@ -172,12 +177,27 @@ func numbers(s string, bareWords bool) []number {
 		return unicode.IsNumber(first)
 	}
 
+	// sticks reports whether the sign at i, right after a number, belongs to it.
+	// Before another number it goes with the one it touches; between two spaces "₺"
+	// stays and "%" goes on.
+	sticks := func(i int) bool {
+		if !digits(i+1) || at[i-1][1] == at[i][0] {
+			return true
+		}
+		return at[i][1] != at[i+1][0] && texts[i] == "₺"
+	}
+
 	var list []number
+	before := -1      // the last token of the number before
+	afterAmount := -1 // the token right after the last amount in lira
 	for i := 0; i < len(texts); i++ {
 		n := number{}
 		end := i + 1 // the token after the number
 		inWords := !digits(i)
-		percentBefore := is(i-1, "%", "yüzde")
+		// A sign that belongs to the number before, as in "500₺ 3 gün", is not read
+		// for this one too.
+		percentBefore := i-1 > before && is(i-1, "%", "yüzde")
+		liraBefore := i-1 > before && is(i-1, "₺")
 		switch {
 		case !inWords:
 			times := int64(1)
@@ -214,23 +234,37 @@ func numbers(s string, bareWords bool) []number {
 		switch {
 		case percentBefore:
 			n.kind, first = "percent", i-1
-		case is(end, "%") && !digits(end+1):
+		case is(end, "%") && sticks(end):
 			n.kind, last = "percent", end
-		case is(i-1, "₺"):
+		case liraBefore:
 			n.kind, first = "lira", i-1
-		case end < len(texts) && (texts[end] == "₺" || liraly.MatchString(texts[end])):
+		case is(end, "₺") && sticks(end) || end < len(texts) && liraly.MatchString(texts[end]):
 			n.kind, last = "lira", end
 		case end < len(texts):
 			if found := unit.FindStringSubmatch(texts[end]); found != nil {
 				n.kind, last = found[1], end
 			}
 		}
+		before = last
 		// "bir gün" and "bir hafta" count nothing.
 		oneOfAUnit := end == i+1 && texts[i] == "bir" && n.kind != "percent" && n.kind != "lira"
 		loneBir := end == i+1 && texts[i] == "bir"
 		if !inWords || n.kind != "" && !oneOfAUnit || bareWords && n.kind == "" && !loneBir {
 			n.written = s[at[first][0]:at[last][1]]
+			if inWords {
+				n.word = s[at[i][0]:at[end-1][1]]
+				n.alone = end == i+1 && (texts[i] == "altı" || texts[i] == "yüz")
+				n.under = i == afterAmount && texts[i] == "altı"
+			}
+			if after := last + 1; after < len(texts) {
+				if r, _ := utf8.DecodeRuneInString(texts[after]); unicode.IsLetter(r) {
+					n.next = texts[after]
+				}
+			}
 			list = append(list, n)
+			if n.kind == "lira" {
+				afterAmount = last + 1
+			}
 		}
 		i = end - 1
 	}

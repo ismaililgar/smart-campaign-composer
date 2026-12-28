@@ -88,4 +88,54 @@ var listedContent = []mutant{
 	{"a promise inside another word", warningsFile, "wordStart = `(?:^|[^\\p{L}])`", "wordStart = `(?:)`"},
 	{"words of the brief are no numbers", checkFile, "numbers(rest, true)", "numbers(rest, false)"},
 	{"a lone bir is a number", numbersFile, `n.kind == "" && !loneBir`, `n.kind == "" && (true || !loneBir)`},
+
+	// A number that only a word of the brief gives.
+	{"a number in words of a text is warned about", warningsFile, `if n.word != "" || n.kind`, "if n.kind"},
+	{"a percentage is warned about for its word", warningsFile, `n.kind == "percent" || n.kind == "lira" {`, `n.kind == "lira" {`},
+	{"an amount is warned about for its word", warningsFile, `n.kind == "percent" || n.kind == "lira" {`, `n.kind == "percent" {`},
+	{"one doubtful source is enough", warningsFile, `if !b.doubtful(n) {
+			return ""`, `if !b.doubtful(n) {
+			continue`},
+	{"digits of the brief are doubtful", warningsFile, `b.word != "" && b.kind`, "b.kind"},
+	{"a word with a unit is doubtful", warningsFile, `b.kind == "" && (b.alone`, "(b.alone"},
+	{"no word is doubtful by itself", warningsFile, "(b.alone || !sameWord", "(!sameWord"},
+	{"the next word is not looked at", warningsFile, "!sameWord(b.next, n.next))", "false)"},
+	{"every next word is another one", warningsFile, "!sameWord(b.next, n.next))", "true)"},
+	{"no next word is the same word", warningsFile, "return same > 0 && (", "return ("},
+	{"a beginning is no same word", warningsFile, "same == min(len(x), len(y)) || ", ""},
+	{"four letters are no same word", warningsFile, " || same >= 4)", ")"},
+	{"three letters are a same word", warningsFile, "same >= 4", "same >= 3"},
+	{"after an amount altı may be a number", warningsFile, "return b.under || ", "return "},
+	{"altı is like any word", numbersFile, `(texts[i] == "altı" || texts[i] == "yüz")`, `(texts[i] == "yüz")`},
+	{"yüz is like any word", numbersFile, `(texts[i] == "altı" || texts[i] == "yüz")`, `(texts[i] == "altı")`},
+	{"a longer number counts as alone", numbersFile, "n.alone = end == i+1 &&", "n.alone ="},
+	{"punctuation is a next word", numbersFile, `unicode.IsLetter(r) {
+					n.next`, `r != 0 {
+					n.next`},
+	{"altı anywhere after an amount is under", numbersFile, "n.under = i == afterAmount &&", "n.under = afterAmount >= 0 && i >= afterAmount &&"},
+	{"any word after an amount is under", numbersFile, `i == afterAmount && texts[i] == "altı"`, "i == afterAmount"},
+	{"altı after any number is under", numbersFile, `if n.kind == "lira" {
+				afterAmount`, `if true {
+				afterAmount`},
+	{"the word is named with its kind", numbersFile, "n.word = s[at[i][0]:at[end-1][1]]", "n.word = n.written"},
+
+	// A sign that belongs to the number before is not read again.
+	{"a percent sign of the number before is read again", numbersFile, `i-1 > before && is(i-1, "%", "yüzde")`, `is(i-1, "%", "yüzde")`},
+	{"a lira sign of the number before is read again", numbersFile, `i-1 > before && is(i-1, "₺")`, `is(i-1, "₺")`},
+	{"a percent sign that ends a number is free", numbersFile, `i-1 > before && is(i-1, "%", "yüzde")`, `i-1 >= before && is(i-1, "%", "yüzde")`},
+	{"a lira sign that ends a number is free", numbersFile, `i-1 > before && is(i-1, "₺")`, `i-1 >= before && is(i-1, "₺")`},
+	{"a percent sign right after a number is lost", numbersFile, `i-1 > before && is(i-1, "%", "yüzde")`, `i-1 > before+1 && is(i-1, "%", "yüzde")`},
+	{"a lira sign right after a number is lost", numbersFile, `i-1 > before && is(i-1, "₺")`, `i-1 > before+1 && is(i-1, "₺")`},
+	{"the number before takes no sign with it", numbersFile, "before = last\n", "before = i\n"},
+	{"a lira sign before a number is not read", numbersFile, "case liraBefore:", "case liraBefore && false:"},
+
+	// A sign between two numbers goes with the one it touches.
+	{"a sign with no number after it may be nobody's", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if at[i-1][1] == at[i][0] {"},
+	{"a sign that touches the number before may leave it", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if !digits(i+1) {"},
+	{"a sign always belongs to the number before", numbersFile, "if !digits(i+1) || at[i-1][1] == at[i][0] {", "if true {"},
+	{"a sign that touches the next number stays before", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, `return texts[i] == "₺"`},
+	{"a spaced percent sign stays before", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, "return at[i][1] != at[i+1][0]"},
+	{"a spaced lira sign goes on", numbersFile, `return at[i][1] != at[i+1][0] && texts[i] == "₺"`, `return at[i][1] != at[i+1][0] && texts[i] == ""`},
+	{"a number takes every percent sign after it", numbersFile, `case is(end, "%") && sticks(end):`, `case is(end, "%"):`},
+	{"a number takes every lira sign after it", numbersFile, `is(end, "₺") && sticks(end) ||`, `is(end, "₺") ||`},
 }
