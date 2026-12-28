@@ -204,7 +204,7 @@ func read(w http.ResponseWriter, r *http.Request) (Message, error) {
 	case !readAsSent(m.Address + m.Subject + m.Body):
 		return m, errors.New("the text is not valid Unicode")
 	}
-	return m, nil
+	return m, refused(m)
 }
 
 // state answers what is known about a key. The question is recorded too.
