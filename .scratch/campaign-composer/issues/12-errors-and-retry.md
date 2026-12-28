@@ -49,5 +49,5 @@ From 16, the chaos test (merged on 2026-12-28). It is never cut:
 
 Edge cases of critical topics that may wait until the limit of the plan starts again (user, 2026-12-29).
 
-- [ ] From 10: something on the way cuts connections one by one, keeps the requests and passes them on together: more than 100 could arrive in a second. Up to 4 for every look of about 1.6 s are not counted. `UNTRIED: possible hole`
-- [ ] From 10: the clock of the database jumps forward by more than 60 s while given-up requests are counted. `UNTRIED: possible hole`
+- [ ] From 10: something on the way cuts connections one by one, keeps the requests and passes them on together: a hole. Three cut every 2 s for 14 s, 21 kept: 109 arrived in a second. Up to 4 for every look of about 1.6 s are not counted
+- [ ] From 10: the clock of the database jumps forward by more than 60 s while given-up requests are counted: the count ends at once (tested), and what arrives then is not counted. Whether more than 100 messages, not only requests, can arrive is `UNTRIED: possible hole`
