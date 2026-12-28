@@ -6,7 +6,9 @@
 
 **Status:** ready-for-agent
 
-**Estimate:** 2.5 h, 50 min of them the user. **Actual:** -
+**Estimate:** 4 h, 80 min of them the user (2.5 h and the 1.5 h of 16). **Actual:** -
+
+**Way of working (user, 2026-12-28): critical, not to be forgotten or cut.** Tests by one subagent and code by another, planted faults and the blind check stay, whatever is made leaner elsewhere.
 
 - [ ] On 429, `Retry-After` is applied in both formats and all workers of that channel wait; the other channel is not affected
 - [ ] The wait of a `Retry-After` date is the date minus the `Date` header of the same answer, never less than 1 s, so that a clock of the worker that differs from the one of the provider does not matter. Tested with a worker clock an hour ahead and an hour behind. Without a usable `Date` header the clock of the worker is used, with the same 1 s at least
@@ -31,3 +33,21 @@ Stopping (from 14):
 - [ ] Messages with an unknown result are not sent again; their state is queried
 - [ ] A repeated stop has no effect; a stopped campaign cannot be resumed
 - [ ] The mutation list is extended with the rules of this ticket and `make test-mutation` passes
+
+From 16, the chaos test (merged on 2026-12-28). It is never cut:
+
+- [ ] The six rules in `DECISIONS.md` are checked without tolerance
+- [ ] The outcomes are read in their widest wording: messages delivered in a second are counted, not only requests let through (117 against 100 in the review of 09)
+- [ ] The check rests on comparing the provider's records with the database, not on worker counters
+- [ ] Every type of error, a worker crash, a withdrawn permission and a stop are counted as having really happened; the test fails if one is missing
+- [ ] The test is shown to fail when the provider's deduplication, the permission check and the rate limit are each turned off
+- [ ] `make test` runs it with a fixed seed, `make test-chaos` runs many rounds with different seeds; a seed that finds an error is printed
+- [ ] A failed test is not retried automatically
+- [ ] The test starts at the brief: the same brief request and the same approval are repeated, also at the same time, and each person still gets one message per channel
+
+## After Wednesday
+
+Edge cases of critical topics that may wait until the limit of the plan starts again (user, 2026-12-29).
+
+- [ ] From 10: something on the way cuts connections one by one, keeps the requests and passes them on together: more than 100 could arrive in a second. Up to 4 for every look of about 1.6 s are not counted. `UNTRIED: possible hole`
+- [ ] From 10: the clock of the database jumps forward by more than 60 s while given-up requests are counted. `UNTRIED: possible hole`

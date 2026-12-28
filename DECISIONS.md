@@ -37,6 +37,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 ## What counts as the same message: campaign + person + channel
 
 - **Choice:** This triple is a unique constraint in the database and the basis of the idempotency key. A person who permits both channels gets a message on both. The marketer can turn a channel off before approval; if the brief asks for one channel, only that one is proposed.
+- **The key (ticket 10):** `<random UUID of the campaign>:<person>:<channel>`. The number of the campaign alone is not enough: after its table was emptied, numbers start over while the provider keeps its keys, and the new campaign would look sent without reaching anybody. The app can neither choose nor change the UUID.
 - **Alternative:** One message per person, with a channel priority.
 - **Why:** SMS and email have separate content and separate permissions. Because the constraint is in the database, even an application bug cannot create a second record.
 
@@ -161,6 +162,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 ## Worker crashes: leases with a time limit
 
 - **Choice:** A worker leases a message for 60 seconds and closes the transaction at once; the timeout of the provider request is 10 seconds. Another worker takes a message whose lease has expired. A late result from a worker whose lease has expired is not accepted.
+- **Decided in ticket 10:** Lease and time of the next try are one column (`next_at`), the number of the attempt proves the lease, and the row of the attempt is written with the lease: one without an outcome says "may have been sent". A lease further ahead than 60.5 s comes from a clock that was set back and counts as over. After a stop signal a worker begins no request after 7 s and writes no result after 18 s, because compose kills it at 20 s; what is left is finished by the other worker when the lease ends. Found by the blind check: with a stuck database the first version needed 60 s.
 - **Alternative:** Keeping the transaction and the row lock open until the provider answers.
 - **Why:** An open transaction occupies a database connection for every waiting request.
 - **Deduplication:** Two workers may send the same message one after the other or at the same time. The provider therefore cannot look the key up first and store it later; check and record are one atomic step. The mock provider keeps the keys in its own separate database and does not lose them on restart.
@@ -168,7 +170,13 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Rate limit: one central row per channel
 
-- **Choice:** Each channel has a single row in PostgreSQL. Every send attempt takes the next time slot from this row. A slot is slightly longer than 10 milliseconds, because with exactly 10 milliseconds small variations in network delay could push the provider's count above 100. The exact value will be measured and written here. A worker that misses its slot takes a new one. The wait of a 429 is also written here and stops all workers of that channel.
+- **Choice:** Each channel has a single row in PostgreSQL. Every send attempt takes the next time slot from this row. A slot is slightly longer than 10 milliseconds, because with exactly 10 milliseconds small variations in network delay could push the provider's count above 100. The interval is 11.5 ms, and at most 10 requests of a channel wait for an answer at once (below). A worker that misses its slot takes a new one. The wait of a 429 will also be written here and stop all workers of that channel (ticket 12).
+- **Measured (ticket 10, 1, 2 and 4 workers as processes against the real provider code):** a slot every 10.5 ms gave at most 96 to 98 requests in any second and 95 a second on each channel. With 10 and 10.2 ms the provider judged 102 and 101 in a second and refused 13 and 2; with 10.3 ms its records reached 100. A slot is given at most 25 ms ahead and used at most 25 ms late, so (1 s + 50 ms) / 10.5 ms = 100 fit in a second even if the clock jumps. If the clock is set back, the row is put to one second from now; without that rule sending stood still.
+- **What waits counts too (ticket 10):** an interval bounds what leaves, not what arrives. With 10.5 ms and 10 requests per worker, a network that stood still for 1 s delivered 115 requests in a second with 2 workers and 135 with 4. Now `send_places` holds the 10 places of a channel for all workers, and 10 + (1 s + 25 ms) / 11.5 ms, rounded up, = 100. A place without an answer is freed only after the provider has answered `GET /readyz` and 1.1 s have passed, and then counts for 60 s as a request that may still arrive. Measured: at most 97 to 100 in a second over stalls of 0.1 to 40 s, 87 a second without one.
+  - Alternatives tried: freeing a place by time alone (117 after 25 s); not counting given-up requests (106 if they arrive as a second stall ends).
+  - A cut connection keeps its place until the provider is ready. It counts for 60 s too if the provider was away meanwhile or more than 4 were cut at once (107 and 128 in a second without); single ones do not, or the 1% that the provider drops on purpose would bring the channel down to about 38 a second.
+  - **User rejected the AI's proposal** to leave the hole and let the provider refuse the rest: the limit cannot be left to the provider, and accepting more than 100 would be not caring about the priorities of the case.
+- **What it costs:** one short transaction for each message (median 0.9 ms) and one read of permission and lease (0.1 ms). The commit of a slot does not wait for the disk: after a crash of the database a slot could be given again, but it is good for 50 ms at most, and the fastest of 6 crashes took 67 ms to come back.
 - **Alternative:** Dividing the 100 messages/s among the workers.
 - **Why:** Dividing breaks when a worker is added or crashes, and makes retries harder to track.
 - **Limitation:** A single row is a bottleneck; much higher rates would need slots taken in batches or a separate counter.
@@ -250,7 +258,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Behavior of the mock provider
 
-- **Choice:** Default rates: 5% temporary errors, 3% delays, 1% permanent errors, 1% "accepted but the connection dropped", 0.2% random 429. Environment variables change them. The provider itself also enforces the limit of 100/s per channel and answers 429 above it. `Retry-After` alternates between seconds and an HTTP date.
+- **Choice:** Default rates: 5% temporary errors, 3% delays, 1% permanent errors, 1% "accepted but the connection dropped", 0.2% random 429. Environment variables change them; until ticket 12 brings the retry, compose sets them to 0. The provider itself also enforces the limit of 100/s per channel and answers 429 above it. `Retry-After` alternates between seconds and an HTTP date.
 - **Why:** The 429 rate is low because a 429 stops the whole channel; at 2%, with each one causing a 1-second wait, the speed would drop to about 33/s.
 - **Decided in ticket 09:**
   - The key travels in the body, not in the header `Idempotency-Key`: with that header Go's HTTP client repeats a dropped request by itself, past the rate limit and the permission check. Tried: two requests at the provider, no error at the client.
@@ -331,6 +339,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** A separate migration service, so that `api` never holds the owner's password.
 - **Why:** One `docker compose up` keeps working without another part to run, also for a volume made earlier. The role already stops SQL injection and mistakes in our queries.
 - **Limitation:** Someone who controls the whole `api` process can read the owner's password from its environment. The owner stays a superuser. The statement that sets the password can appear in the PostgreSQL log if it fails.
+- **The worker (ticket 10):** a role of its own, `campaign_worker`. It reads permissions and messages and changes only where a message stands, the attempts and the slots. With one role for both, the app could change messages after the approval. What was approved (text, address, person, list) is kept by triggers, also against the owner. The user approved the role and that no message can be added to an approved campaign.
 
 ## `npm audit` findings: left in a test dependency
 
@@ -543,6 +552,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, the browser test, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
 - **Changed on 2026-12-28:** 05 took 1.5 times its estimate and 09 about seven times. The must haves left are estimated at about 20 h, about what is left until Friday 15:00. Improving the screens moves behind everything else: of 07, 13 and 19 first only what the case asks for is built; streaming, the finer dashboard and the browser test come if time is left. Sending, limit, permission, the chaos test, the safety of the LLM and the 2 hours of the delivery stay.
   - **User steered:** The AI asked for the order of what to cut. The user answered that improving the screens can come if time is left, and that the priorities had been talked about several times.
+- **Changed again on 2026-12-28, after a review of the process and its cost** (56% of the week's limit of the plan was used on Monday): 14, 15 and 22 are not built; the case does not ask for them, and the README names 14 and 15 as limitations. 16 is merged into 12 with all its criteria. The plainest streaming of the content (07) is a must again: `docs/case.md:202` names it, and putting it under "if time is left" had been a mistake of the AI. 07, 13, 19 and 20 are worked on in one session without subagents that write code. The price: no independent review there. What touches the safety of the LLM in 07 is excepted.
+  - **User accepted** the AI's proposals and required that 12 and 04 are by no means forgotten: the safety of the LLM is very important. There tests and code stay with two subagents.
+- **Budget until the delivery (user, 2026-12-29):** the week's limit of the plan starts again on Wednesday 2026-12-30, and two days are left then. The critical topics are covered in any case and stay the focus. Until Wednesday their main paths come first; edge cases of critical topics may wait until after it. What waits is written down under "After Wednesday" in the ticket it belongs to, as a hole with what was tried, and is not called covered.
 - **User steered:** In the first round of questions the user had answered "as much time as needed"; now they gave the real time and the deadline, asked for the three groups, merged tickets and the thin flow first, and named the four areas that are never cut. The decisions, TDD, the chaos and mutation tests and the hook were not to change. The AI proposed the groups, the order, the estimates and the thresholds; the user found them sensible. On 2026-12-28 the user made the small part of 19 a must, which uses up most of the spare hour; the AI proposed to make 13 smaller because 05 took longer than estimated, and the user rejected that for now.
 
 ## Review starts with the tests, and with what they do not cover

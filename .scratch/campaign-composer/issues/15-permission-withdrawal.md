@@ -4,7 +4,7 @@
 
 **Blocked by:** 12 (Errors, retry and stopping), 13 (Live dashboard and metrics)
 
-**Status:** ready-for-agent
+**Status:** not planned (user, 2026-12-28; `DECISIONS.md`, "Scope and order until the delivery")
 
 **Estimate:** 1.25 h. **Actual:** -
 

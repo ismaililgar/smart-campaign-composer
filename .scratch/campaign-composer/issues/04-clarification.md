@@ -8,6 +8,8 @@
 
 **Estimate:** 3 h, 40 min of them the user (was 2 h; the mock was added). **Actual:** -
 
+**Way of working (user, 2026-12-28): critical, not to be forgotten or cut; the safety of the LLM is very important.** Tests by one subagent and code by another, planted faults and the blind check stay, whatever is made leaner elsewhere.
+
 - [ ] The case's example brief opens the question "Alışveriş yapmayan ile hangisini kastediyorsunuz?" (which meaning of "did not shop" is intended) with two readings and a free text option
 - [ ] A different rule results from each reading, and the flow goes on by itself
 - [ ] A missing time range produces a question

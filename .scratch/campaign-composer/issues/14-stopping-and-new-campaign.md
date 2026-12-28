@@ -4,7 +4,7 @@
 
 **Blocked by:** 07 (Streaming content, editing and preview), 12 (Errors, retry and stopping)
 
-**Status:** ready-for-agent
+**Status:** not planned (user, 2026-12-28; `DECISIONS.md`, "Scope and order until the delivery")
 
 **Estimate:** 45 min. **Actual:** -
 

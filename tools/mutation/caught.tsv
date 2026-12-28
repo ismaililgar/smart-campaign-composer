@@ -1,10 +1,12 @@
 0 days allowed	TestNewLimitsTheLargestOrder
 100 percent in all is too much	TestRatesThatAddUpToExactly100AreAccepted
-100 requests at once	TestNothingIsHeldInTheDatabaseWhileTheProviderAnswers
+100 requests at once	TestNeverMoreThan100ASecondWhenTheNetworkStandsStill
 101 in a second	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+11 places	TestAPlaceHeldForMoreThan11SecondsIsLostAndStaysHeld
 1999 allowed	TestNewRejectsBadDateRanges
 21 conditions allowed	TestNewLimitsConditions
 2101 allowed	TestNewRejectsBadDateRanges
+30 rows of places	TestAnOlderDatabaseGetsThePlacesAllFree
 3651 days allowed	TestNewLimitsTheLargestOrder
 429 is final	TestWhatEachAnswerMakesOfTheMessage
 99 in a second	TestTheProvidersOwnSecondHoldsAClockSetForward
@@ -25,10 +27,14 @@ a channel keeps the version	TestAnApprovalOfAnOldVersionIsRefused
 a claim does not look at the segment	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
 a claim does not look at the version	TestOneClaimOfTheSameVersionStartsOneAttempt
 a claim keeps the version	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
+a clock set back keeps the places	TestPlacesWhenTheClockOfTheDatabaseJumps
+a clock set back stops the channel	TestASlotIsGivenAtMost25MillisecondsAhead
 a code that is not in the brief	TestACodeThatIsNotInTheBriefIsRefused
 a condition may be a parent	TestAListThatIsNoTreeIsRejected
 a condition may be the root	TestAListThatIsNoTreeIsRejected
+a connection given up is closed, not reset	TestAConnectionThatIsGivenUpIsReset
 a control character	TestControlAndFormatCharactersAreRefused
+a cut connection frees its place	TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady
 a cycle is accepted	TestAListThatIsNoTreeIsRejected
 a date period allowed on any field	TestNewChecksDatePeriods
 a date period described as all time	TestDescribeTotalsInADateRange
@@ -40,9 +46,11 @@ a date range value is not checked	TestNewRejectsBadDateRanges
 a domain with a dot at its end only	TestAnAddressNoServiceWouldTakeIsRefused
 a dropped request is answered	TestTheHTTPClientOfGoDoesNotRepeatADroppedRequest
 a dropped request stores nothing	TestEveryChosenErrorIsRecorded
+a failed check keeps its place	TestThePlaceIsFreeWhenNothingWasSent
 a failure wipes the text	TestFailedProductionChannelsApproval
 a final state can be left	TestAMessageMovesOnlyAlongTheArrows
 a format character	TestControlAndFormatCharactersAreRefused
+a freed lost place is not late	TestTheIntervalIsLongerWhilePlacesAreLate
 a fresh lease looks too far ahead	TestALeaseWhenTheClockOfTheDatabaseJumps
 a gift allows every promise	TestAWordOfGroupBOrAnOldPromiseIsNotAllowedByAnother
 a gift allows no other word for it	TestAWordOfGroupAIsAllowedByAnotherThatGivesTheSame
@@ -52,6 +60,7 @@ a key that does not belong is dropped	TestAKeyThatDoesNotBelongIsRejected
 a late answer is taken	TestAnAnswerAfterTheTimeLimitIsNotTaken
 a late result is taken	TestFailedProductionChannelsApproval
 a late slot is used	TestASlowCheckMakesTheSlotLateAndIsMadeAgain
+a late slot keeps its place	TestThePlaceIsFreeWhenNothingWasSent
 a line break outside the body	TestControlAndFormatCharactersAreRefused
 a link made with a variable	TestAVariableNextToALinkIsRefused
 a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
@@ -62,6 +71,7 @@ a lira sign that ends a number is free	TestASignOfTheNumberBeforeIsNotReadAgain
 a lone bir is a number	TestADigitNumberThatTheBriefsWordsDoNotSayIsRefused
 a longer number counts as alone	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 a message added before the approval is approved	TestAMessageAddedBeforeTheApprovalStopsIt
+a message can be added while the approval commits	TestNoMessageSlipsInWhileAPlainUpdateApproves
 a message carries another time than it was judged by	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
 a message is settled by a time before its commit	TestASlowCommitAtOneProviderDoesNotLetAnotherPassMore
 a message may repeat	TestTheDatabaseRefusesASecondOrATooLongMessage
@@ -94,6 +104,13 @@ a phone number of 9 digits at least	TestAnAddressNoServiceWouldTakeIsRefused
 a phone number that starts with 0	TestAnAddressNoServiceWouldTakeIsRefused
 a phone number with more after it	TestAnAddressNoServiceWouldTakeIsRefused
 a phone number without a plus	TestAnAddressNoServiceWouldTakeIsRefused
+a place given back is made late	TestAPlaceGivenBackIsNotMadeLate
+a place is freed after a timeout	TestNeverMoreThan100ASecondWhenRequestsGivenUpArriveLate
+a place is freed by time alone	TestAPlaceHeldForMoreThan11SecondsIsLostAndStaysHeld
+a place is kept after an answer	TestNeverMoreThan100ASecondOnAChannel
+a place is kept without permission	TestThePlaceIsFreeWhenNothingWasSent
+a place is lost after a second	TestAPlaceHeldForMoreThan11SecondsIsLostAndStaysHeld
+a place is not held with the slot	TestTheIntervalIsLongerWhilePlacesAreLate
 a pointer added to a condition is not copied	TestTreesOfARuleShareNoMemory
 a promise inside another word	TestAListedWordInsideAnotherWordIsNotWarnedAbout
 a promise is not named	TestAWordThatGivesSomethingAwayIsWarnedAbout
@@ -290,6 +307,8 @@ an empty list is everyone	TestEveryone
 an empty range allowed	TestNewRejectsBadDateRanges
 an empty text	TestATextThatShowsNothingIsRefused
 an id may repeat	TestAListThatIsNoTreeIsRejected
+an old holder frees a place	TestAnOldHolderDoesNotFreeThePlaceOfAnother
+an old holder makes a place late	TestAnOldHolderDoesNotFreeThePlaceOfAnother
 an or group acts as and	TestCountMarksRulesThatSelectEveryone
 an order count is read from the days	TestEveryFieldWithEveryOperator
 an unknown key is dropped	TestAKeyThatDoesNotBelongIsRejected
@@ -326,6 +345,8 @@ carts named in the unit of orders	TestAValueOutOfRangeNamesTheAcceptedRange
 cents written wrong	TestDescribeTotalSpent
 city in and not_in swapped	TestGeneratedApprovals
 city in described as not_in	TestDescribeCity
+cut requests are always late	TestCutConnectionsOfAReadyProviderAreNotLate
+cut requests are never late	TestFewCutConnectionsAreLateIfTheProviderWasAway
 days are always 30	TestCountCartCountInAPeriod
 days are capped at a year	TestCountLastDaysBoundaryForAnyNumberOfDays
 days of last-N conditions are always 30	TestCountLastDaysBoundaryForAnyNumberOfDays
@@ -386,12 +407,18 @@ everyone may have items	TestEveryone
 final messages are taken again	TestTakeLeavesWhatIsNotDue
 four letters are no same word	TestAWordNumberBeforeTheSameWordIsNotWarnedAbout
 four levels allowed	TestNewRejectsAGroupThatContainsItself
+freed though the provider does not answer	TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady
+freed though the provider is not ready	TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady
+freed without asking the provider	TestNeverMoreThan100ASecondWhenRequestsGivenUpArriveLate
+freed without waiting 1.1 s	TestThePlacesOfADeadWorkerAreFreedAfterTheProviderAnswers
 gt compares as gte	TestCountCartCountThreshold
 gte compares as gt	TestCountCartCountThreshold
 hundreds in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
+late places are not counted	TestTheIntervalIsLongerWhilePlacesAreLate
 lira are taken as cents	TestEveryFieldWithEveryOperator
 lt compares as lte	TestCountCartCountThreshold
 lte compares as lt	TestCountCartCountThreshold
+many cut at once are not late	TestManyCutConnectionsAreLateThoughTheProviderIsReady
 month Aralık misnamed	TestDescribeEveryMonth
 month Ağustos misnamed	TestDescribeEveryMonth
 month Ekim misnamed	TestDescribeEveryMonth
@@ -457,7 +484,7 @@ sent without a check when the database fails	TestNothingLeavesWhileTheCheckFails
 several roots are accepted	TestAListThatIsNoTreeIsRejected
 since described as until	TestDescribeDateRanges
 slots far ahead	TestASlotIsGivenAtMost25MillisecondsAhead
-slots of 9 ms	TestSlotsOfManyTakersAreApartAndTheChannelsIndependent
+slots of 10.5 ms	TestASlotIsGivenAtMost25MillisecondsAhead
 slots of the past are handed out	TestAWaiterGetsATimeFromAfterItsWait
 slots without a lock	TestAWaiterGetsATimeFromAfterItsWait
 spending is taken from number	TestEveryFieldWithEveryOperator
@@ -503,6 +530,7 @@ the number of cities not named	TestAValueOutOfRangeNamesTheAcceptedRange
 the number of days is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the period is always 30 days	TestCountCartCountInAPeriod
 the permission of the other channel	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
+the provider takes an SMS of 161 characters	TestATextLongerThanTheAppAllowsIsRefused
 the proxy of the environment	TestTheProxyOfTheEnvironmentIsNotUsed
 the range of the dates of a total not named	TestAValueOutOfRangeNamesTheAcceptedRange
 the range of the days of a total not named	TestAValueOutOfRangeNamesTheAcceptedRange

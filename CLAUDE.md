@@ -6,7 +6,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 
 | Command | What it does |
 |---|---|
-| `docker compose up --build` | Starts PostgreSQL, `mock-provider` and `api`: http://127.0.0.1:8080. `--build` is needed after a code change. |
+| `docker compose up --build` | Starts PostgreSQL, `mock-provider`, `api` and two `worker`s: http://127.0.0.1:8080. `--build` is needed after a code change. |
 | `docker compose down` | Stops them; the data stays in the `pgdata` volume. |
 | `docker compose down -v` | Deletes the data too; the next start generates the seed again for that day. |
 | `make test` | Vue type check and tests, `go vet`, Go tests with the race detector (and a real PostgreSQL). Removes its own containers, network and images at the end; does not touch the development database. |
@@ -19,6 +19,7 @@ Endpoints: `/healthz`, `/readyz`, `GET /api/people/count`, `GET /api/llm`, `GET`
 
 ```
 cmd/api/            the api process: migrations (+ seed if asked) as the owner, HTTP server as campaign_app
+cmd/worker/         the worker process: sends the queued messages as campaign_worker
 cmd/mock-provider/  the provider process: makes its role and database as the owner, HTTP server as mock_provider
 internal/person/    rules for a person (first name, last name, 81 provinces); persontest/ has the examples shared by Go and the database
 internal/calendar/  calendar day in Türkiye
@@ -29,6 +30,7 @@ internal/composer/  brief to segment rule: system prompt, three tools, loop, fla
 internal/mockllm/   the mock LLM
 internal/seed/      pure code that generates 5,000 fake people from a reference day
 internal/db/        migrations/*.sql, setup (one transaction), queries, SQL from the rule; dbtest/ gives tests a database
+internal/sending/   one message from the queue to the provider: slot, check, request, result
 internal/provider/  the mock SMS and email provider: keys, limit, errors, its own migrations (knows nothing of campaigns)
 internal/httpapi/   JSON endpoints, preparation in the background, health checks, serving the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
@@ -44,7 +46,7 @@ compose.test.yaml   only `make test`, `make test-mutation` and `make audit`
 - A new package or base image is not added without the checks in `DECISIONS.md`, "Third-party packages and images", and a recorded reason. Versions are pinned exactly.
 - The rule for first and last names and the list of provinces exist both in Go (`internal/person`) and in a migration; if one changes the other changes too, and tests catch any difference.
 - An applied migration file is never changed; a new numbered file is added.
-- Requests run as `campaign_app`. Every migration grants that role what its new tables need, and `appRights` in `internal/db/role_test.go` lists every table.
+- Requests run as `campaign_app`, the workers as `campaign_worker`. Every migration grants each role what it needs of its new tables; `appRights` in `internal/db/role_test.go` lists every table, and `worker_role_test.go` the rights of the worker.
 - An npm version is at least 7 days old when it is taken, and no install script runs (`web/.npmrc`). The same age is the rule for Go modules.
 - Money is kept as `bigint` hundredths of a lira. Comments and documents call them cents; identifiers use `kurus`.
 - The fingerprint of the seed output is pinned in `internal/seed/fingerprint_test.go`: the value is updated only when the data is changed on purpose, with the user's approval and in the `test:` commit before the generator (see TDD).
