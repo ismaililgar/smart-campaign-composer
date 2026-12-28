@@ -1,0 +1,119 @@
+diff -ru ../speed-api-orig/Dockerfile ./Dockerfile
+--- ../speed-api-orig/Dockerfile	2026-12-28 14:53:53
++++ ./Dockerfile	2026-12-28 14:53:54
+@@ -30,7 +30,7 @@
+ RUN go mod download
+ COPY cmd ./cmd
+ COPY internal ./internal
+-CMD ["sh", "-c", "go vet ./... && go test -race ./..."]
++CMD ["sh", "-c", "go vet ./... && go test -race -parallel 16 ./..."]
+ 
+ FROM go-deps AS go-mutation
+ COPY tools ./tools
+diff -ru ../speed-api-orig/cmd/api/lost_answer_test.go ./cmd/api/lost_answer_test.go
+--- ../speed-api-orig/cmd/api/lost_answer_test.go	2026-12-28 14:53:53
++++ ./cmd/api/lost_answer_test.go	2026-12-28 14:53:54
+@@ -94,9 +94,11 @@
+ }
+ 
+ func TestLoginOfTheProcessThatLosesTheAnswerToABrief(t *testing.T) {
++	t.Parallel()
+ 	for name, cut := range answers {
+ 		t.Run(name, func(t *testing.T) {
+-			dbtest.LockAppRole(t)
++			t.Parallel()
++			dbtest.ShareAppRole(t)
+ 			observer, direct := environment(t)
+ 			p, getenv := proxied(t, direct)
+ 			var asked atomic.Int32
+@@ -139,9 +141,11 @@
+ }
+ 
+ func TestLoginOfTheProcessThatLosesTheAnswerToTryAgain(t *testing.T) {
++	t.Parallel()
+ 	for name, cut := range answers {
+ 		t.Run(name, func(t *testing.T) {
+-			dbtest.LockAppRole(t)
++			t.Parallel()
++			dbtest.ShareAppRole(t)
+ 			observer, direct := environment(t)
+ 			p, getenv := proxied(t, direct)
+ 			var asked atomic.Int32
+diff -ru ../speed-api-orig/cmd/api/silent_approval_test.go ./cmd/api/silent_approval_test.go
+--- ../speed-api-orig/cmd/api/silent_approval_test.go	2026-12-28 14:53:53
++++ ./cmd/api/silent_approval_test.go	2026-12-28 14:53:54
+@@ -50,9 +50,11 @@
+ // The name starts with TestLogin because it sets the password of the role of the
+ // app.
+ func TestLoginOfTheProcessSilentInAnApprovalDoesNotBlockTheOthers(t *testing.T) {
++	t.Parallel()
+ 	for _, then := range []string{"approve", "produce again", "channels"} {
+ 		t.Run(then, func(t *testing.T) {
+-			dbtest.LockAppRole(t)
++			t.Parallel()
++			dbtest.ShareAppRole(t)
+ 			observer, direct := environment(t)
+ 			p, getenv := muted(t, direct) // its server side stays open until the end
+ 			silent, kill := childThrough(t, getenv)
+diff -ru ../speed-api-orig/cmd/api/silent_database_test.go ./cmd/api/silent_database_test.go
+--- ../speed-api-orig/cmd/api/silent_database_test.go	2026-12-28 14:53:53
++++ ./cmd/api/silent_database_test.go	2026-12-28 14:53:54
+@@ -347,6 +347,7 @@
+ // Row 31. The names start with TestLogin because they set the password of the
+ // role of the app. The cases run in a row: each needs that role.
+ func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAProduction(t *testing.T) {
++	t.Parallel()
+ 	const claim = `(?i)update\s+campaigns`
+ 	for _, c := range []struct {
+ 		name    string
+@@ -361,7 +362,8 @@
+ 		{"the claim is not answered", claim, true, "ilkmetin"},
+ 	} {
+ 		t.Run(c.name, func(t *testing.T) {
+-			dbtest.LockAppRole(t)
++			t.Parallel()
++			dbtest.ShareAppRole(t)
+ 			observer, direct := environment(t)
+ 			p, getenv := muted(t, direct)
+ 			model := newWrites("yenimetin")
+@@ -401,6 +403,7 @@
+ 
+ // Row 40.
+ func TestLoginOfTheProcessStoppedWhileTheDatabaseIsSilentInAnApproval(t *testing.T) {
++	t.Parallel()
+ 	const insert, commit = `(?i)insert\s+into\s+messages`, `(?i)^\s*commit`
+ 	for _, c := range []struct {
+ 		name    string
+@@ -413,7 +416,8 @@
+ 		{"the commit is not answered", commit, true},
+ 	} {
+ 		t.Run(c.name, func(t *testing.T) {
+-			dbtest.LockAppRole(t)
++			t.Parallel()
++			dbtest.ShareAppRole(t)
+ 			observer, direct := environment(t)
+ 			p, getenv := muted(t, direct)
+ 			base, stop := stoppable(t, getenv, mockllm.New())
+diff -ru ../speed-api-orig/internal/db/dbtest/dbtest.go ./internal/db/dbtest/dbtest.go
+--- ../speed-api-orig/internal/db/dbtest/dbtest.go	2026-12-28 14:53:53
++++ ./internal/db/dbtest/dbtest.go	2026-12-28 14:53:54
+@@ -71,3 +71,19 @@
+ 		t.Fatalf("lock the role of the app: %v", err)
+ 	}
+ }
++
++// ShareAppRole is LockAppRole for tests that may run at the same time, because
++// they give campaign_app the same password: the one of environment in cmd/api.
++// Tests that use another password still wait for all of them.
++func ShareAppRole(t *testing.T) {
++	t.Helper()
++	ctx := context.Background()
++	conn, err := pgx.Connect(ctx, os.Getenv("TEST_DATABASE_URL"))
++	if err != nil {
++		t.Fatalf("connect to test server: %v", err)
++	}
++	t.Cleanup(func() { conn.Close(ctx) })
++	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock_shared($1)", appRoleLock); err != nil {
++		t.Fatalf("lock the role of the app: %v", err)
++	}
++}

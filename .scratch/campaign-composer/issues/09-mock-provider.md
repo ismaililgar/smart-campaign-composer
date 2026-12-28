@@ -81,7 +81,7 @@ From the look from outside (2026-12-28, Sonnet 5.6, 48,000 tokens, 13 s), in its
 **Gaps**
 
 - The provider decides within 5 s and the worker waits 10 s; a request held up longer in the network itself could still arrive after a state query. Nothing in 09 can tell; 12 decides how long it waits before it asks.
-- It does not check phone numbers, email addresses or text lengths; the database of the app does.
+- It does not check phone numbers, email addresses or text lengths; the database of the app does. **Partly wrong, corrected on 2026-12-28:** the app checks the lengths and that a text shows something, but nothing checks the form of an address; today they all come from the seed. Since then the provider refuses all of them itself (666c940).
 - If its database is down, a request cannot be recorded; it gets 503 and is not accepted.
 - PostgreSQL is shared: when it stops, app and provider stop together.
 
@@ -115,6 +115,22 @@ From the look from outside (2026-12-28, Sonnet 5.6, 48,000 tokens, 13 s), in its
   - More holes found by trying, all fixed test first: a write the network delivers late and a commit that hangs ("no record", then stored); a restart at the moment the clock is set (200); a dead process whose commit is still at work (101); a request queued inside the provider ("no record", then stored; seen by the subagent); 20 state queries on one key kept the other channel waiting 4.8 s.
   - Each new `test:` commit and 085a2d9 were run in copies and fail on assertions. 7 faults planted by hand: 6 caught; the channel locked one step too early was not, a test was added. `make test-mutation` then missed one of 433: since the process waits for its own keys, no test needed the lock of the key in the database; a test with two providers was added.
   - Stops of 5 s in the first trials came from looking up names in the trial containers: by address they were gone. Not the provider.
+- **2026-12-28, second presentation, not approved.** The AI offered three holes of outcome 2 with two providers (200, 101, 101) as gaps that would not be closed, because compose starts one, after dropping a single solution. The user asked how the cases were looked at that they stayed uncovered and why 101 was passed over. The AI then found a solution without a superuser: the time a message was settled is in the database, by a clock of the machine that cannot be set (177ea72, fb8d07d).
+  - The AI first told the user that all existing tests passed with its prototype. Wrong: undecided_test.go:171 failed, seen by the subagent, which proposed the form that was built, without a write of its own.
+  - The user asked how an odd address, a subject of spaces and an SMS of 60,000 characters could be accepted. The scope had said that the database of the app checks them; for addresses that is wrong. The user decided that the provider refuses them (311d587, 666c940) and approved valid sample data in three existing tests (6a608ab); no expected status changed.
+  - The user approved the removal of the test in wait_test.go that depended on time (c4a7968).
+- **2026-12-28, for the short session of the process between 09 and 23.** The user asked why the work takes so long and had it measured by two agents; the tickets run far over their estimates. The user approved all three:
+  1. **A faster mutation tool:** for each fault first the test known to catch it, all tests of the package only if that one passes, so "not caught" is still said only after all of them. Measured on 20 provider faults and a made-up one: 304 s to 113 s without the first clean run; calculated for the whole list: 19 to about 11 min. Still to build: each known test runs on the unmodified code first (else a test that fails by chance counts as a catch), and the names have to outlive the container. Prototype: `.scratch/test-speed/speed-mut.patch`, against 1cd7cdb.
+  2. **Fewer runs, in `CLAUDE.md`:** the list of the package once when all behaviors are done, before the review; the whole list once after every decision is closed, before the presentation, whose commit the presentation names. If anything but documents changes afterwards, it runs again; `ticket-check` could see that. Calculated for 09: 82 to about 41 min, with the faster tool about 22. Price: a test that lost its force is seen some commits later (5 in 09). The AI had first proposed the entries of the changed files, then those of the changed package after each behavior; measured, the second saves 18%, and the first would have shown the lost test of the key lock only because a comment in the same file had changed.
+  3. **`cmd/api` in 34 s instead of 239 s** (measured, three runs): its five slow tests wait one after another for the lock of the role; with a shared lock they run side by side. No assertion changes, two planted faults are still caught. Risk: a stop may take 21 s and took up to 20.0 s. Saves about 2.3 min for each `make test` (calculated). Patch: `.scratch/test-speed/speed-api.patch`, against eab5c8a; the line on `LockAppRole` in `CLAUDE.md` changes with it.
+  4. **Four rules for `CLAUDE.md`,** proposed by the AI after the user asked how not to lose so much time again; approved by the user:
+     - At 130% of the estimate the work stops, and the user gets what is left with a proposal of what to cut; a hook reminds of it. The rule existed; in 09 the AI told the user after 3 h 25 min instead of 1 h 20 min.
+     - After the approval of the scope nothing is added that does not protect one of the five critical outcomes; it becomes a ticket of its own. A proposal of more scope names its time.
+     - Two processes, a clock that jumps, a slow commit, a process that dies: tried with a short prototype in one round before the code.
+     - Planted faults by hand and the blind check only for sending, limit, permission and the safety of the LLM (10, 12, 16, parts of 04 and 06). Elsewhere: tests first and one review. Price: small faults on screens may be missed.
+     - The session of the process itself takes at most 45 min; what does not fit is left.
+  - Not solved by this: much of the time of 09 went into finding its holes one after another. The measurements ran beside other work and are approximate.
+  - Found on the way: TestTheProvidersOwnSecondCounts100LostAnswers failed on correct code in 5 of 56 runs with 4 at once, and the mutation tool counted that as a catch. So "440 of 440" was worth less than the AI had told the user. Cause: the test looked for the message once, after 50 ms, and a slow database stores it after 83 to 196 ms. It now looks for up to 2 s (3f614ac).
 
 ## Test report
 
@@ -124,17 +140,16 @@ Checked by the main session at the last commit of code. Files without a folder a
 
 | Case | What the marketer / the person would experience | Tried | Why no test |
 |---|---|---|---|
-| Two providers at the same time, the database clock set forward 2 s while a channel is full | Up to 200 messages of a channel in one second | 200 within 0.21 s; with one provider 100 | The window is in the process. Compose runs one. Closing it needs a clock in the database that nobody can set, so a function with the rights of a superuser |
-| Two providers at the same time, a commit that takes 2 s | 101 messages in one second | 101; with one provider 100 | The same |
-| Two providers at the same time: a request queued in one, the state asked at the other | "No record", and the person gets the message | 404, then the sender got 200 | The keys that wait are known to their process |
-| A provider dies, its last write reaches the database after the next one has started, and the clock is set forward 2 s in between | 101 messages in one second | 101; without the change of the clock 100 | Three faults at once; the server ends such a write 4.5 s after it began |
-| The body of a request arrives slowly and the state is asked meanwhile | "No record", and the person gets the message | Body complete after 2 s: 404, then the sender got 200; after 6 s: 503 and nothing stored | Its key is not known yet. Approved gap; 12 asks only when no request can be on its way (criterion there) |
+| Two providers on two machines with one database, a clock set forward or a slow commit | More than 100 messages of a channel in one second | On one machine: 100 in both cases. A record of another boot is not compared: 200 was seen when no such comparison existed | The machines have no clock in common. Compose is one machine |
+| A state asked before the request can be decided: queued in another provider, or its body still on the way | "No record", and the person gets the message | 404 after 1 s; 200 when asked 5.5 s after the send. Body complete after 2 s: 404, then stored; after 6 s: 503 and nothing stored | No provider can know a request that has not reached it. Ticket 12 asks no earlier than 10 s after the send (criterion there) |
+| An address of the right form that belongs to nobody | Accepted; nobody gets it | The seed's own +90000... and @example.com are taken: none of 10,000 got a 400 | A mock cannot know who exists; a refusal is drawn by the rate of permanent errors |
+| Our own tests on a very slow database | None; a test may fail on correct code | Database held to 0.4 CPU, 4 copies at once: 3 tests of the limit still fail (7, 3 and 4 of 8). At normal speed 0 of 20 runs of both packages failed | They need 100 requests within one second |
+| The clock of the machine cannot be read at the start | The provider does not start and says why | By hand: call refused, boot id empty, boot id missing: a clear error each time | Needs a refused system call |
 | The database clock is set back, or set right after it ran ahead, while a channel is full | Nobody gets a message on it until the clock has caught up; Retry-After says 1 s | 2 s back: still 429 after 1.1 s. 1 h ahead and set right: 429 after 1.1 s, free after an hour | Approved by the user for a clock set back |
 | A commit hangs in the server | The sender gets 503, the message may still arrive; the state query says 503, never "no record" | Server process stopped while committing: 503 after 5.0 s, state 503 after 9.5 s, delivered when it went on; email went on, sms waited | Needs a stopped server process; the parts are tested (undecided_test.go:224, window_test.go:100) |
 | A request answered 503 because it waited over 5 s | None; the count of requests at the provider is too low | 30 of 30 not in `requests`, 0 stored | Price of one transaction; 10 and 16 must not count on it |
 | 100 or more judgings in a row fail in the database | Nobody gets a message for one second more | 300 failed: the next 150 refused, 100 pass 1.1 s later | Wanted: their fate is unknown. The case of 100 lost answers is tested |
 | Provider and sender on clocks that differ, Retry-After as a date | The sender comes back too late or too early | Database 1 h ahead: a date 1 h and 1 s from now | 12 uses the `Date` header (criterion there) |
-| A subject of only spaces, an address that is no phone number or email, a very long text | Accepted | 200 for spaces, for the address "nobody", for an SMS of 60,000 characters | Recorded gap: the database of the app checks these |
 
 **Closed by hand or by another ticket**
 | Case | Where and how |
@@ -202,12 +217,26 @@ Checked by the main session at the last commit of code. Files without a folder a
 | pending_test.go:153 | 7 | A request that panicked or failed leaves no key undecided: 404 at once | pinning; planted for the panic (503 after 5 s) |
 | window_test.go:27 | 8 | 100 passed, clock of the database +2 s: 100 more refused; 100 pass 1.1 s later | red (200 in 0.13 s); mutation; planted (no turn) |
 | window_test.go:100 | 8,14 | 1 and 3 commits of 2 s with bursts behind them: at most 100 visible in 990 ms | 1: red (101), mutation; 3: passed before the fix, planted (window ignored: 101) |
-| window_test.go:269 | 5,8 | 99 passed and one stored whose answer was lost, clock +2 s: 429 | red (200); mutation |
-| window_test.go:296 | 5,8 | 100 stored with lost answers, clock +2 s: 429, 200 after 1.1 s | red (200); mutation |
-| window_test.go:336 | 8 | Clock +2 s, asked at 0.96 s: 429 | pinning; mutation (window of 0.9 s) |
-| silent_test.go:11 | 10 | While a request of a silent provider is undecided, another provider sends: 200 within 1 s | pinning; planted (channel locked one step early: 4.0 s); mutation |
+| window_test.go:274 | 5,8 | 99 passed and one stored whose answer was lost, clock +2 s: 429 | red (200); mutation |
+| window_test.go:301 | 5,8 | 100 stored with lost answers, clock +2 s: 429, 200 after 1.1 s | red (200); mutation |
+| window_test.go:341 | 8 | Clock +2 s, asked at 0.96 s: 429 | pinning; mutation (window of 0.9 s) |
+| silent_test.go:13 | 10 | While a request of a silent provider is undecided, another provider sends: 200 within 1 s | pinning; planted (channel locked one step early: 4.0 s); mutation |
+| shared_test.go:16 | 8, 10 | Two providers, 100 of 200 passed, clock +2 s: 200 more refused; 1.1 s later they pass | red (100 passed); mutation |
+| shared_test.go:33 | 8, 10 | A commit of 2 s at one provider, bursts at the other: at most 100 visible in 990 ms | red (101); mutation |
+| shared_test.go:66 | 8, 10 | The same after the slow provider has judged again | red (101); mutation |
+| shared_test.go:89 | 5, 10 | The late write of a dead provider, clock +2 s: at most 100 stored | red (101) |
+| settled_test.go:16 | 8 | 100 of another boot, 10 s old: 200 | pinning; planted (429) |
+| settled_test.go:30 | 8 | 100 never settled: 429, 200 after 1.1 s | pinning; planted (200) |
+| settled_test.go:50 | 8, 10 | A provider puts no time on what another passed later: the 101st is refused | pinning; planted (200) |
+| settled_test.go:77 | 8, 10 | A burst after an idle spell behind another provider: 99 or 100 | pinning; no planted fault breaks it, it only bounds the cost |
+| settled_test.go:93 | 17 | A database of the version before, with requests: comes up and accepts | pinning; no fault planted |
+| alone_test.go:26, 47, 64, 85 | 8 | The window of the process alone holds the limit: clock, whole second, slow commit, lost answers | pinning; mutation |
+| refuse_test.go:26 | 1 | 13 phone numbers and 13 email addresses no service would take: 400, not stored, recorded as invalid; 8 and 15 digits, 254 bytes: 200 | red (200); mutation |
+| refuse_test.go:83 | 1 | A text of spaces, line ends, zero width or blank braille: 400 | red (200); mutation |
+| refuse_test.go:102 | 1 | 160, 80 and 2,000 characters accepted, one more refused; the limits equal those of the app | red (200); mutation |
+| refuse_test.go:133 | 1 | None of the 10,000 addresses of the seed is refused with 400 | pinning; which fault breaks it was not looked at |
+| reach_test.go:12 | 1 | The older rules hold with a usable address | pinning; which fault breaks it was not looked at |
 | cmd/mock-provider/wait_test.go:23 | 8,10 | Listens no earlier than 1 s after its start | red (12 ms); mutation; planted (0.7 s) |
-| cmd/mock-provider/wait_test.go:43 | 17 | Stop 0.6 s after the start: no error, never listened | red (listened) |
 | cmd/mock-provider/settle_test.go:56 | 8,10 | A commit left at work for 1.5 s: listens no earlier than 1 s after its end | red (0.5 s before its end); mutation; planted (0.7 s) |
 | cmd/mock-provider/settle_test.go:79, 115 | 17 | Stop while it waits for that commit, and in the second after it: no error, never listened | red; pinning, planted |
 
@@ -217,8 +246,8 @@ What a cell names was run on the last code; `tried:` was run by hand.
 
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
-| Send: `POST /messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameRequestAgainGivesTheFirstResult | TestADroppedRequestIsStoredAndNotAnswered | TestARequestWhoseSenderLeavesIsHandledToTheEnd | TestAWriteHeldTooLongIsAnswered503AndStoresNothing | TestAKilledProviderRemembersItsKeys | TestAClockSetForwardDoesNotLetASecond100Through; tried: two providers, +2 s, 200 passed | TestTheSameKeyWithAnotherContentIsRefused | TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused |
-| Store and judge: `INSERT INTO messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameKeyWithAnotherContentIsRefused | TestAMessageWhoseAnswerWasLostCountsForTheLimit | TestAConnectionToTheDatabaseLostAtAnyStatementLeavesOneRecord, TestAWriteThatArrivesAfterThe503StoresNothing | TestASlowCommitDoesNotLetMoreThan100Through, TestAWriteOfASilentProviderIsNotStoredAfterThe503; tried: commit that hangs, 503 and state 503 | TestTheRecordOutlivesTheProcessAndItsConnections, TestTheProviderListensASecondAfterACommitLeftAtWork | TestAClockSetForwardDoesNotLetASecond100Through | TestTheStateOfAKeyIsToldWhenItsRequestIsDecided | TestEachChannelPasses100MessagesInASecond, TestAfter100LostAnswersTheChannelIsShutForASecond |
+| Send: `POST /messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameRequestAgainGivesTheFirstResult | TestADroppedRequestIsStoredAndNotAnswered | TestARequestWhoseSenderLeavesIsHandledToTheEnd | TestAWriteHeldTooLongIsAnswered503AndStoresNothing | TestAKilledProviderRemembersItsKeys | TestAClockSetForwardDoesNotLetASecond100Through; TestTwoProvidersAndAClockSetForwardPassNoSecond100 | TestTheSameKeyWithAnotherContentIsRefused | TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused |
+| Store and judge: `INSERT INTO messages` | TestTheSameRequestAgainGivesTheFirstResult | TestTheSameKeyWithAnotherContentIsRefused | TestAMessageWhoseAnswerWasLostCountsForTheLimit | TestAConnectionToTheDatabaseLostAtAnyStatementLeavesOneRecord, TestAWriteThatArrivesAfterThe503StoresNothing | TestASlowCommitDoesNotLetMoreThan100Through, TestASlowCommitAtOneProviderDoesNotLetAnotherPassMore, TestAWriteOfASilentProviderIsNotStoredAfterThe503; tried: commit that hangs, 503 and state 503 | TestTheRecordOutlivesTheProcessAndItsConnections, TestTheProviderListensASecondAfterACommitLeftAtWork | TestAClockSetForwardDoesNotLetASecond100Through | TestTheStateOfAKeyIsToldWhenItsRequestIsDecided | TestEachChannelPasses100MessagesInASecond, TestAfter100LostAnswersTheChannelIsShutForASecond |
 | Record a request: `INSERT INTO requests` | TestEveryRequestIsRecordedOnce | TestEveryRequestIsRecordedOnce | TestTheCountOfRequestsSeesARepeatByTheHTTPClient | TestARequestWhoseSenderLeavesIsHandledToTheEnd | tried: channel held over 5 s, 30 of 30 answered 503 and not recorded | TestTwoProvidersAndARestartShareOneLimit | TestARequestIsJudgedByTheTimeOfItsTurn; tried: 2 s back, 429 until it catches up | none: a row is only added, never changed or read back by a sender | TestRepeatsCountForTheLimit |
 | Prepare the database at the start: `INSERT INTO schema_migrations` | TestTheProviderMakesItsDatabaseAndKeepsItAtTheNextStart | TestTwoStartsAtOnceBothComeUp | none: no sender waits for it; a start that fails is a start again | TestAStartAfterACrashBetweenTheRoleAndTheDatabase | TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError | TestTheProviderMakesItsDatabaseAndKeepsItAtTheNextStart | none: it stores and compares names of files, no times | TestTheProviderStartsBesideTheCampaignData | none: it has no limit; two files, each applied once |
 

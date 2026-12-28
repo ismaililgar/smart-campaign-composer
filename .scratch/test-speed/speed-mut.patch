@@ -1,0 +1,157 @@
+--- base/tools/mutation/main.go	2026-12-28 13:41:07
++++ proto/tools/mutation/main.go	2026-12-28 14:44:08
+@@ -7,10 +7,12 @@
+ import (
+ 	"context"
+ 	"fmt"
++	"maps"
+ 	"os"
+ 	"os/exec"
+ 	"path"
+ 	"path/filepath"
++	"regexp"
+ 	"runtime"
+ 	"slices"
+ 	"strings"
+@@ -51,13 +53,22 @@
+ 		}
+ 	}
+ 
++	// killersFile holds, per mutant, the test that caught it in an earlier run.
++	// It only orders the work: a mutant counts as missed after all tests passed.
++	killersFile := os.Getenv("MUTATION_KILLERS")
++	killers := readKillers(killersFile)
++
+ 	problems := make([]string, len(all))
++	found := make([]string, len(all))
+ 	next := make(chan int)
+ 	var wg sync.WaitGroup
+ 	for _, dir := range copies {
+ 		wg.Go(func() {
+ 			for i := range next {
+-				problems[i] = try(dir, all[i])
++				begin := time.Now()
++				problems[i], found[i] = try(dir, all[i], killers[all[i].name])
++				fmt.Printf("done %5.1fs %q %s known=%t %s\n", time.Since(begin).Seconds(), problems[i],
++					found[i], found[i] != "" && found[i] == killers[all[i].name], all[i].name)
+ 			}
+ 		})
+ 	}
+@@ -67,6 +78,8 @@
+ 	close(next)
+ 	wg.Wait()
+ 
++	writeKillers(killersFile, all, found, killers)
++
+ 	count := 0
+ 	for i, problem := range problems {
+ 		if problem != "" {
+@@ -82,19 +95,54 @@
+ 	}
+ }
+ 
++func readKillers(file string) map[string]string {
++	killers := map[string]string{}
++	text, err := os.ReadFile(file)
++	if err != nil {
++		return killers // none known yet
++	}
++	for line := range strings.Lines(string(text)) {
++		if name, test, ok := strings.Cut(strings.TrimRight(line, "\n"), "\t"); ok {
++			killers[name] = test
++		}
++	}
++	return killers
++}
++
++func writeKillers(file string, all []mutant, found []string, killers map[string]string) {
++	if file == "" {
++		return
++	}
++	var b strings.Builder
++	for i, m := range all {
++		if found[i] != "" {
++			killers[m.name] = found[i]
++		}
++	}
++	for _, name := range slices.Sorted(maps.Keys(killers)) {
++		fmt.Fprintf(&b, "%s\t%s\n", name, killers[name])
++	}
++	if err := os.WriteFile(file, []byte(b.String()), 0o644); err != nil {
++		fail("write %s: %v", file, err)
++	}
++}
++
++var failed = regexp.MustCompile(`(?m)^\s*--- FAIL: (Test[^/\s]+)`)
++
+ // try plants m in the copy at dir, runs the tests and restores the file. It
+-// returns "" if the tests caught the fault.
+-func try(dir string, m mutant) string {
++// returns "" if the tests caught the fault, and the test that did, if one is
++// named. The known test runs first; if it passes, all tests of the package run.
++func try(dir string, m mutant, known string) (problem, test string) {
+ 	file := filepath.Join(dir, m.file)
+ 	original, err := os.ReadFile(file)
+ 	if err != nil {
+-		return "CANNOT READ"
++		return "CANNOT READ", ""
+ 	}
+ 	if n := strings.Count(string(original), m.old); n != 1 {
+-		return fmt.Sprintf("STALE, old text found %d times", n)
++		return fmt.Sprintf("STALE, old text found %d times", n), ""
+ 	}
+ 	if err := os.WriteFile(file, []byte(strings.Replace(string(original), m.old, m.new, 1)), 0o644); err != nil {
+-		return "CANNOT WRITE"
++		return "CANNOT WRITE", ""
+ 	}
+ 	defer func() {
+ 		if err := os.WriteFile(file, original, 0o644); err != nil {
+@@ -104,28 +152,40 @@
+ 
+ 	pkg := packageOf(m)
+ 	if _, err := run(dir, "test", "-c", "-vet=off", "-trimpath", "-o", os.DevNull, pkg); err != nil {
+-		return "DOES NOT COMPILE"
++		return "DOES NOT COMPILE", ""
+ 	}
++	if known != "" {
++		// Only a named failing test counts here; anything else runs everything.
++		out, err := goTest(dir, pkg, "-run=^"+known+"$")
++		if f := failed.FindStringSubmatch(out); err != nil && f != nil && !strings.Contains(out, "connect to test server") &&
++			!strings.Contains(out, "too many clients") {
++			return "", f[1]
++		}
++	}
+ 	out, err := goTest(dir, pkg)
+ 	switch {
+ 	case err == nil:
+-		return "NOT CAUGHT"
++		return "NOT CAUGHT", ""
+ 	case strings.Contains(out, "panic: test timed out"):
+-		return "TIMED OUT"
++		return "TIMED OUT", ""
+ 	case strings.Contains(out, "connect to test server"), strings.Contains(out, "too many clients"):
+-		return "NO DATABASE"
++		return "NO DATABASE", ""
+ 	case strings.Contains(out, "--- FAIL"), strings.Contains(out, "panic:"):
+-		return ""
++		if f := failed.FindStringSubmatch(out); f != nil {
++			return "", f[1]
++		}
++		return "", ""
+ 	}
+-	return "TESTS DID NOT RUN"
++	return "TESTS DID NOT RUN", ""
+ }
+ 
+ // goTest leaves the comparison test out: the list measures whether the scenario
+ // tests are enough on their own. It also leaves out the TestLogin tests: they
+ // set the password of a role that belongs to the whole server, against which
+ // the copies run their tests at the same time.
+-func goTest(dir, pkg string) (string, error) {
+-	return run(dir, "test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^(TestCompare|TestLogin)", pkg)
++func goTest(dir, pkg string, more ...string) (string, error) {
++	args := []string{"test", "-vet=off", "-trimpath", "-failfast", "-count=1", "-timeout=2m", "-skip=^(TestCompare|TestLogin)"}
++	return run(dir, append(append(args, more...), pkg)...)
+ }
+ 
+ func run(dir string, args ...string) (string, error) {
