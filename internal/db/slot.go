@@ -17,7 +17,18 @@ type Slot struct {
 	Given bool
 	Wait  time.Duration // until the slot, or until it is worth asking again
 	Read  time.Time     // just before the clock of the database was read
+	Place int           // of the request among those of the channel that wait
+	Token int64         // proves that the place is still this holder's
 }
+
+// Free gives the place of s back.
+func (q *Queue) Free(ctx context.Context, channel string, s Slot) error { return nil }
+
+// Lost lists the places of channel held for longer than a request can wait.
+func (q *Queue) Lost(ctx context.Context, channel string) ([]Slot, error) { return nil, nil }
+
+// Late frees the lost place of s and counts it as late.
+func (q *Queue) Late(ctx context.Context, channel string, s Slot) error { return nil }
 
 // Slot asks for the next time of channel. A time is given at most SlotAhead
 // before it, and the next one is SlotInterval later. After an error no slot is

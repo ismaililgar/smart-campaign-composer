@@ -21,6 +21,7 @@ var workerRights = map[string][]string{
 	"people":            {"SELECT"},
 	"provinces":         nil,
 	"schema_migrations": nil,
+	"send_places":       {"SELECT", "UPDATE"},
 	"send_slots":        {"SELECT", "UPDATE"},
 }
 
@@ -104,6 +105,8 @@ func TestTheWorkerCanSendAndNothingElse(t *testing.T) {
 		"SELECT FROM attempts",
 		"SELECT next_at FROM send_slots FOR UPDATE",
 		"UPDATE send_slots SET next_at = now()",
+		"SELECT FROM send_places FOR UPDATE SKIP LOCKED",
+		"UPDATE send_places SET held_until = now(), late_until = now(), token = 1",
 	} {
 		if err := try(t, worker, statement); err != nil {
 			t.Errorf("%s: %v, want it allowed", statement, err)
@@ -123,6 +126,11 @@ func TestTheWorkerCanSendAndNothingElse(t *testing.T) {
 		"SELECT FROM cart_additions",
 		"INSERT INTO send_slots (channel) VALUES ('sms')",
 		"CREATE TABLE made (x int)",
+		"INSERT INTO send_places (channel, place) VALUES ('sms', 61)",
+		"UPDATE send_places SET channel = 'email'",
+		"UPDATE send_places SET place = 61",
+		"DELETE FROM send_places",
+		"TRUNCATE send_places CASCADE",
 	}
 	for _, table := range []string{"campaigns", "people", "messages", "attempts", "send_slots"} {
 		forbidden = append(forbidden, "DELETE FROM "+table, "TRUNCATE "+table+" CASCADE")
@@ -152,6 +160,9 @@ func TestTheAppCannotTouchTheQueue(t *testing.T) {
 		"SELECT FROM send_slots",
 		"UPDATE send_slots SET next_at = now()",
 		"DELETE FROM send_slots",
+		"SELECT FROM send_places",
+		"UPDATE send_places SET held_until = '-infinity'",
+		"DELETE FROM send_places",
 	} {
 		var refused *pgconn.PgError
 		if err := try(t, app, statement); !errors.As(err, &refused) || refused.Code != "42501" {

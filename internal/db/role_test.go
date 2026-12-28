@@ -23,6 +23,7 @@ var appRights = map[string][]string{
 	"people":            {"SELECT"},
 	"provinces":         nil,
 	"schema_migrations": nil,
+	"send_places":       nil,
 	"send_slots":        nil,
 }
 
