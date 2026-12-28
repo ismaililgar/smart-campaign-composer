@@ -211,9 +211,15 @@ func (p *provider) tooMany(w http.ResponseWriter, channel string, at time.Time) 
 
 func knownChannel(channel string) bool { return channel == "sms" || channel == "email" }
 
+// readAsSent says whether s is the text the sender wrote. The decoder puts
+// utf8.RuneError where it cannot read a byte or half a surrogate pair, so that
+// different texts would look the same; bytes that are no UTF-8 count as that
+// character too.
+func readAsSent(s string) bool { return !strings.ContainsRune(s, utf8.RuneError) }
+
 // usableKey says whether a key can be stored and asked for.
 func usableKey(key string) bool {
-	return key != "" && len(key) <= maxKey && utf8.ValidString(key) && !strings.ContainsRune(key, 0)
+	return key != "" && len(key) <= maxKey && readAsSent(key) && !strings.ContainsRune(key, 0)
 }
 
 // read returns the message of a request, or why it is unusable, with what could
@@ -240,6 +246,8 @@ func read(w http.ResponseWriter, r *http.Request) (Message, error) {
 	// PostgreSQL cannot store a zero byte: the request would fail for ever.
 	case strings.ContainsRune(m.Address+m.Subject+m.Body, 0):
 		return m, errors.New("a zero byte cannot be sent")
+	case !readAsSent(m.Address + m.Subject + m.Body):
+		return m, errors.New("the text is not valid Unicode")
 	}
 	return m, nil
 }
