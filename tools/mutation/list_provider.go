@@ -5,6 +5,8 @@ const (
 	limitFile    = "internal/provider/record.go"
 	outcomeFile  = "internal/provider/outcome.go"
 	keysSQL      = "internal/provider/migrations/001_messages.sql"
+	windowFile   = "internal/provider/window.go"
+	startFile    = "cmd/mock-provider/main.go"
 )
 
 // listedProvider are the faults of the mock provider.
@@ -39,6 +41,22 @@ var listedProvider = []mutant{
 	{"Retry-After of no seconds", providerFile, `retry := "1"`, `retry := "0"`},
 	{"Retry-After is a date cut short", providerFile, "at.Add(2*time.Second - time.Nanosecond)", "at.Add(time.Second)"},
 	{"one alternation for both channels", providerFile, "p.refusals[channel].Add(1)", `p.refusals["sms"].Add(1)`},
+	{"the limit is open again exactly a second later", limitFile, ") < t - interval '1 second'", ") <= t - interval '1 second'"},
+
+	// The limit by the clock of the process.
+	{"the window is ignored", limitFile, "w.free()).", "w.free() || true)."},
+	{"a window of less than a second", windowFile, "> time.Second", "> 900*time.Millisecond"},
+	{"the window counts from the judging, not the commit", limitFile,
+		"err = conn.SendBatch(ctx, batch).Close()\n\tw.done(j.passed, err)",
+		"judged := time.Now()\n\terr = conn.SendBatch(ctx, batch).Close()\n\tw.done(j.passed, err)\n\tif err == nil && j.passed {\n\t\tw.committed[(w.next+limit-1)%limit] = judged\n\t}"},
+	{"an unknown result is not counted", windowFile, "min(w.unknown+1, limit)", "min(w.unknown, limit)"},
+	{"only 99 unknown results are counted", windowFile, "min(w.unknown+1, limit)", "min(w.unknown+1, limit-1)"},
+	{"a provider listens at once", startFile, "case <-time.After(time.Until(start.Add(quiet))):", "case <-time.After(time.Until(start)):"},
+
+	// A request answered 503 stores nothing afterwards.
+	{"a transaction has no end of its own", limitFile, "set_config('transaction_timeout', $1, true)", "set_config('application_name', $1, true)"},
+	{"a request does not hold its key", limitFile, "holdKey(ctx, first, m.Key)", `holdKey(ctx, first, m.Key+" ")`},
+	{"the state is told while the request is undecided", providerFile, "holdKey(ctx, batch, key)", `holdKey(ctx, batch, key+" ")`},
 
 	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
 
