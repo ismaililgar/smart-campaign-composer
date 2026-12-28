@@ -319,3 +319,38 @@ func TestNoMessageSlipsInWhileTheApprovalCommits(t *testing.T) {
 		t.Error("a message was added to the campaign that was being approved")
 	}
 }
+
+// Row 4. Pinning: an approval that takes no lock of its own before it writes, so
+// that the check of the foreign key does not wait for it.
+func TestNoMessageSlipsInWhileAPlainUpdateApproves(t *testing.T) {
+	t.Parallel()
+	f, id := approvable(t, "a brief")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	approval, err := f.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer approval.Rollback(context.Background())
+	if _, err := approval.Exec(ctx, "UPDATE campaigns SET approved_at = now() WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	added := make(chan error, 1)
+	go func() {
+		_, err := f.pool.Exec(ctx, addMessage, id)
+		added <- err
+	}()
+	for len(added) == 0 && queryInt(t, f.pool, `SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+		if ctx.Err() != nil {
+			t.Fatal("the insert neither ended nor waited")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := approval.Commit(ctx); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if err := <-added; err == nil {
+		t.Error("a message was added to the campaign that was being approved")
+	}
+}
