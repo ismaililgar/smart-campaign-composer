@@ -51,12 +51,15 @@ var listedProvider = []mutant{
 		"judged := time.Now()\n\terr = conn.SendBatch(ctx, batch).Close()\n\tw.done(j.passed, err)\n\tif err == nil && j.passed {\n\t\tw.committed[(w.next+limit-1)%limit] = judged\n\t}"},
 	{"an unknown result is not counted", windowFile, "min(w.unknown+1, limit)", "min(w.unknown, limit)"},
 	{"only 99 unknown results are counted", windowFile, "min(w.unknown+1, limit)", "min(w.unknown+1, limit-1)"},
-	{"a provider listens at once", startFile, "case <-time.After(time.Until(start.Add(quiet))):", "case <-time.After(time.Until(start)):"},
+	{"a provider listens at once", startFile, "case <-time.After(quiet):", "case <-time.After(0):"},
+	{"a start does not wait for the commits left at work", startFile, "err := provider.Settle(ctx, pool); err != nil", "err := error(nil); err != nil"},
 
 	// A request answered 503 stores nothing afterwards.
 	{"a transaction has no end of its own", limitFile, "set_config('transaction_timeout', $1, true)", "set_config('application_name', $1, true)"},
 	{"a request does not hold its key", limitFile, "holdKey(ctx, first, m.Key)", `holdKey(ctx, first, m.Key+" ")`},
 	{"the state is told while the request is undecided", providerFile, "holdKey(ctx, batch, key)", `holdKey(ctx, batch, key+" ")`},
+	{"a request that is read is not known to be undecided", providerFile, "p.pending.add(m.Key)", `p.pending.add(m.Key+" ")`},
+	{"a request is undecided until its delay is over", providerFile, "decided() // before the delay", "// decided() // before the delay"},
 
 	{"the work ends with the sender", providerFile, "context.WithoutCancel(r.Context())", "r.Context()"},
 
