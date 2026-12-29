@@ -1,19 +1,42 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { createCampaign, fetchCampaigns, fetchLLM, type CampaignSummary, type LLMInfo } from '../api'
+import { ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { createCampaign, fetchCampaign, fetchCampaigns, fetchLLM, type CampaignSummary, type LLMInfo } from '../api'
 import HomeView from './HomeView.vue'
 
 const router = useRouter()
+const from = useRoute().query.from
 const llm = ref<LLMInfo>()
 const campaigns = ref<CampaignSummary[]>()
 const listError = ref('')
 const brief = ref('')
 const sending = ref(false)
 const sendError = ref('')
+const fromError = ref('')
+// The example that would replace the marketer's own text at a second click.
+const replacing = ref<string>()
+watch(brief, () => (replacing.value = undefined))
+
+// readFrom fills in the brief of an earlier campaign; nothing is sent.
+async function readFrom(id: string) {
+  try {
+    const campaign = await fetchCampaign(id)
+    // What was typed in the meantime stays.
+    if (brief.value === '') brief.value = campaign.brief
+  } catch (error) {
+    fromError.value = (error as Error).message
+  }
+}
+
+function useExample(example: string) {
+  const own = brief.value.trim() !== '' && !llm.value?.examples?.includes(brief.value)
+  if (own && replacing.value !== example) replacing.value = example
+  else brief.value = example
+}
 
 async function load() {
-  // Without it only the notice about the mock is missing.
+  if (typeof from === 'string') void readFrom(from)
+  // Without it only the notice about the mock and the examples are missing.
   fetchLLM().then(
     (info) => (llm.value = info),
     () => {},
@@ -67,12 +90,21 @@ void load()
   <HomeView />
 
   <h2>Yeni kampanya</h2>
-  <div v-if="llm?.mock" class="notice">
-    <p>Mock LLM kullanılıyor: yalnızca bazı kalıpları anlar. Örnek brief'ler:</p>
-    <ul>
-      <li v-for="example in llm.examples" :key="example">{{ example }}</li>
-    </ul>
+  <div v-if="llm?.mock || llm?.examples?.length" class="notice">
+    <p v-if="llm.mock">Mock LLM kullanılıyor: yalnızca bazı kalıpları anlar.</p>
+    <template v-if="llm.examples?.length">
+      <p>Örnek brief'ler:</p>
+      <ul>
+        <li v-for="example in llm.examples" :key="example">
+          <button type="button" data-test="example" @click="useExample(example)">{{ example }}</button>
+        </li>
+      </ul>
+      <p v-if="replacing" role="status">
+        Yazdığınız metin silinecek; değiştirmek için yeniden tıklayın.
+      </p>
+    </template>
   </div>
+  <p v-if="fromError" role="alert">{{ fromError }}</p>
   <form @submit.prevent="send">
     <label for="brief">Brief</label>
     <textarea id="brief" v-model="brief" rows="4"></textarea>
