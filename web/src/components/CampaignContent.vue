@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import type { Campaign, Channels, Preview } from '../api'
+import type { Campaign, Channels, Preview, Texts } from '../api'
+import { counted, limits } from '../texts'
+import CampaignEditor from './CampaignEditor.vue'
 
-const props = defineProps<{ campaign: Campaign; preview?: Preview; sending: boolean }>()
+const props = defineProps<{ campaign: Campaign; preview?: Preview; sending: boolean; live?: Texts }>()
 const emit = defineEmits<{
   produce: []
+  save: [version: number, texts: Partial<Texts>]
   choose: [channels: Channels]
   approve: []
   stop: []
@@ -34,6 +37,21 @@ const earlier = computed(
 const produceText = computed(() =>
   written.value || content.value.problem ? 'Yeniden üret' : 'İçerik üret',
 )
+
+// While a text is edited nothing else is changed or approved: the marketer
+// would take what they typed for what is stored.
+const editing = ref(false)
+
+// A text typed by hand is lost with a new production, so it is asked first.
+const askingProduce = ref(false)
+function askProduce() {
+  if (content.value.typed) askingProduce.value = true
+  else emit('produce')
+}
+function confirmProduce() {
+  askingProduce.value = false
+  emit('produce')
+}
 
 // A confirmation is of the repeats that were shown, so every read takes it back.
 const confirmed = ref(false)
@@ -100,6 +118,8 @@ const time = (at: string) =>
   new Date(at).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })
 
 const fieldNames = { sms: 'SMS', subject: 'e-posta konusu', body: 'e-posta metni' }
+
+const fieldTitles = { sms: 'SMS', subject: 'E-posta konusu', body: 'E-posta metni' }
 
 // Why there is nothing to approve now; empty if there is.
 const closed = computed(() => {
@@ -173,7 +193,7 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
         v-model="chosen.sms"
         type="checkbox"
         data-test="channel-sms"
-        :disabled="running || sending"
+        :disabled="running || sending || editing"
         @change="emit('choose', { ...chosen })"
       />
       SMS
@@ -183,14 +203,35 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
         v-model="chosen.email"
         type="checkbox"
         data-test="channel-email"
-        :disabled="running || sending"
+        :disabled="running || sending || editing"
         @change="emit('choose', { ...chosen })"
       />
       E-posta
     </label>
   </p>
 
+  <CampaignEditor
+    v-if="editing"
+    :campaign="campaign"
+    :sending="sending"
+    @save="(version, texts) => emit('save', version, texts)"
+    @close="editing = false"
+  />
+
   <p v-if="running">{{ written ? 'Yeni metin hazırlanıyor…' : 'Metin hazırlanıyor…' }}</p>
+  <div v-if="running && live" class="live" data-test="live">
+    <p><strong>Yazılıyor, henüz denetlenmedi</strong></p>
+    <template v-if="stored.sms">
+      <h4>SMS</h4>
+      <p class="text" data-test="live-sms">{{ live.sms }}</p>
+    </template>
+    <template v-if="stored.email">
+      <h4>E-posta konusu</h4>
+      <p class="text" data-test="live-subject">{{ live.subject }}</p>
+      <h4>E-posta metni</h4>
+      <p class="text" data-test="live-body">{{ live.body }}</p>
+    </template>
+  </div>
   <p v-if="content.problem && !campaign.approved" role="alert" data-test="content-problem">{{ content.problem }}</p>
   <template v-if="written">
     <p v-if="earlier"><strong>Önceki metin</strong></p>
@@ -208,11 +249,41 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
   <ul v-if="content.warnings.length" data-test="warnings">
     <li v-for="warning in content.warnings" :key="warning">{{ warning }}</li>
   </ul>
-  <p v-if="!campaign.approved">
-    <button type="button" data-test="produce" :disabled="running || sending" @click="emit('produce')">
+  <div v-if="askingProduce && !campaign.approved" role="group" aria-label="Yeniden üret" class="warning" data-test="produce-question">
+    <p>Elle yazdığınız metin silinecek ve yerine yenisi üretilecek. Devam edilsin mi?</p>
+    <button type="button" data-test="produce-yes" :disabled="running || sending" @click="confirmProduce">
+      Evet, yeniden üret
+    </button>
+    <button type="button" data-test="produce-no" @click="askingProduce = false">Vazgeç</button>
+  </div>
+  <p v-else-if="!campaign.approved">
+    <button
+      v-if="!running && !editing"
+      type="button"
+      data-test="edit"
+      :disabled="sending"
+      @click="editing = true"
+    >
+      {{ written ? 'Metni düzenle' : 'Metni kendim yazayım' }}
+    </button>
+    <button type="button" data-test="produce" :disabled="running || sending || editing" @click="askProduce">
       {{ produceText }}
     </button>
   </p>
+
+  <template v-if="preview?.samples?.length && !campaign.approved && !editing">
+    <h3>Alıcılar ne görecek?</h3>
+    <p>En uzun mesajları alanlar dahil {{ preview.samples.length }} gerçek alıcı:</p>
+    <div v-for="(sample, i) in preview.samples" :key="i" class="sample" data-test="sample">
+      <h4>{{ sample.name }}</h4>
+      <template v-for="(name, field) in fieldTitles" :key="field">
+        <template v-if="sample[field]">
+          <p>{{ name }} <small>({{ counted(sample[field], limits[field]) }})</small></p>
+          <p class="text">{{ sample[field] }}</p>
+        </template>
+      </template>
+    </div>
+  </template>
 
   <template v-if="preview && !campaign.approved">
     <div v-if="preview.repeats.length" data-test="repeats" class="warning">
@@ -236,7 +307,7 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
       <button
         type="button"
         data-test="approve"
-        :disabled="running || sending || closed !== '' || unconfirmed"
+        :disabled="running || sending || editing || closed !== '' || unconfirmed"
         @click="emit('approve')"
       >
         {{ approveText }}
@@ -253,6 +324,11 @@ label {
   border: 2px solid #b45309;
   background: #fef3c7;
   padding: 0.75rem;
+}
+.live,
+.sample {
+  border-left: 3px solid #9ca3af;
+  padding-left: 0.75rem;
 }
 .text {
   white-space: pre-wrap;

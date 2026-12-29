@@ -55,7 +55,8 @@ func (s *Store) FinishContent(ctx context.Context, id int64, attempt int, t cont
 		SET version = version + 1, content_ends_at = NULL, content_problem = $3::text,
 		    sms_text = CASE WHEN $3::text = '' THEN $4 ELSE sms_text END,
 		    email_subject = CASE WHEN $3::text = '' THEN $5 ELSE email_subject END,
-		    email_body = CASE WHEN $3::text = '' THEN $6 ELSE email_body END
+		    email_body = CASE WHEN $3::text = '' THEN $6 ELSE email_body END,
+		    texts_typed = CASE WHEN $3::text = '' THEN false ELSE texts_typed END
 		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`,
 		id, attempt, problem, t.SMS, t.Subject, t.Body)
 	if err != nil {
@@ -89,13 +90,40 @@ func (s *Store) SetChannels(ctx context.Context, id int64, version int, on conte
 	return s.changed(ctx, c, err, id)
 }
 
+// SetTexts stores texts typed by hand. A field that is empty was not sent and
+// stays; those of a channel that is off are never changed. A save with another
+// version that holds what is stored already succeeds and changes nothing: its
+// first answer was lost.
+func (s *Store) SetTexts(ctx context.Context, id int64, version int, t content.Texts) (Campaign, error) {
+	// One statement decides, as for every change.
+	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
+		SET version = version + 1, texts_typed = true, content_problem = '', content_ends_at = NULL,
+		    sms_text = CASE WHEN sms_on AND $3::text <> '' THEN $3::text ELSE sms_text END,
+		    email_subject = CASE WHEN email_on AND $4::text <> '' THEN $4::text ELSE email_subject END,
+		    email_body = CASE WHEN email_on AND $5::text <> '' THEN $5::text ELSE email_body END
+		WHERE `+changeable+` RETURNING `+campaignColumns, id, version, t.SMS, t.Subject, t.Body))
+	c, err = s.changed(ctx, c, err, id)
+	// A text being written is refused as that, so it never passes for a repeat.
+	if (errors.Is(err, ErrOldVersion) || errors.Is(err, ErrApproved)) && stands(t, c.Texts) {
+		return c, nil
+	}
+	return c, err
+}
+
+// stands reports whether sent has a field and every field it has is stored.
+func stands(sent, stored content.Texts) bool {
+	same := func(sent, stored string) bool { return sent == "" || sent == stored }
+	return sent != content.Texts{} && same(sent.SMS, stored.SMS) && same(sent.Subject, stored.Subject) &&
+		same(sent.Body, stored.Body)
+}
+
 // changeable selects campaign $1 if the marketer, who saw version $2, may change
 // it now.
 const changeable = `id = $1 AND version = $2 AND state = 'ready' AND approved_at IS NULL
 	AND (content_ends_at IS NULL OR content_ends_at <= now())`
 
 // changed returns what a change of a changeable campaign gave, or why it was
-// refused.
+// refused, then with the campaign as it stands.
 func (s *Store) changed(ctx context.Context, c Campaign, err error, id int64) (Campaign, error) {
 	switch {
 	case err == nil:
@@ -110,7 +138,7 @@ func (s *Store) changed(ctx context.Context, c Campaign, err error, id int64) (C
 	case err != nil:
 		return Campaign{}, fmt.Errorf("read campaign %d: %w", id, err)
 	}
-	return Campaign{}, refusal(now)
+	return now, refusal(now)
 }
 
 // refusal says why c cannot be changed; if nothing else does, the version has.

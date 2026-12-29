@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +53,7 @@ type contentView struct {
 	Subject  string          `json:"subject"`
 	Body     string          `json:"body"`
 	Warnings []string        `json:"warnings"`
+	Typed    bool            `json:"typed"` // by hand
 }
 
 type receiptView struct {
@@ -72,12 +74,18 @@ func fullView(c db.Campaign) campaignView {
 		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
-			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{},
+			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed,
 		},
 	}
 	// A channel without a text has nothing to warn about.
 	written := content.Channels{SMS: c.Channels.SMS && c.Texts.SMS != "", Email: c.Channels.Email && c.Texts.Body != ""}
 	source := composer.Source(c.Brief, answersOf(c.Rounds)...)
+	// What Check lets pass in a typed text is told, not refused.
+	for _, p := range content.Check(c.Texts, written, source) {
+		if s := sentence(p); onlyWarns[p.Code] && !slices.Contains(v.Content.Warnings, s) {
+			v.Content.Warnings = append(v.Content.Warnings, s)
+		}
+	}
 	for _, w := range content.Warnings(c.Texts, written, source, c.Rule) {
 		v.Content.Warnings = append(v.Content.Warnings, sentence(w))
 	}
@@ -112,6 +120,10 @@ var sentences = map[string]string{
 	"missing":   "Brief'teki %s bu metinde yok.",
 	"word":      "%s için brief'te yalnızca “%s” sözcüğü var; orada bir sayı olmayabilir.",
 }
+
+// onlyWarns are the problems that a text typed by hand may have: the marketer may
+// know what the brief does not say, and innocent words read as links and codes.
+var onlyWarns = map[string]bool{"link": true, "code": true, "number": true}
 
 func sentence(p content.Problem) string {
 	text := sentences[p.Code]
@@ -162,7 +174,10 @@ func (c *Campaigns) firstContent(campaign db.Campaign) {
 func (c *Campaigns) produce(campaign db.Campaign) {
 	ctx, cancel := context.WithTimeout(c.ctx, workLimit)
 	defer cancel()
-	texts, err := c.writeTexts(ctx, campaign)
+	// Deferred: the readers are told the end only after the result is stored.
+	show, done := c.live.begin(campaign.ID)
+	defer done()
+	texts, err := c.writeTexts(ctx, campaign, show)
 	if err != nil && c.ctx.Err() != nil {
 		c.endContent(campaign)
 		return
@@ -177,15 +192,15 @@ func (c *Campaigns) produce(campaign db.Campaign) {
 	})
 }
 
-// writeTexts is composer.Write that turns a panic into an error.
-func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign) (t content.Texts, err error) {
+// writeTexts is composer.Stream that turns a panic into an error.
+func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign, show func(content.Texts)) (t content.Texts, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("panic while writing: %v\n%s", p, debug.Stack())
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels, answersOf(campaign.Rounds)...)
+	return composer.Stream(ctx, c.model.Client, campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {
@@ -228,7 +243,11 @@ var refusals = map[error]string{
 
 // versionBody reads a request body that names the version the marketer saw.
 func versionBody(w http.ResponseWriter, r *http.Request, into any, version func() int) bool {
-	status, message := readJSON(w, r, into)
+	return versionBodyUpTo(w, r, maxBody, into, version)
+}
+
+func versionBodyUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any, version func() int) bool {
+	status, message := readUpTo(w, r, limit, into)
 	if message == "" && version() < 1 {
 		status, message = http.StatusBadRequest, unreadable
 	}

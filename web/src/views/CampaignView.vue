@@ -9,15 +9,18 @@ import {
   fetchLLM,
   fetchPreview,
   fetchRecipients,
+  followTexts,
   produceContent,
   retryCampaign,
   saveChannels,
+  saveTexts,
   stopCampaign,
   type Answer,
   type Campaign,
   type Channels,
   type Preview,
   type Recipients,
+  type Texts,
 } from '../api'
 import CampaignContent from '../components/CampaignContent.vue'
 import CampaignQuestions from '../components/CampaignQuestions.vue'
@@ -65,6 +68,24 @@ const failureText = computed(() => {
   return e.refused || !(unread.value || taken) ? e.message : ''
 })
 
+// The texts as far as they are written, unchecked.
+const live = ref<Texts>()
+let stopFollowing: (() => void) | undefined
+function follow() {
+  if (campaign.value?.content?.state !== 'running') {
+    stopFollowing?.()
+    stopFollowing = undefined
+    live.value = undefined
+    return
+  }
+  // A stream that ended is opened again by the next read, if still needed.
+  stopFollowing ??= followTexts(
+    id,
+    (texts) => (live.value = texts),
+    () => (stopFollowing = undefined),
+  )
+}
+
 // States from which the marketer may start over with the same brief.
 const reusable = ['question', 'unsupported', 'not_recognized', 'rewrite', 'failed']
 
@@ -91,6 +112,7 @@ async function load() {
     error.value = (e as Error).message
   }
   if (left) return
+  follow()
   // Read again until it is known what became of the request, and offer no approval.
   if (unread.value) {
     preview.value = undefined
@@ -146,8 +168,9 @@ async function readPreview() {
 }
 
 // change sends a request that changes the campaign and reads what is stored,
-// whether it was taken, refused or its answer lost.
-async function change(request: () => Promise<void>, action?: Action) {
+// whether it was taken, refused or its answer lost. taken says of what was read
+// that the change is in it, so that a lost answer is no failure.
+async function change(request: () => Promise<void>, action?: Action, taken = () => false) {
   if (sending.value) return
   sending.value = true
   failure.value = undefined
@@ -160,7 +183,7 @@ async function change(request: () => Promise<void>, action?: Action) {
   const lasting = action || failed?.refused
   if (failed && lasting) failure.value = { error: failed, action }
   await load()
-  if (failed && !lasting) error.value = failed.message
+  if (failed && !lasting && !taken()) error.value = failed.message
   sending.value = false
 }
 
@@ -177,6 +200,15 @@ const produce = () => change(() => produceContent(id, campaign.value!.version!))
 
 const choose = (channels: Channels) =>
   change(() => saveChannels(id, campaign.value!.version!, channels))
+
+const save = (version: number, texts: Partial<Texts>) =>
+  change(
+    () => saveTexts(id, version, texts),
+    undefined,
+    () =>
+      campaign.value!.version !== version &&
+      Object.entries(texts).every(([name, text]) => campaign.value!.content?.[name as keyof Texts] === text),
+  )
 
 const approve = () =>
   change(async () => {
@@ -217,6 +249,7 @@ const stop = () =>
 
 onUnmounted(() => {
   left = true
+  stopFollowing?.()
   clearTimeout(timer)
 })
 
@@ -275,6 +308,10 @@ void load()
       <ul data-test="conditions">
         <ConditionList :condition="campaign.conditions" />
       </ul>
+      <p v-if="!campaign.approved" data-test="segment-hint">
+        Koşullar burada düzenlenemez. Değiştirmek için
+        <RouterLink :to="`/?from=${campaign.id}`">brief'i değiştirip yeni bir kampanya</RouterLink> oluşturun.
+      </p>
       <template v-if="!campaign.approved">
         <p v-if="countError" role="alert">{{ countError }}</p>
         <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
@@ -288,6 +325,8 @@ void load()
         :campaign="campaign"
         :preview="preview"
         :sending="sending"
+        :live="live"
+        @save="save"
         @produce="produce"
         @choose="choose"
         @approve="approve"

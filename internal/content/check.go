@@ -53,6 +53,16 @@ func Check(t Texts, on Channels, brief string) []Problem {
 	return problems
 }
 
+// TooLong names the first text above MaxTemplate, on any channel, or none.
+func TooLong(t Texts) string {
+	for _, f := range fields(t, Channels{}) {
+		if utf8.RuneCountInString(f.text) > MaxTemplate {
+			return f.name
+		}
+	}
+	return ""
+}
+
 // forbidden reports whether r may not be in a text: it is not seen, or it changes
 // how the rest is shown. Only the body has lines.
 func forbidden(r rune, body bool) bool {

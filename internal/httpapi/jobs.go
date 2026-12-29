@@ -33,12 +33,14 @@ type Campaigns struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	mu     sync.Mutex // guards the start of a preparation against Stop
+
+	live liveTexts
 }
 
 // NewCampaigns returns the campaigns of store, prepared with model.
 func NewCampaigns(store CampaignStore, model LLM) *Campaigns {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel}
+	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel, live: newLiveTexts()}
 }
 
 // Stop cancels the preparations that are running, ends their attempts and waits

@@ -70,8 +70,8 @@ func TestWhatIsAboutToBeApprovedIsShown(t *testing.T) {
 
 	body := s.send(t, "GET", fmt.Sprintf("/api/campaigns/%d/approval", id), "", 200, nil)
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(body), &keys); err != nil || len(keys) != 6 {
-		t.Errorf("%s: want the six keys", body)
+	if err := json.Unmarshal([]byte(body), &keys); err != nil || len(keys) != 7 {
+		t.Errorf("%s: want the seven keys", body)
 	}
 	if string(keys["repeats"]) != "[]" {
 		t.Errorf("repeats %s, want []", keys["repeats"])

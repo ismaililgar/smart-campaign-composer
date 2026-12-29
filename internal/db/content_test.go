@@ -484,6 +484,7 @@ var changes = map[string]string{
 	"send_key":   "gen_random_uuid()",
 	"unanswered": "NOT unanswered", "channels_stated": "NOT channels_stated",
 	"turkish_stated": "NOT turkish_stated", "tone": "'neşeli'",
+	"texts_typed": "NOT texts_typed",
 }
 
 // Row 27: what the app can ask for.

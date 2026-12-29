@@ -56,11 +56,7 @@ func secrets(text string) (all []secret) {
 			continue
 		}
 		size := shown.Len()
-		if r >= '０' && r <= '９' { // digits of full width
-			shown.WriteByte(byte('0' + r - '０'))
-		} else {
-			shown.WriteRune(r)
-		}
+		shown.WriteRune(plain(r))
 		for range shown.Len() - size {
 			at, end = append(at, i), append(end, i+utf8.RuneLen(r))
 		}
@@ -99,6 +95,30 @@ func secrets(text string) (all []secret) {
 	}
 	slices.SortFunc(all, func(a, b secret) int { return a.from - b.from })
 	return all
+}
+
+// plain is the ASCII character that r stands for: a digit of any script, or a
+// letter or sign of full width. Any other r stays.
+func plain(r rune) rune {
+	switch {
+	case r < utf8.RuneSelf:
+	case r >= '！' && r <= '～':
+		return r - '！' + '!'
+	case unicode.Is(unicode.Nd, r):
+		// Unicode has the digits of a script in a row from 0 to 9, and the table
+		// starts each of its ranges at a 0.
+		for _, in := range unicode.Nd.R16 {
+			if r >= rune(in.Lo) && r <= rune(in.Hi) {
+				return '0' + (r-rune(in.Lo))%10
+			}
+		}
+		for _, in := range unicode.Nd.R32 {
+			if r >= rune(in.Lo) && r <= rune(in.Hi) {
+				return '0' + (r-rune(in.Lo))%10
+			}
+		}
+	}
+	return r
 }
 
 func fill(text []byte, from, to int) {

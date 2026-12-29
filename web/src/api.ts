@@ -88,13 +88,18 @@ export interface Channels {
   email: boolean
 }
 
-export interface Content {
-  state: 'none' | 'running' | 'interrupted' | 'failed' | 'ready'
-  problem: string
+export interface Texts {
   sms: string
   subject: string
   body: string
+}
+
+export interface Content extends Texts {
+  state: 'none' | 'running' | 'interrupted' | 'failed' | 'ready'
+  problem: string
   warnings: string[]
+  // Typed by hand, not written by the LLM.
+  typed?: boolean
 }
 
 // Receipt is what an approval did.
@@ -198,6 +203,8 @@ export interface Preview extends Recipients {
   list: string
   too_long: Partial<Record<'sms' | 'subject' | 'body', number>>
   repeats: { id: number; approved_at: string; same_brief: boolean; same_rule: boolean }[]
+  // Real recipients; a text one does not get is empty.
+  samples?: ({ name: string } & Texts)[]
 }
 
 const campaignURL = (id: string, part: string) => `/api/campaigns/${encodeURIComponent(id)}/${part}`
@@ -222,6 +229,29 @@ export async function produceContent(id: string, version: number): Promise<void>
 export async function saveChannels(id: string, version: number, channels: Channels): Promise<void> {
   const body = { version, ...channels }
   await request('Kanallar kaydedilemedi.', campaignURL(id, 'channels'), send('PUT', body))
+}
+
+// saveTexts sends the texts of the channels that are on, with the version they
+// were typed on.
+export async function saveTexts(id: string, version: number, texts: Partial<Texts>): Promise<void> {
+  await request('Metin kaydedilemedi.', campaignURL(id, 'texts'), send('PUT', { version, ...texts }))
+}
+
+// followTexts shows the texts while they are written, until ended is called or
+// the function it returns. Each event has all that is written so far.
+export function followTexts(id: string, show: (texts: Texts) => void, ended: () => void): () => void {
+  // Without it the page still asks for the finished text.
+  if (typeof EventSource === 'undefined') return () => {}
+  const source = new EventSource(campaignURL(id, 'content'))
+  const end = () => {
+    source.close()
+    ended()
+  }
+  source.addEventListener('text', (e) => show(JSON.parse((e as MessageEvent<string>).data) as Texts))
+  source.addEventListener('end', end)
+  // The browser would connect again by itself, and go on after the end.
+  source.onerror = end
+  return () => source.close()
 }
 
 // approveCampaign sends what the marketer saw.

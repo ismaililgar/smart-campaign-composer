@@ -38,7 +38,10 @@ func run(ctx context.Context, getenv func(string) string, listen func() (net.Lis
 		return err
 	}
 	// The mock is the only model there is so far.
-	return serve(ctx, s, httpapi.LLM{Client: mockllm.New(), Mock: true, Examples: mockllm.Examples}, listen)
+	// With this pause the mock takes 1 to 2 seconds for a text, so that the
+	// marketer sees it being written, as with a real model.
+	model := mockllm.Paced(25 * time.Millisecond)
+	return serve(ctx, s, httpapi.LLM{Client: model, Mock: true, Examples: mockllm.Examples}, listen)
 }
 
 // serve is run with the settings read and the model chosen.
@@ -61,6 +64,9 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		Handler:           httpapi.New(store, os.DirFS(s.staticDir), campaigns.Routes),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Shutdown waits for open responses, and a stream stays open while its
+	// text is written.
+	server.RegisterOnShutdown(campaigns.EndStreams)
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	log.Printf("listening on %s", listener.Addr())

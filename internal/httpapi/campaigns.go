@@ -33,6 +33,7 @@ type CampaignStore interface {
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
+	SetTexts(ctx context.Context, id int64, version int, t content.Texts) (db.Campaign, error)
 	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
 	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
 	Stop(ctx context.Context, campaign int64) (db.Progress, error)
@@ -50,6 +51,7 @@ const noCampaign = "Böyle bir kampanya yok."
 // Limits of what a marketer may send.
 const (
 	maxBody  = 16 << 10 // bytes
+	maxTexts = 64 << 10 // bytes: three texts of 4,000 letters do not fit maxBody
 	maxBrief = 2000     // characters
 )
 
@@ -77,7 +79,9 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/campaigns/{id}/segment", c.retry)
 	mux.HandleFunc("POST /api/campaigns/{id}/answers", c.answer)
 	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
+	mux.HandleFunc("GET /api/campaigns/{id}/content", c.stream)
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
+	mux.HandleFunc("PUT /api/campaigns/{id}/texts", c.setTexts)
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
 	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
 	mux.HandleFunc("POST /api/campaigns/{id}/stop", c.stop)
@@ -150,7 +154,12 @@ func detached(r *http.Request) (context.Context, context.CancelFunc) {
 // readJSON reads the body of a request into into, strictly. If it cannot be
 // taken, it returns the status and what the screen says.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) (status int, message string) {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	return readUpTo(w, r, maxBody, into)
+}
+
+// readUpTo is readJSON with a limit of its own.
+func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) (status int, message string) {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	err := d.Decode(into)
 	if err == nil {

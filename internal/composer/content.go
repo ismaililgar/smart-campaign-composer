@@ -24,6 +24,11 @@ With real values an SMS has at most 160 characters, a subject 80 and a body 2000
 Promise nothing that neither the brief nor an answer typed by the marketer does: no other percentage, amount, number, discount code or link. Copy such a code or link letter for letter, also into the SMS.
 Unless the brief says otherwise, be neutral and short.`
 
+// maxTokens is the most the LLM may write for one answer. It holds its thinking
+// too, which cannot be turned off. The longest texts that can be sent have 2,240
+// letters together, a rule far fewer.
+const maxTokens = 8000
+
 // InvalidContent says what is wrong with the second answer that may not be
 // stored.
 type InvalidContent struct{ Problems []content.Problem }
@@ -41,6 +46,13 @@ func (e *InvalidContent) Error() string {
 // answer is asked for once more, with its problems. answers are those the marketer
 // has given about this brief.
 func Write(ctx context.Context, client llm.Client, brief string, on content.Channels, answers ...Answer) (content.Texts, error) {
+	return Stream(ctx, client, brief, nil, on, answers...)
+}
+
+// Stream is Write that calls show, unless it is nil, with the texts as far as
+// they are written: empty at the start of each try, then after every piece. They
+// are not checked.
+func Stream(ctx context.Context, client llm.Client, brief string, show func(content.Texts), on content.Channels, answers ...Answer) (content.Texts, error) {
 	var channels, fields []string
 	if on.SMS {
 		channels, fields = append(channels, "sms"), append(fields, "sms")
@@ -67,9 +79,21 @@ func Write(ctx context.Context, client llm.Client, brief string, on content.Chan
 	messages := []llm.Message{{Text: string(first)}}
 	var problems []content.Problem
 	for range 2 {
-		response, err := client.Respond(ctx, llm.Request{
-			System: writeSystem, Output: output, Messages: slices.Clone(messages),
+		if show != nil {
+			show(content.Texts{})
+		}
+		tryCtx, stop := context.WithCancel(ctx)
+		r := &reader{on: on, show: show, stop: stop}
+		response, err := client.Respond(tryCtx, llm.Request{
+			System: writeSystem, Output: output, Messages: slices.Clone(messages), MaxTokens: maxTokens, Piece: r.piece,
 		})
+		stop()
+		if r.problem != nil && ctx.Err() == nil {
+			// Only a part of the answer is known, so it does not go back.
+			problems = []content.Problem{*r.problem}
+			messages = append(messages, again(problems))
+			continue
+		}
 		if err == nil {
 			err = ctx.Err() // an answer after the time limit is not taken
 		}

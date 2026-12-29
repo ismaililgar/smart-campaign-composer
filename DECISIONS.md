@@ -244,6 +244,21 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **User rejected the AI's proposal:** The AI had listed a number used in another meaning, numbers in words, and links and codes in the mock as out of scope. The user asked to weigh them, sent back two rules the AI had not tried and asked for a solution for links without `https://`. The trial found two leaks the AI had not named. After the review the user had the AI try its next list before deciding; it was of almost no use (29 instead of 27 of 50) and was replaced.
 - **User set the limit (ticket 23):** The AI had presented the wordings that still get no warning ("servise bin kampanyası" and "1000 kampanya"). The user ended the work on them: a warning cannot always be given, and the system does not read intentions. What the LLM understood is always shown to the approver as it was understood, and the approver decides. Wordings without a warning are therefore known limits. The user then asked how far such numbers can be foreseen without having seen the real Claude at work, and pointed to the scope; further rules wait for the texts seen in 06.
 
+## Texts typed by hand: the marketer decides, the checks of form stay
+
+- **Choice:** A percentage, amount, number, link or code that is not in the brief is only a warning in a text typed by hand; the LLM is still refused. Unknown variables, characters that are not seen, API keys and card numbers are refused for both. The stream shows a text before it is checked, under the label "Yazılıyor, henüz denetlenmedi". The preview shows the recipients with the longest SMS, subject and body. "Yeniden üret" asks first if the text was typed by hand.
+- **Alternatives:** Refusing links and codes too: tried, it stops "bitti.Hemen" and "Posta kodunu". Streaming only what was checked: then nothing is live, because the whole answer is checked.
+- **Keys and card numbers:** Digits of every script and letters of full width are read as ASCII before the search, in a brief, an answer and a typed text. Without it a card in one of 66 other kinds of digits was stored (blind check of 07).
+- **Limitation:** An emoji joined from several (👨‍👩‍👧) is refused, because its joiner is a character that is not seen. An invented discount can stand on the screen for a moment while the text is written; it cannot be approved.
+- **User accepted** the proposals and required that everything the AI had marked as not tried (the question before "Yeniden üret", the label, the closed approval with unsaved changes, the stream in a real browser) be tried and closed.
+
+## Length of an answer: stopped while it is written
+
+- **Choice:** The content call ends as soon as one of its texts has more than 4,000 letters, or the whole answer more than 64 KB. It counts as a bad answer: asked for once more, then an error, and the earlier text stays. Every request to the LLM also has a limit of 8,000 tokens (`llm.Request.MaxTokens`).
+- **Why:** Such an answer can never be stored, so everything after that point is only paid for and sent. `max_tokens` holds the thinking of Claude Sonnet 5.6 too, which cannot be turned off; a limit close to the length of the texts would cut right answers off. The longest texts that can be sent have 2,240 letters. At $10 for a million tokens an answer costs at most $0.08, a brief with all its tries at most $0.56 for output.
+- **Limitation:** 8,000 is reckoned, not measured with the real Claude; 06 does that.
+- **User found it:** The AI had limited only what is shown and presented 268 MB for one reader as harmless. The user asked to limit the production, and for a limit of tokens for 06.
+
 ## Live tracking: full summary over SSE
 
 - **Choice:** Once a second the server sends the current full summary from the database over SSE.
