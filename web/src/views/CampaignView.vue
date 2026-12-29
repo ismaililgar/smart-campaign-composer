@@ -11,6 +11,7 @@ import {
   produceContent,
   retryCampaign,
   saveChannels,
+  stopCampaign,
   type Campaign,
   type Channels,
   type Preview,
@@ -36,18 +37,23 @@ const sending = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
-// An approval was tried and the campaign has not been read since: what is shown
-// is out of date.
+let reads = 0
+// An approval or a stop was tried and the campaign has not been read since: what
+// is shown may be out of date.
 const unread = ref(false)
+type Action = 'approval' | 'stop'
 // Why the last action failed, if that has to outlast later reads: the server
-// refused it, or an approval got no answer.
-const failure = ref<ApiError>()
+// refused it, or an approval or a stop got no answer.
+const failure = ref<{ error: ApiError; action?: Action }>()
 const failureText = computed(() => {
-  const e = failure.value
-  if (!e) return ''
-  // Without a no the approval may have been taken: that it was not is said only
-  // of a campaign that was read and is not approved.
-  return e.refused || !(unread.value || campaign.value?.approved) ? e.message : ''
+  if (!failure.value) return ''
+  const { error: e, action } = failure.value
+  // Whoever stopped it, what was wished for has happened.
+  if (action === 'stop' && campaign.value?.progress?.stopped) return ''
+  // Without a no the request may have been taken: that it was not is said only
+  // of a campaign that was read and does not show it.
+  const taken = action === 'approval' && campaign.value?.approved
+  return e.refused || !(unread.value || taken) ? e.message : ''
 })
 
 // Each state that asks the marketer to write the brief again.
@@ -56,15 +62,20 @@ const rewrite = ['question', 'unsupported', 'not_recognized']
 async function load() {
   clearTimeout(timer)
   const before = campaign.value?.state
+  const read = ++reads
   try {
-    campaign.value = await fetchCampaign(id)
+    const answer = await fetchCampaign(id)
+    // A read that was asked for before a later one says what is no longer so.
+    if (read !== reads) return
+    campaign.value = answer
     error.value = ''
     unread.value = false
   } catch (e) {
+    if (read !== reads) return
     error.value = (e as Error).message
   }
   if (left) return
-  // Read again until it is known what became of the approval, and offer none.
+  // Read again until it is known what became of the request, and offer no approval.
   if (unread.value) {
     preview.value = undefined
     timer = setTimeout(load, pollMillis)
@@ -120,7 +131,7 @@ async function readPreview() {
 
 // change sends a request that changes the campaign and reads what is stored,
 // whether it was taken, refused or its answer lost.
-async function change(request: () => Promise<void>, approval = false) {
+async function change(request: () => Promise<void>, action?: Action) {
   if (sending.value) return
   sending.value = true
   failure.value = undefined
@@ -130,8 +141,8 @@ async function change(request: () => Promise<void>, approval = false) {
   } catch (e) {
     failed = e as ApiError
   }
-  const lasting = approval || failed?.refused
-  if (lasting) failure.value = failed
+  const lasting = action || failed?.refused
+  if (failed && lasting) failure.value = { error: failed, action }
   await load()
   if (failed && !lasting) error.value = failed.message
   sending.value = false
@@ -163,7 +174,18 @@ const approve = () =>
     } finally {
       unread.value = true
     }
-  }, true)
+  }, 'approval')
+
+const stop = () =>
+  change(async () => {
+    try {
+      const progress = await stopCampaign(id)
+      // True at once, also if the read that follows is lost.
+      campaign.value = { ...campaign.value!, progress }
+    } finally {
+      unread.value = true
+    }
+  }, 'stop')
 
 onUnmounted(() => {
   left = true
@@ -213,6 +235,7 @@ void load()
         @produce="produce"
         @choose="choose"
         @approve="approve"
+        @stop="stop"
       />
     </template>
   </template>

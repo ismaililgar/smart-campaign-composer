@@ -113,6 +113,9 @@ export interface Progress {
   skipped: number
   uncertain: number
   completed: boolean
+  // Left out while there is no stop.
+  cancelled?: number
+  stopped?: boolean
 }
 
 export interface Campaign extends CampaignSummary {
@@ -200,4 +203,12 @@ export async function approveCampaign(
 ): Promise<void> {
   const url = campaignURL(id, 'approval')
   await request('Kampanya onaylanamadı.', url, send('POST', { version, list, repeats }))
+}
+
+// stopCampaign stops the sending for good and answers where the messages stand.
+export async function stopCampaign(id: string): Promise<Progress> {
+  const general = 'Gönderim durdurulamadı.'
+  const body = await request<Partial<Progress>>(general, campaignURL(id, 'stop'), { method: 'POST' })
+  if (typeof body.completed !== 'boolean') throw new ApiError(general)
+  return body as Progress
 }

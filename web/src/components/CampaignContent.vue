@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Campaign, Channels, Preview } from '../api'
 
 const props = defineProps<{ campaign: Campaign; preview?: Preview; sending: boolean }>()
-const emit = defineEmits<{ produce: []; choose: [channels: Channels]; approve: [] }>()
+const emit = defineEmits<{
+  produce: []
+  choose: [channels: Channels]
+  approve: []
+  stop: []
+}>()
 
 const content = computed(() => props.campaign.content!)
 const running = computed(() => content.value.state === 'running')
@@ -45,17 +50,50 @@ const approveText = computed(() => {
   return `Onayla: ${counts.join(', ')}`
 })
 
+const waiting = computed(() => {
+  const p = props.campaign.progress
+  return p ? p.queued + p.sending : 0
+})
+
+// Stopping cannot be taken back, so it is asked first.
+const stoppable = computed(() => {
+  const p = props.campaign.progress
+  return !!p && !p.completed && !p.stopped
+})
+const asking = ref(false)
+const stopButton = ref<HTMLButtonElement>()
+const noButton = ref<HTMLButtonElement>()
+watch(stoppable, (now) => {
+  if (!now) asking.value = false
+})
+async function ask(open: boolean) {
+  asking.value = open
+  await nextTick()
+  const button = open ? noButton : stopButton
+  button.value?.focus()
+}
+function confirmStop() {
+  asking.value = false
+  emit('stop')
+}
+
 // Where the messages stand. A state nobody is in is left out, but for those sent.
 const progress = computed(() => {
   const p = props.campaign.progress
   if (!p) return ''
-  const waiting = p.queued + p.sending
   const parts = [`${number(p.sent)} gönderildi`]
-  if (waiting) parts.push(`${number(waiting)} bekliyor`)
+  // Of a stopped campaign it can take minutes to learn what became of a message.
+  if (waiting.value) {
+    const n = number(waiting.value)
+    parts.push(p.stopped ? `${n} mesajın sonucu bekleniyor` : `${n} bekliyor`)
+  }
   if (p.failed) parts.push(`${number(p.failed)} gönderilemedi`)
   if (p.skipped) parts.push(`${number(p.skipped)} izin olmadığı için atlandı`)
   if (p.uncertain) parts.push(`${number(p.uncertain)} belirsiz (ulaşıp ulaşmadığı bilinmiyor)`)
-  return `${p.completed ? 'Gönderim tamamlandı' : 'Gönderim sürüyor'}: ${parts.join(', ')}.`
+  if (p.cancelled) parts.push(`${number(p.cancelled)} iptal edildi`)
+  let state = p.stopped ? 'Gönderim durduruluyor' : 'Gönderim sürüyor'
+  if (p.completed) state = p.cancelled ? 'Gönderim durduruldu' : 'Gönderim tamamlandı'
+  return `${state}: ${parts.join(', ')}.`
 })
 
 const time = (at: string) =>
@@ -98,6 +136,36 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
       kuyruğa alındı.
     </p>
     <p v-if="progress" data-test="progress">{{ progress }}</p>
+    <template v-if="stoppable">
+      <div
+        v-if="asking"
+        role="group"
+        aria-labelledby="stop-question"
+        class="warning"
+        data-test="stop-question"
+      >
+        <p id="stop-question">
+          Gönderim durdurulsun mu? Bekleyen {{ number(waiting) }} mesaj var; en çok bu kadarı iptal
+          edilir, şu anda yolda olanlar yine de ulaşabilir. Gönderilmiş mesajlar geri alınamaz ve
+          durdurulan gönderim yeniden başlatılamaz.
+        </p>
+        <button type="button" data-test="stop-yes" :disabled="sending" @click="confirmStop">
+          Evet, durdur
+        </button>
+        <button ref="noButton" type="button" data-test="stop-no" @click="ask(false)">Vazgeç</button>
+      </div>
+      <p v-else>
+        <button
+          ref="stopButton"
+          type="button"
+          data-test="stop"
+          :disabled="sending"
+          @click="ask(true)"
+        >
+          Gönderimi durdur
+        </button>
+      </p>
+    </template>
   </div>
   <p v-else>
     <label>
