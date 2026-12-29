@@ -6,7 +6,7 @@
 
 **Status:** in-progress
 
-**Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
+**Estimate:** 2.5 h, 40 min of them the user. **Actual:** 1 h 5 min (counted by the hook)
 
 **Must have (user, 2026-12-28):** the plainest form of the content streamed to the screen, which the case names (`docs/case.md:202`). What touches the output of the LLM or the text of a brief is critical and is worked on as in 04; the rest is done in one session.
 
@@ -130,7 +130,7 @@ Run in a copy outside the repository before the scope (2026-12-29).
 
 `red`: the main session saw the test fail on an assertion at its `test:` commit. `planted`: it passes from the start and fails with that fault put into the code. Files without a folder of `internal/` in front are of the page (`*.test.ts`) or `cmd/api`.
 
-`make test` passes at `a5ba0ce` (273 tests of the page, all Go packages, the chaos test with its fixed seed). The mutation list: 765 faults, 764 caught in the whole run; the last one ran out of time because a new test waited without an end. With a limit in that test the list of its package, `internal/httpapi`, was run again: 43 of 43. Only that test file had changed. The tests of the `Red-Test` commits were run in copies by the main session: 26 failed, one passes from the start (`TestALengthCountsLettersAndEmoji`). Blind check: 17 tests, one failed and was right.
+`make test` passes at `a5ba0ce` (273 tests of the page, all Go packages, the chaos test with its fixed seed). The mutation list: 765 faults, 764 caught in the whole run; the last one ran out of time because a new test waited without an end. With a limit in that test the list of its package, `internal/httpapi`, was run again: 43 of 43. Only that test file had changed. The tests of the `Red-Test` commits were run in copies by the main session: 26 failed, one passes from the start (`TestALengthCountsLettersAndEmoji`). Blind check: 19 tests, one failed and was right.
 
 **Not covered**
 
