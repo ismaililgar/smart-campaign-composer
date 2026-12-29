@@ -531,6 +531,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
 - **Added in 06 (2026-12-29):** `github.com/anthropics/anthropic-sdk-go/v2` v2.26.0, the official SDK (Anthropic; released 2026-12-21, Apache-2.0, 18 indirect modules, `govulncheck`: no findings). Streaming, retries and the types of the API by hand would be more work and easier to get wrong.
+- **`go.opentelemetry.io/otel` raised by hand in 20 (2026-12-29):** v1.33.0, which this SDK asks for, has GO-2026-6975 (much memory for a crafted `baggage` header). `govulncheck` says that our code does not call it, so `make audit` passed. v1.47.0 (2026-10-02) fixes it and brings two more indirect modules (`otel/log`, `xxhash`). **User steered:** asked for attention to the finding although it is not called.
 
 ## Images stay official; attention goes to the packages
 
