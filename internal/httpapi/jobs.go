@@ -106,7 +106,7 @@ func (c *Campaigns) compose(ctx context.Context, campaign db.Campaign) (result c
 			err = fmt.Errorf("panic while preparing")
 		}
 	}()
-	return composer.Compose(ctx, c.model.Client, campaign.Brief, calendar.Today(time.Now()),
+	return composer.Compose(ctx, c.recording(campaign.ID, db.ForSegment, campaign.Attempt), campaign.Brief, calendar.Today(time.Now()),
 		answersOf(campaign.Rounds)...)
 }
 

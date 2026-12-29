@@ -48,12 +48,12 @@ func chooseModel(s settings) httpapi.LLM {
 	if s.llmKey != "" {
 		client := claude.New(claude.Config{Key: s.llmKey, Model: s.llmModel, BaseURL: s.llmBaseURL})
 		log.Printf("the model %s answers", client.Model())
-		return httpapi.LLM{Client: client}
+		return httpapi.LLM{Client: client, Name: client.Model()}
 	}
 	log.Print("the mock LLM answers")
 	// With this pause the mock takes 1 to 2 seconds for a text, so that the
 	// marketer sees it being written, as with a real model.
-	return httpapi.LLM{Client: mockllm.Paced(25 * time.Millisecond), Mock: true, Examples: mockllm.Examples}
+	return httpapi.LLM{Client: mockllm.Paced(25 * time.Millisecond), Name: "mock", Mock: true, Examples: mockllm.Examples}
 }
 
 // serve is run with the settings read and the model chosen.
@@ -64,6 +64,7 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 	}
 	defer pool.Close()
 	store := db.NewStore(pool)
+	store.Model = model.Name
 	campaigns := httpapi.NewCampaigns(store, model)
 	// Deferred after the pool: the attempts end while it is still open.
 	defer campaigns.Stop()

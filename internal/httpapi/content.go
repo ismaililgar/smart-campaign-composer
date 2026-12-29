@@ -226,7 +226,8 @@ func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign, show f
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Stream(ctx, c.model.Client, campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
+	return composer.Stream(ctx, c.recording(campaign.ID, db.ForContent, campaign.ContentAttempt),
+		campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {

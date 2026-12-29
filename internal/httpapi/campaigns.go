@@ -39,11 +39,13 @@ type CampaignStore interface {
 	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
 	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
 	Stop(ctx context.Context, campaign int64) (db.Progress, error)
+	RecordCall(ctx context.Context, c db.Call) error
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
 type LLM struct {
 	Client   llm.Client
+	Name     string // of the model, for the records
 	Mock     bool
 	Examples []string // briefs it is known to understand
 	AtOnce   int      // pieces of work that may call it at once; 0: 5
