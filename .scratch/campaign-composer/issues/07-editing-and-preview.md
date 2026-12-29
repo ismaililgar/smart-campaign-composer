@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Content and approval)
 
-**Status:** in-progress
+**Status:** done
 
 **Estimate:** 2.5 h, 40 min of them the user. **Actual:** 1 h 29 min (counted by the hook)
 
@@ -238,3 +238,15 @@ By hand, in Chrome with the mock and briefs that are not among the examples, in 
 - **User found a limit missing (2026-12-29):** the AI had presented 268 MB to one reader for an answer of 200,000 letters as harmless. The user answered that this makes no sense when a text that may be stored has at most 4,000 letters, asked to limit the production too, and to set a limit of tokens for the real LLM in 06, which the documents did not have. Only what was shown had been limited; the LLM wrote on and would have been paid for. Now the call ends at the first text above 4,000 letters: 3.2 MB instead of 268 MB, 0.65 s instead of 34 s in the same test.
 - **Test changes approved:** `b1b5679` (two tests of 12 measured differently, S5), `afb769d` (seven keys).
 - **A subagent called `TestABadRequestForContentOrChannelsChangesNothing` wrong** after one failure in three runs. Not seen again: 60 times on the code before this ticket and 60 on the new one, each also with one processor. It stays as it is; if it fails again, its reading of the race with `Stop` is the first thing to look at.
+- **Approved by the user (2026-12-29)**, with one addition for after Wednesday: outputs of the eval with Sonnet 5.6 and with Haiku (06).
+
+## Handoff
+
+- **Next:** 13 with 19 in one session, then 06, then 20, each with a clean context. The handoff of 13 starts with what is left of this order.
+- **For 13:** `internal/httpapi/stream.go` has an SSE that works: a write limit for a reader that stands still, `EndStreams` through `RegisterOnShutdown`. Without both, the end of `api` waits for 5 s. `followTexts` in `web/src/api.ts` closes on every error; the page opens the stream again with its next read.
+- **For 19:** the content is produced by itself after the segment, so the live text is there for 1 to 2 s only. The button of a save stays closed until its answer; a script that clicks earlier does nothing. jsdom has no `EventSource`; the page tests bring their own.
+- **For 06:** pieces go to `Request.Piece`, the limit is `Request.MaxTokens`. An answer that is too long ends the context of the call; its error is then expected and no failure of Claude. A stopped answer does not go back as `Assistant`.
+- **Pinned rows:** `GET /approval` has seven keys. A code added to `onlyWarns` in `internal/httpapi/content.go` lets typed texts through with a warning.
+- **Mutation list:** it runs only the tests of the package of the changed file, so a function needs a test in its own package. A test that reads a stream needs a limit of time, or its fault ends as `TIMED OUT`.
+- **Methods that worked:** a run of only the new faults before the whole list (10 min); the blind check, which found the card numbers in other digits.
+- **To avoid:** calling a large number harmless in the report without asking whether it makes sense: 268 MB was a missing limit.
