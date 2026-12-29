@@ -47,7 +47,7 @@ Added by the user at the approval of 07 (2026-12-29).
 
 - Done and committed on `ticket/06`: B1-B9 and B13, with the page. New since the last handover: `llm_calls` (013), `segment_by` and `content_by` (014), `internal/httpapi/record.go`, `failures.go`, `differences.go`, `DifferenceList.vue`.
 - `make test` is NOT green as a whole. Everything but `internal/provider` passed: web 303, all other Go packages, and the browser test (4, run by itself, because `make test` stops before it).
-- `internal/provider`, which this ticket does not touch, failed in 2 of 2 runs of `make test`, once with nothing else running: `TestAMessageWhoseAnswerWasLostCountsForTheLimit` (both) and `TestTheSecondOfTheProcessIsAWholeOne` (one). The tests came too late for the window of a second (3.7 s, 1.9 s, 1.002 s), so the answers of the provider were right. The packages run side by side and that is enough load; alone the package passed, the first test 5 of 5. Not tried: whether `main` has it too, or the longer tests of this ticket add to it. A fix changes the tests, so the user decides.
+- `internal/provider`, which this ticket does not touch, failed in 2 of 2 runs of `make test`, once with nothing else running: `TestAMessageWhoseAnswerWasLostCountsForTheLimit` (both) and `TestTheSecondOfTheProcessIsAWholeOne` (one). The tests came too late for the window of a second (3.7 s, 1.9 s, 1.002 s), so the answers of the provider were right. The packages run side by side and that is enough load; alone the package passed, the first test 5 of 5. Not tried: whether `main` has it too, or the longer tests of this ticket add to it. The user approved the fix (2026-12-29), see "Approved changes of tests" below; it is not written yet.
 - Fault lists run: `internal/claude` 18 of 18 (3 were missed at first, `pins_test.go` closed them), `internal/composer` 71 of 71. NOT run: `internal/httpapi`, `internal/db`, the whole list; `make audit`.
 - Time: 126 minutes since 16:24, waiting for the user included; 130% of the estimate is 195 minutes.
 - No request went to the real API. Before the first paid one the user sees the cost and is asked: $2 for a run, $5 in this ticket, $15 in all. The key is in `.env`: it is never printed, and no test gets it.
@@ -56,6 +56,18 @@ Added by the user at the approval of 07 (2026-12-29).
 - Existing tests got added lines, no expectation changed: the lists of columns and rights in `content_test.go`, `unstored_test.go`, `role_test.go`, `worker_role_test.go`. `made_by_test.go:71` has a space at its end that `gofmt` would cut.
 - For the look at the records: while an answer is cut off, `output_tokens` is what the API had named until then, so the real cost may be higher. A record that fails is only logged. With a slow database a record takes at most 2 s of the attempt.
 - For the README: the limit of 5 is one of the process and bounds the pace, not the total (that is the spending limit in the Anthropic Console); a proxy in the environment (`HTTPS_PROXY`) is used; how to read `llm_calls`; the names of who made a segment and a text; the warnings of B13 and what they do not see.
+
+### Approved changes of tests
+
+Approved by the user on 2026-12-29, not written yet. Each is a commit of its own with `Test-Change-Approved`.
+
+| # | Test | Was | Becomes | Why |
+|---|---|---|---|---|
+| 1 | `internal/provider/window_test.go:274` | After 99 and one whose answer was lost, anything but 429 fails, however late | Anything but 429 within 1 s still fails at once. A 200 after 1 s is no measurement: again on a clean database, at most 5 times. If none is in time the test fails, it is not skipped | After 1 s a 200 is right; it was asked after 3.7 s and 1.9 s |
+| 2 | `internal/provider/window_test.go:341` | An answer after 1 s fails with "asked too late to tell" | Asked again in the same way, at most 5 times; an answer in time that is not 429 still fails at once | The margin is 40 ms; the answer came after 1.002 s |
+| 3 | `internal/httpapi/made_by_test.go:71` | A space at the end of the line | Removed | `gofmt` |
+
+The expected 429 and the limit of 100 stay. To show with 1 and 2: with the limit broken on purpose both tests fail; then `make test` as a whole, alone.
 
 ## Prototypes
 
@@ -182,3 +194,4 @@ All approved by the user on 2026-12-29.
 - **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
 - **2026-12-29, limit of 5:** Three older tests need 48 and 20 pieces of work at the same time. The AI proposed lowering them to 5; the user wanted to think the limit and its price through. The AI then proposed to keep the 5 with a refusal and to make the limit a setting (`LLM.AtOnce`), so that what the tests expect stays. The user agreed on condition that a real test proves the 5, called 429 right, and asked that the marketer sees a warning that fits the situation.
 - **2026-12-29, handover:** The AI had gone on without looking at its context. The user asked whether to stay in the session, said the AI can check this itself and that a handover is possible. Measured: 214,000 tokens, after one automatic summary at 373,000. Handed over after B7.
+- **2026-12-29, tests of the provider:** The AI asked for the change of two tests in a sentence. The user asked for a table of what was, what will be and why; the AI gave it and the user approved all three changes.
