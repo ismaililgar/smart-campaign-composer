@@ -353,7 +353,7 @@ func (c *Campaigns) setChannels(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	_, err := c.store.SetChannels(ctx, n, body.Version, content.Channels{SMS: *body.SMS, Email: *body.Email})
 	if err != nil {
-		refused(w, err, "Kanallar kaydedilemedi.")
+		refused(w, err, "Kanalların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.")
 		return
 	}
 	// Read again: the answer is the campaign as the page shows it.

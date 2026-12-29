@@ -13,7 +13,7 @@ func (c *Campaigns) stop(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	progress, err := c.store.Stop(ctx, n)
 	if err != nil {
-		refused(w, err, "Gönderim durdurulamadı.")
+		refused(w, err, "Gönderimin durup durmadığı bilinmiyor; kampanyanın durumuna bakın.")
 		return
 	}
 	writeJSON(w, http.StatusOK, progressView(progress))
