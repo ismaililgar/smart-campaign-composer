@@ -41,6 +41,7 @@ var listedClaude = []mutant{
 	{"requests that store their work are not counted", placesFile, "p.starting+p.running < p.limit", "p.running < p.limit"},
 	{"a place is not given back by the work", placesFile, "func() { defer free(); j.run() }", "func() { _ = free; j.run() }"},
 	{"a place is not given back without work", placesFile, "\t\t\tc.places.count(-1, 0)\n", ""},
+	{"the first text runs outside the place of its segment", jobsFile, "\t\tc.firstContent(campaign)", "\t\tc.background(func() { c.firstContent(campaign) }, func() {})"},
 	{"a place is not given back at the end of the process", placesFile, "func() { defer free(); j.cut() }", "func() { _ = free; j.run() }"},
 
 	// The records.
