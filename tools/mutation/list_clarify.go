@@ -79,7 +79,7 @@ var listedClarify = []mutant{
 	{"a hidden character hides a card", maskFile, "if unicode.Is(unicode.Cf, r) {", "if unicode.Is(unicode.Cf, r) && false {"},
 	{"a card in wide digits is stored", maskFile, "if r >= '０' && r <= '９' {", "if false {"},
 	{"only the first secret is masked", maskFile, "for _, s := range secrets(text) {", "for _, s := range secrets(text)[:min(1, len(secrets(text)))] {"},
-	{"a link is taken for a key", maskFile, "(?:^|[^\\p{L}\\p{N}])(sk-", "()(sk-"},
+	{"a link is taken for a key", maskFile, "`(?:^|[^\\p{L}\\p{N}])(sk-", "`(sk-"},
 	{"a card with dots is stored", maskFile, `(?:(?:[\s\p{Zs}\p{Pd}./_]+|[^\p{L}\p{N}]{1,3})[0-9]+)*`, `(?:[\s\p{Zs}\p{Pd}]+[0-9]+)*`},
 	{"501 characters", answersFile, "maxAnswer = 500", "maxAnswer = 501"},
 	{"an answer that shows nothing", answersFile, "case !visible.Any(text):", "case visible.Any(text) && false:"},
