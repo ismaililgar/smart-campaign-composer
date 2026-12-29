@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"campaign-composer/internal/content"
 	"campaign-composer/internal/visible"
 )
 
@@ -54,6 +55,10 @@ func unfit(s string, limit int) string {
 		return "shows nothing; write it in visible characters"
 	case utf8.RuneCountInString(s) > limit:
 		return fmt.Sprintf("is too long: at most %d characters", limit)
+	case content.HasLink(s):
+		return "holds a link or an address, which is not allowed"
+	case asksSecret(s):
+		return "names a password, key, code, card or identity number, which may never be asked for"
 	}
 	return ""
 }
