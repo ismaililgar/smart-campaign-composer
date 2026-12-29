@@ -34,7 +34,7 @@ var listedMock = []mutant{
 	{"never ordered beside an exact sum is no contradiction", mockRead, `(operator == "gte" || operator == "eq") &&`, `operator == "gte" &&`},
 	{"never ordered beside an upper limit is a contradiction", mockRead, `return operator == "gt" ||`, `return operator != "" ||`},
 
-	{"an answer about other people gives the period", mockAnswers, `if re := done[field]; re != nil && c.values["operator"] == "in_last_days" {`, `for _, re := range done {`},
+	{"an answer about other people gives the period", mockAnswers, `if re := done[field]; re != nil &&`, `if re := done["purchased"]; field != "" &&`},
 	{"an answer about those who did gives the period of those who did not", mockAnswers, `re != nil && c.values["operator"] == "in_last_days" {`, `re != nil {`},
 	{"every new year is a greeting", mockWords, "`yeni yil (?:kutlama|mesaj|tebrig|indirim|kampanya|hediye)(?:i|si)|", "`yeni yil|"},
 	{"a close tone changes nothing", mockWrite, "near = closeTone.MatchString(tone)", "near = false && closeTone.MatchString(tone)"},
