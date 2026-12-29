@@ -303,17 +303,26 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var campaign db.Campaign
 	var err error
-	if !c.inPlace(ctx, func() *job {
+	noPlace := c.inPlace(ctx, func() *job {
 		if campaign, err = c.store.ClaimContent(ctx, n, body.Version); err != nil {
 			return nil
 		}
 		return &job{run: func() { c.produce(campaign) }, cut: func() { c.endContent(campaign) }}
-	}) {
-		// Without a place, a request that would start nothing still hears why.
-		if err = c.store.CheckContent(ctx, n, body.Version); err == nil {
-			writeError(w, http.StatusTooManyRequests, busyContent)
+	})
+	// Without a place, a request that would start nothing still hears why.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() error {
+			if err := c.store.CheckContent(ctx, n, body.Version); err != nil {
+				return err
+			}
+			return errFull
+		}); !ok {
 			return
 		}
+	}
+	if errors.Is(err, errFull) {
+		writeError(w, http.StatusTooManyRequests, busyContent)
+		return
 	}
 	if err != nil {
 		refused(w, err, "İçerik yeniden üretilemedi.")

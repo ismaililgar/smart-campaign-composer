@@ -241,7 +241,7 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 	var campaign db.Campaign
 	var created bool
 	var err error
-	taken := c.inPlace(ctx, func() *job {
+	noPlace := c.inPlace(ctx, func() *job {
 		campaign, created, err = c.store.CreateCampaignOnce(ctx, brief, key)
 		if err != nil || !created {
 			return nil
@@ -249,12 +249,17 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 		return c.preparation(campaign)
 	})
 	// Without a place, a brief that is stored already still gets its answer.
-	if !taken {
-		err = errFull
-		if key != "" {
-			if campaign, err = c.store.CampaignOfKey(ctx, brief, key); errors.Is(err, db.ErrNoCampaign) {
-				err = errFull
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() (err error) {
+			if key == "" {
+				return errFull
 			}
+			if campaign, err = c.store.CampaignOfKey(ctx, brief, key); errors.Is(err, db.ErrNoCampaign) {
+				return errFull
+			}
+			return err
+		}); !ok {
+			return
 		}
 	}
 	switch {
@@ -323,15 +328,21 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var campaign db.Campaign
 	var err error
-	if !c.inPlace(ctx, func() *job {
+	noPlace := c.inPlace(ctx, func() *job {
 		if campaign, err = c.store.ClaimAttempt(ctx, n); err != nil {
 			return nil
 		}
 		return c.preparation(campaign)
-	}) {
-		// Without a place, a request that would start nothing still hears why.
-		if err = c.store.CheckAttempt(ctx, n); err == nil {
-			err = errFull
+	})
+	// Without a place, a request that would start nothing still hears why.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() error {
+			if err := c.store.CheckAttempt(ctx, n); err != nil {
+				return err
+			}
+			return errFull
+		}); !ok {
+			return
 		}
 	}
 	switch {

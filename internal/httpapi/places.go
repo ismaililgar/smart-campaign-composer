@@ -5,6 +5,8 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log"
+	"net/http"
 	"sync"
 
 	"campaign-composer/internal/db"
@@ -21,6 +23,8 @@ const (
 	busyAnswers = busy + "Cevaplarınız kaydedilmedi ama burada duruyor; biraz sonra yeniden gönderin."
 	busyRetry   = busy + "Bu kampanya için yeni bir deneme başlamadı; biraz sonra yeniden deneyin."
 	busyContent = busy + "Yeni metin üretilmedi, kampanya olduğu gibi duruyor; biraz sonra yeniden deneyin."
+
+	unavailable = "Şu anda geçici bir sorun var; biraz sonra yeniden deneyin."
 )
 
 // errFull: the request would start work and no place is free.
@@ -44,9 +48,9 @@ func newPlaces(limit int) *places {
 	return &places{limit: limit, changed: make(chan struct{})}
 }
 
-// take takes a place for a request. It is false if as many pieces of work run as may,
-// or if ctx ends while it is not yet known.
-func (p *places) take(ctx context.Context) bool {
+// take takes a place for a request. It is errFull if as many pieces of work run as
+// may, and the error of ctx if it ends while that is not yet known.
+func (p *places) take(ctx context.Context) error {
 	for {
 		p.mu.Lock()
 		full, free, changed := p.running >= p.limit, p.starting+p.running < p.limit, p.changed
@@ -56,14 +60,14 @@ func (p *places) take(ctx context.Context) bool {
 		p.mu.Unlock()
 		switch {
 		case free:
-			return true
+			return nil
 		case full:
-			return false
+			return errFull
 		}
 		select {
 		case <-changed:
 		case <-ctx.Done():
-			return false
+			return ctx.Err()
 		}
 	}
 }
@@ -89,12 +93,12 @@ func (c *Campaigns) preparation(campaign db.Campaign) *job {
 }
 
 // inPlace takes a place and calls start, which stores the work and returns it, or
-// nil if there is nothing to run. It is false, without calling start, if no place
-// is free. The place is given back when the job ends, or here if there is none,
-// also when start panics.
-func (c *Campaigns) inPlace(ctx context.Context, start func() *job) bool {
-	if !c.places.take(ctx) {
-		return false
+// nil if there is nothing to run. Without a place it gives the error of take and
+// does not call start. The place is given back when the job ends, or here if
+// there is none, also when start panics.
+func (c *Campaigns) inPlace(ctx context.Context, start func() *job) error {
+	if err := c.places.take(ctx); err != nil {
+		return err
 	}
 	var j *job
 	defer func() {
@@ -107,5 +111,37 @@ func (c *Campaigns) inPlace(ctx context.Context, start func() *job) bool {
 		c.background(func() { defer free(); j.run() }, func() { defer free(); j.cut() })
 	}()
 	j = start()
-	return true
+	return nil
+}
+
+// unplaced is what a request ends with that got no place, for the reason noPlace.
+// check reads what became of it, errFull if it would start work; it is called only
+// if the places are full. If that or the reason is a failure, the answer is written
+// here and ok is false: a failure is not "many campaigns".
+func unplaced(w http.ResponseWriter, noPlace error, check func() error) (err error, ok bool) {
+	if err = noPlace; errors.Is(err, errFull) {
+		if err = check(); isAnswer(err) {
+			return err, true
+		}
+	}
+	log.Print(err)
+	writeError(w, http.StatusServiceUnavailable, unavailable)
+	return err, false
+}
+
+// isAnswer reports whether err says something about the request, rather than that
+// it could not be handled.
+func isAnswer(err error) bool {
+	for reason := range refusals {
+		if errors.Is(err, reason) {
+			return true
+		}
+	}
+	for _, reason := range []error{errFull, db.ErrNoCampaign, db.ErrNotRetryable, db.ErrKeyReused,
+		db.ErrBadAnswers, db.ErrNoQuestion, db.ErrOtherAnswers} {
+		if errors.Is(err, reason) {
+			return true
+		}
+	}
+	return err == nil
 }

@@ -179,7 +179,7 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 	var campaign db.Campaign
 	var started bool
 	var err error
-	taken := c.inPlace(ctx, func() *job {
+	noPlace := c.inPlace(ctx, func() *job {
 		campaign, started, err = c.store.AnswerQuestions(ctx, n, round, answers)
 		if err != nil || !started {
 			return nil
@@ -187,10 +187,15 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 		return c.preparation(campaign)
 	})
 	// Without a place, answers that are stored already still get their answer.
-	if !taken {
-		var open bool
-		if campaign, open, err = c.store.CheckAnswers(ctx, n, round, answers); err == nil && open {
-			err = errFull
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() (err error) {
+			var open bool
+			if campaign, open, err = c.store.CheckAnswers(ctx, n, round, answers); err == nil && open {
+				return errFull
+			}
+			return err
+		}); !ok {
+			return
 		}
 	}
 	switch {
