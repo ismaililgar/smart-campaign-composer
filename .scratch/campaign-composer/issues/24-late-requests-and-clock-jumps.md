@@ -13,7 +13,19 @@
 
 ## State
 
-2026-12-30: scope, design, test changes 1-21 and the question before a stop (row 25) approved, **Done, with planted faults:** rows 1-3, 13, 18 (provider) and 7, 8, 19 (the clock itself, moved by worker and api). No wait is measured by it yet and the worker still asks instead of cancelling. **Next:** rows 4-6 and 22-24 (the worker cancels); then 9-12 with change 19 (the waits by `steady_now()`), 14-17 (late places), 21 and 25 (page), 20 (chaos); then `make test`, the mutation list, blind check. Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`, and with changes 15 and 21 `/private/tmp/claude-501/s/575133640702/scratchpad/try21w`; both can be gone after a reboot.
+2026-12-30, 02:20. Scope, design, test changes 1-21 and the question before a stop (row 25) approved.
+
+**Done:** rows 1-3, 13, 18 (provider: cancel, repeats, the clock of the machine) and 7, 8, 19 (`steady_now()`, `KeepTime`, moved by worker and api). Planted faults: clock 18 of 18; provider 94 of 96, then a test for one, and one taken off the list because it changes nothing (a cancel without the lock of its key: the primary key makes it wait, 8 rounds without a difference). Run by the main session: `internal/provider` and `cmd/mock-provider` with the race detector, the new tests of `internal/db` without it. Reported by the author of the clock only: `internal/db`, `internal/sending`, `internal/httpapi`, `cmd/api`, `cmd/worker`, `internal/chaos` pass with the race detector. **Not run:** `make test` on the branch.
+
+**Not yet:** no wait is measured by the steady clock, and the worker still asks (`GET`) instead of cancelling.
+
+**Next, in this order:**
+1. Rows 4-6 and 22-24, the worker cancels, with test changes 1-7, 17, 18. For the briefs: a cancel answered "cancelled" keeps the outcome `no_record` in `attempts`, so that no other test changes; a 410 with `{"state":"cancelled"}` to a message ends it as "skipped" (only a withdrawal can be undone, so only then a message is sent after a cancel) and is not asked about again, any other 410 stays "failed"; after a cancel that may have left, no message is sent, also if the permission is back; 404, 405, 501 or an odd 200 to a cancel is no answer.
+2. Rows 9-12, the waits by `steady_now()`, with changes 8 and 19 and `apply_stop()` of migration 009. First the hole under "Comments": sending and the attempts of the LLM wait until the clock has started.
+3. Rows 14-17 (late places; changes 9, 10, 20), 21 and 25 (page; 13, 14, 16), 20 (chaos; 15, 21).
+4. `make test`, the mutation list, blind check, report.
+
+Rows 14 (later than 60 s, message still open), 16, 22, 24 and 25 were not tried in the prototype. How it went: a test author and a code author (Sonnet) each in a copy outside the repository, the main session sees the tests fail, commits, reads the diff and plants faults. `ticket/20` is not merged and takes `main` in after this ticket. For looking things up only, gone after a reboot: the prototype `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`; with changes 15 and 21 `/private/tmp/claude-501/s/575133640702/scratchpad/try21w`; `gotest.sh <copy> <go test arguments>` beside it runs the tests of a copy with a PostgreSQL of its own.
 
 ## Prototypes
 
