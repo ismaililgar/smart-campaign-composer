@@ -361,20 +361,25 @@ func TestAfter100LostAnswersTheChannelIsShutForASecond(t *testing.T) {
 // Row 8. With the clock of the database set forward only the process's own
 // second holds, and it is a whole one.
 func TestTheSecondOfTheProcessIsAWholeOne(t *testing.T) {
-	pool := database(t)
-	base := clocked(t, pool, running)
+	for try := 1; try <= attempts; try++ {
+		pool := database(t)
+		base := clocked(t, pool, running)
 
-	start := time.Now() // before any of the 100 is committed
-	if got := burst(t, []string{base}, of("sms", "a", 100)); got[200] != 100 {
-		t.Fatalf("100 before: %v", got)
+		start := time.Now() // before any of the 100 is committed
+		if got := burst(t, []string{base}, of("sms", "a", 100)); got[200] != 100 {
+			t.Fatalf("100 before: %v", got)
+		}
+		run(t, pool, "UPDATE clock SET ahead = '2 seconds'")
+		time.Sleep(time.Until(start.Add(960 * time.Millisecond)))
+		a := send(t, base, sms("early"))
+		if took := time.Since(start); took >= time.Second {
+			t.Logf("try %d: asked too late to tell: %v", try, took)
+			continue
+		}
+		if a.status != http.StatusTooManyRequests {
+			t.Errorf("less than 1 s after the first of 100: %+v, want 429", a)
+		}
+		return
 	}
-	run(t, pool, "UPDATE clock SET ahead = '2 seconds'")
-	time.Sleep(time.Until(start.Add(960 * time.Millisecond)))
-	a := send(t, base, sms("early"))
-	if took := time.Since(start); took >= time.Second {
-		t.Fatalf("asked too late to tell: %v", took)
-	}
-	if a.status != http.StatusTooManyRequests {
-		t.Errorf("less than 1 s after the first of 100: %+v, want 429", a)
-	}
+	t.Fatalf("asked too late to tell, %d times", attempts)
 }
