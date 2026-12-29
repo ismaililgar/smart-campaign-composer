@@ -52,6 +52,15 @@ RUN go build -trimpath -o /out/api ./cmd/api
 RUN go build -trimpath -o /out/mock-provider ./cmd/mock-provider
 RUN go build -trimpath -o /out/worker ./cmd/worker
 
+# Apart from go-build: the images of the app do not wait for it.
+FROM go-deps AS eval-build
+RUN go build -trimpath -o /out/eval ./cmd/eval
+
+FROM alpine:3.25.1 AS eval
+COPY --from=eval-build /out/eval /app/eval
+USER nobody
+ENTRYPOINT ["/app/eval"]
+
 FROM alpine:3.25.1 AS mock-provider
 COPY --from=go-build /out/mock-provider /app/mock-provider
 USER nobody

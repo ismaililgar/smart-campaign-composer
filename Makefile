@@ -44,6 +44,19 @@ test-mutation:
 		-v "$(CURDIR)/tools/mutation/caught.tsv:/caught.tsv" -e MUTATION_CAUGHT=/caught.tsv \
 		go-mutation $(PKG)
 
+EVAL_COMPOSE := docker compose -p campaign-composer-eval -f compose.eval.yaml
+
+.PHONY: eval
+# Measures the segments, behavior and texts of 25 briefs; the report goes to
+# eval/results. With a key in .env it calls Claude and costs money: it shows the
+# cost and sends nothing unless SPEND=yes. MOCK=1 takes the mock in spite of a key.
+eval:
+	@trap '$(EVAL_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
+	trap 'exit 130' INT TERM; \
+	mkdir -p eval/results && $(EVAL_COMPOSE) build && \
+	SPEND=$(SPEND) MOCK=$(MOCK) $(EVAL_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR)/eval/results:/results" eval
+
 AUDIT_COMPOSE := docker compose -p campaign-composer-audit -f compose.test.yaml --profile audit
 
 .PHONY: audit
