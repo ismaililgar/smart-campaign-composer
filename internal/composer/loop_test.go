@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"go/build"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -42,15 +43,16 @@ func respond(calls ...llm.ToolCall) llm.Response { return llm.Response{Calls: ca
 const (
 	validInput = `{"everyone":false,"items":[{"id":"g","parent":null,"connective":"and"},` +
 		`{"id":"c1","parent":"g","field":"city","operator":"in","cities":["İzmir"]}]}`
-	invalidInput = `{"everyone":false,"items":[{"id":"g","parent":null,"connective":"and"},` +
+	questionInput = `{"questions":[{"kind":"meaning","phrase":"İzmir","options":["Birinci","İkinci"]}]}`
+	invalidInput  = `{"everyone":false,"items":[{"id":"g","parent":null,"connective":"and"},` +
 		`{"id":"c9","parent":"g","field":"city","operator":"in","cities":["Londra"]}]}`
 )
 
 var (
 	valid    = respond(call("v", composer.ProposeSegment, validInput))
 	invalid  = respond(call("i", composer.ProposeSegment, invalidInput))
-	question = respond(call("q", composer.AskClarification, `{"question":"Hangisi?"}`))
-	refusal  = respond(call("u", composer.ReportUnsupported, `{"reason":"Cinsiyet desteklenmiyor."}`))
+	question = respond(call("q", composer.AskClarification, questionInput))
+	refusal  = respond(call("u", composer.ReportUnsupported, `{"phrase":"İzmir"}`))
 )
 
 func compose(t *testing.T, client llm.Client, brief string) (composer.Result, error) {
@@ -150,15 +152,17 @@ func TestCallsThatAreNotRun(t *testing.T) {
 	for name, calls := range map[string][]llm.ToolCall{
 		"two proposals": {call("a", composer.ProposeSegment, validInput), call("b", composer.ProposeSegment, validInput)},
 		"a proposal and a question": {call("a", composer.ProposeSegment, validInput),
-			call("b", composer.AskClarification, `{"question":"?"}`)},
+			call("b", composer.AskClarification, questionInput)},
 		"a sending tool":            {call("a", "send_campaign", `{}`)},
 		"a campaign tool":           {call("a", "create_campaign", validInput)},
 		"an unreadable proposal":    {call("a", composer.ProposeSegment, `{"everyone":`)},
-		"an unreadable question":    {call("a", composer.AskClarification, `{"question":5}`)},
-		"an empty question":         {call("a", composer.AskClarification, `{"question":" "}`)},
-		"a question with more":      {call("a", composer.AskClarification, `{"question":"?","send":true}`)},
+		"an unreadable question":    {call("a", composer.AskClarification, `{"questions":5}`)},
+		"no question":               {call("a", composer.AskClarification, `{"questions":[]}`)},
+		"a question with more":      {call("a", composer.AskClarification, strings.Replace(questionInput, `]}]}`, `]}],"send":true}`, 1))},
+		"the old question":          {call("a", composer.AskClarification, `{"question":"Hangisi?"}`)},
 		"an unreadable unsupported": {call("a", composer.ReportUnsupported, `no`)},
-		"an empty reason":           {call("a", composer.ReportUnsupported, `{}`)},
+		"no phrase":                 {call("a", composer.ReportUnsupported, `{}`)},
+		"the old reason":            {call("a", composer.ReportUnsupported, `{"reason":"Cinsiyet desteklenmiyor."}`)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := &script{responses: []llm.Response{respond(calls...), refusal}}
@@ -191,13 +195,16 @@ func TestAQuestionOrAReasonEndsTheLoop(t *testing.T) {
 		response llm.Response
 		kind     composer.Kind
 		text     string
+		asked    []composer.Asked
 	}{
-		{question, composer.Question, "Hangisi?"},
-		{refusal, composer.Unsupported, "Cinsiyet desteklenmiyor."},
+		{question, composer.Question, "", []composer.Asked{
+			{Kind: composer.AskMeaning, Phrase: "İzmir", Options: []string{"Birinci", "İkinci"}}}},
+		{refusal, composer.Unsupported, "“İzmir” desteklenmiyor.", nil},
 	} {
 		client := &script{responses: []llm.Response{invalid, c.response, valid}}
 		result, err := compose(t, client, "İzmir")
-		if err != nil || result.Kind != c.kind || result.Text != c.text || len(client.requests) != 2 {
+		if err != nil || result.Kind != c.kind || result.Text != c.text ||
+			!reflect.DeepEqual(result.Questions, c.asked) || len(client.requests) != 2 {
 			t.Errorf("got %+v, %v after %d calls; want %s %q", result, err, len(client.requests), c.kind, c.text)
 		}
 		if _, ok := result.Rule.Root(); ok {
