@@ -150,3 +150,11 @@ func TestALinkWrittenAroundIsRefusedInAnOption(t *testing.T) {
 	taken(t, brief, composer.AskClarification,
 		asks(t, one("gönder", "Satış noktasından alanlar", "Nokta atışı (yalnız yeniler)")))
 }
+
+// From the blind check: macOS writes ü as u and a mark.
+func TestAPhraseKeepsTheMarksOfItsLetters(t *testing.T) {
+	const brief = "bugu\u0308n alis\u0327veris\u0327 yapanlar"
+	notQuoted(t, brief, "bugu")
+	notQuoted(t, brief, "alis")
+	quoted(t, brief, "bugu\u0308n")
+}
