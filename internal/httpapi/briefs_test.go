@@ -25,22 +25,18 @@ func TestAConditionWithoutATimeIsNotStoredAsARule(t *testing.T) {
 		"sipariş veren", "sipariş vermeyen", "sepetine ürün ekleyip alışveriş yapmayan",
 		"sepetine ürün ekleyen ve alışveriş yapmayan", "sepetine ürün ekleyen ama alışveriş yapmayan",
 	} {
-		// "Did not shop" after a cart with a time is what the mock may ask about.
-		mayAsk := written == "alışveriş yapmayan" || written == "sipariş vermeyen"
-		for _, c := range []struct {
-			brief  string
-			mayAsk bool
-		}{
-			{written + " müşterilere indirim gönder", false},
-			{"İstanbul'daki " + written + " müşterilere indirim gönder", false},
-			{cart + " ve " + written + " müşterilere indirim gönder", mayAsk},
-			{written + " ve " + cart + " müşterilere indirim gönder", false},
+		for _, brief := range []string{
+			written + " müşterilere indirim gönder",
+			"İstanbul'daki " + written + " müşterilere indirim gönder",
+			cart + " ve " + written + " müşterilere indirim gönder",
+			written + " ve " + cart + " müşterilere indirim gönder",
 		} {
-			got := s.settled(t, s.post(t, c.brief))
-			question := c.mayAsk && got.State == "question" &&
-				got.Message == "Alışveriş yapmayan ile hangisini kastediyorsunuz?"
+			// A missing time may be asked for; it is never filled in.
+			got := s.settled(t, s.post(t, brief))
+			open := s.view(t, got.ID).Questions
+			question := got.State == "question" && got.Message == "" && open != nil && open.Round == 1
 			if got.Conditions != nil || !(question || got.State == "not_recognized") {
-				t.Errorf("%q: %s %q %+v, want no rule", c.brief, got.State, got.Message, got.Conditions)
+				t.Errorf("%q: %s %q %+v, want no rule", brief, got.State, got.Message, got.Conditions)
 			}
 		}
 	}

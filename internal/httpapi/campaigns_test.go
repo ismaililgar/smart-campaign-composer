@@ -143,9 +143,9 @@ func TestEveryOutcomeOfAPreparation(t *testing.T) {
 	}{
 		"a rule": {mockllm.New(), "Herkese indirim gönder", "ready", "Hazır", "", false, true},
 		"a question": {mockllm.New(), caseBrief, "question", "Soru var",
-			"Alışveriş yapmayan ile hangisini kastediyorsunuz?", true, false},
-		"unsupported": {calls(composer.ReportUnsupported, `{"reason":"Cinsiyet desteklenmiyor."}`), "kadınlar",
-			"unsupported", "Desteklenmiyor", "Cinsiyet desteklenmiyor.", true, false},
+			"", false, false},
+		"unsupported": {calls(composer.ReportUnsupported, `{"phrase":"kadınlar"}`), "kadınlar",
+			"unsupported", "Desteklenmiyor", "“kadınlar” desteklenmiyor.", true, false},
 		"not recognized": {mockllm.New(), "merhaba", "not_recognized", "Anlaşılamadı",
 			"Mock LLM bu brief'i anlayamadı.", true, false},
 		"an error": {client(func(context.Context, llm.Request) (llm.Response, error) {
@@ -161,6 +161,13 @@ func TestEveryOutcomeOfAPreparation(t *testing.T) {
 			if got.ID != id || got.Brief != c.brief || got.State != c.state || got.StateText != c.text ||
 				got.Message != c.message || got.CanRetry != c.canRetry || (got.Conditions != nil) != c.showsConditions {
 				t.Errorf("got %+v", got)
+			}
+			if c.state == "question" {
+				q := s.view(t, id).Questions
+				want := []string{"“alışveriş yapmayan” ile hangisini kastediyorsunuz?"}
+				if q == nil || q.Round != 1 || !reflect.DeepEqual(q.texts(), want) || len(q.Items[0].Options) != 2 {
+					t.Errorf("questions %+v", q)
+				}
 			}
 			if c.showsConditions && got.Conditions.Text != "Herkes" {
 				t.Errorf("conditions %+v", got.Conditions)
@@ -225,7 +232,7 @@ func TestEveryEndpointInEveryState(t *testing.T) {
 		retry                      int
 	}{
 		{"preparing", "-1", "", "", "interrupted", "Yarıda kaldı", "Hazırlık yarıda kaldı.", 202},
-		{"question", "1", "", "Hangisi?", "question", "Soru var", "Hangisi?", 202},
+		{"question", "1", "", "Hangisi?", "question", "Soru var", "", 202},
 		{"unsupported", "1", "", "Desteklenmiyor: yaş.", "unsupported", "Desteklenmiyor", "Desteklenmiyor: yaş.", 202},
 		{"not_recognized", "1", "", "", "not_recognized", "Anlaşılamadı", "Mock LLM bu brief'i anlayamadı.", 202},
 		{"failed", "1", "", "", "failed", "Hazırlanamadı", "Segment hazırlanamadı.", 202},

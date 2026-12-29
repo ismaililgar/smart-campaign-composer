@@ -2,15 +2,14 @@ package mockllm_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"campaign-composer/internal/composer"
 	"campaign-composer/internal/content"
-	"campaign-composer/internal/llm"
 	"campaign-composer/internal/mockllm"
 	"campaign-composer/internal/person"
 )
@@ -57,7 +56,13 @@ func longest(sms string) int {
 
 // Row 17.
 func TestTheMockWritesTheContentOfEveryExample(t *testing.T) {
-	discounts := map[string]string{mockllm.Examples[0]: "30", mockllm.Examples[1]: "20", mockllm.Examples[2]: "15"}
+	discounts := map[string]string{}
+	percent := regexp.MustCompile(`(?:%|yüzde )([0-9]+)`)
+	for _, example := range mockllm.Examples {
+		if found := percent.FindStringSubmatch(example); found != nil {
+			discounts[example] = found[1]
+		}
+	}
 	discounts["Herkese %45 indirim gönder"] = "45"
 	discounts["Van'da yaşayanlara yüzde 5 indirim gönder"] = "5"
 	discounts["Herkese indirim gönder"] = ""
@@ -98,7 +103,9 @@ func TestTheSMSOfTheMockFitsTheLongestPerson(t *testing.T) {
 		brief := "Herkese " + strings.Repeat("A", length-2) + "25 koduyla %100 indirim gönder"
 		// A code longer than 12 characters need not be recognized; one that is
 		// must fit.
-		if _, err := compose(brief); length > 12 && errors.Is(err, llm.ErrNotRecognized) {
+		// It may be asked about instead.
+		if result, _ := compose(brief); length > 12 && result.Kind != composer.Rule {
+			noRule(t, brief)
 			continue
 		}
 		recognized(t, brief)
@@ -149,15 +156,10 @@ func TestTheMockTakesOverTheCodesOfABrief(t *testing.T) {
 func TestALinkOrCodeDoesNotHideAnUnsupportedCondition(t *testing.T) {
 	for _, piece := range []string{"https://shop.com", "shop.com", "BAHAR25 koduyla", "kod: BAHAR25"} {
 		recognized(t, "Herkese indirim gönder "+piece)
-		for _, brief := range []string{
-			"25 yaşından büyük müşterilere indirim gönder " + piece,
-			"Kadın müşterilere indirim gönder " + piece,
-			"İzmir'de yaşayan evli müşterilere indirim gönder " + piece,
-		} {
-			if result, err := compose(brief); !errors.Is(err, llm.ErrNotRecognized) {
-				t.Errorf("%q: %q %v, want it not recognized", brief, result.Kind, err)
-			}
-		}
+		unsupported(t, "25 yaşından büyük müşterilere indirim gönder "+piece, "yaşından")
+		unsupported(t, "Kadın müşterilere indirim gönder "+piece, "Kadın")
+		// An unknown word may be asked about.
+		noRule(t, "İzmir'de yaşayan evli müşterilere indirim gönder "+piece)
 	}
 }
 
