@@ -269,27 +269,49 @@ func loseAnswer(t *testing.T, pool *pgxpool.Pool, p *losing, base string, n int,
 	return a.status == http.StatusServiceUnavailable && len(records(t, pool)) == before+1
 }
 
+// attempts is how often a test asks again when the machine was too slow to ask
+// within the second it is about. Such an answer says nothing about the limit.
+const attempts = 5
+
 // Row 8. A message whose answer from the database was lost may have been
 // delivered, so it counts.
 func TestAMessageWhoseAnswerWasLostCountsForTheLimit(t *testing.T) {
 	cases := 0
 	for n := 1; n <= 2; n++ {
-		pool := database(t)
-		ownClock(t, pool)
-		p, base := loses(t, pool)
-		start := time.Now()
-		if got := burst(t, []string{base}, of("sms", "a", 99)); got[200] != 99 {
-			t.Fatalf("99 before: %v", got)
+		stored, inTime := false, false
+		for try := 1; try <= attempts && !inTime; try++ {
+			pool := database(t)
+			ownClock(t, pool)
+			p, base := loses(t, pool)
+			start := time.Now()
+			if got := burst(t, []string{base}, of("sms", "a", 99)); got[200] != 99 {
+				t.Fatalf("99 before: %v", got)
+			}
+			if !loseAnswer(t, pool, p, base, n, sms("lost")) {
+				if !stored {
+					break // this write stores nothing
+				}
+				continue
+			}
+			stored = true
+			run(t, pool, "UPDATE clock SET ahead = '2 seconds'")
+			p.arm(0)
+			a := send(t, base, sms("next"))
+			took := time.Since(start)
+			if a.status == http.StatusOK && took >= time.Second {
+				t.Logf("write %d, try %d: asked too late to tell: %v", n, try, took)
+				continue
+			}
+			inTime = true
+			if a.status != http.StatusTooManyRequests {
+				t.Errorf("write %d: after 99 and one lost: %+v after %v, want 429", n, a, took)
+			}
 		}
-		if !loseAnswer(t, pool, p, base, n, sms("lost")) {
-			continue
-		}
-		cases++
-		run(t, pool, "UPDATE clock SET ahead = '2 seconds'")
-		p.arm(0)
-		a := send(t, base, sms("next"))
-		if took := time.Since(start); a.status != http.StatusTooManyRequests {
-			t.Errorf("write %d: after 99 and one lost: %+v after %v, want 429", n, a, took)
+		if stored {
+			cases++
+			if !inTime {
+				t.Errorf("write %d: asked too late to tell, %d times", n, attempts)
+			}
 		}
 	}
 	if cases == 0 {
