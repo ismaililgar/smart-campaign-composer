@@ -32,6 +32,11 @@ const (
 	// message is due. The margin over LeaseTime is for a clock set back by a
 	// little just after a take: without it that take would be free at once.
 	leaseAhead = LeaseTime + 500*time.Millisecond
+
+	// MaxWait is the longest wait between two tries of a message, and waitAhead
+	// for a waiting message what leaseAhead is for a leased one.
+	MaxWait   = 5 * time.Minute
+	waitAhead = MaxWait + 500*time.Millisecond
 )
 
 // MessageState is where a message stands.
@@ -46,9 +51,10 @@ type Leased struct {
 
 // Result is what an attempt ends with.
 type Result struct {
-	State           MessageState  // "": not final, the lease stays
+	State           MessageState  // "": not final
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
+	Wait            time.Duration // not final: until the next try; 0: due at once
 }
 
 // Queue hands out the messages.
@@ -67,12 +73,27 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 		WITH due AS (
 			SELECT id FROM messages m
 			WHERE channel = $1 AND state IN ('queued', 'sending')
-				AND (next_at IS NULL OR next_at <= now() OR next_at > clock_timestamp() + $4::interval)
+				AND (next_at IS NULL OR next_at <= now()
+					OR next_at > clock_timestamp() + $4::interval AND NOT waiting
+					OR next_at > clock_timestamp() + $5::interval
+					-- After a send that failed for the moment there is no next one
+					-- if the campaign is stopped. Read here, because the result
+					-- and the stop can commit at once and neither sees the other.
+					-- The waits before a question stay.
+					OR waiting
+						AND EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id)
+						AND EXISTS (SELECT FROM attempts a WHERE a.message_id = m.id AND a.number = m.attempt
+							AND a.outcome IN ('unknown', 'unavailable')))
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
+				-- Nothing of a channel that waits. A wait that began ahead of the
+				-- clock is left to Slot, which starts it again.
+				AND NOT EXISTS (SELECT FROM send_slots s WHERE s.channel = $1
+					AND s.blocked_until > clock_timestamp() AND s.blocked_at <= clock_timestamp())
 			ORDER BY id LIMIT $2
 			FOR UPDATE SKIP LOCKED
 		), taken AS (
-			UPDATE messages m SET state = 'sending', attempt = attempt + 1, next_at = clock_timestamp() + $3::interval
+			UPDATE messages m SET state = 'sending', attempt = attempt + 1, waiting = false,
+				next_at = clock_timestamp() + $3::interval
 			FROM due WHERE m.id = due.id
 			RETURNING m.*
 		), recorded AS (
@@ -82,7 +103,7 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 		SELECT t.id, t.attempt, c.send_key || ':' || t.person_id || ':' || t.channel,
 			t.channel, t.address, t.subject, t.body
 		FROM taken t JOIN campaigns c ON c.id = t.campaign_id
-		ORDER BY t.id`, channel, limit, LeaseTime, leaseAhead)
+		ORDER BY t.id`, channel, limit, LeaseTime, leaseAhead, waitAhead)
 	if err != nil {
 		return nil, fmt.Errorf("take %s messages: %w", channel, err)
 	}
@@ -111,7 +132,9 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 			FOR UPDATE
 		), held AS (
 			UPDATE messages m SET state = coalesce(nullif($3, ''), state),
-				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END
+				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END,
+				waiting = $7::interval > '0',
+				next_at = CASE WHEN $3 = '' THEN clock_timestamp() + $7::interval ELSE m.next_at END
 			FROM open
 			WHERE m.id = open.message_id AND m.attempt = open.number
 				AND m.state = 'sending' AND m.next_at > clock_timestamp()
@@ -120,7 +143,7 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 		UPDATE attempts a SET sent_at = clock_timestamp() - $6::interval, ended_at = clock_timestamp(),
 			outcome = $4, reason = $5
 		FROM held WHERE a.message_id = held.id AND a.number = held.attempt`,
-		m.ID, m.Attempt, string(r.State), r.Outcome, r.Reason, sentAgo)
+		m.ID, m.Attempt, string(r.State), r.Outcome, r.Reason, sentAgo, r.Wait)
 	if err != nil {
 		return false, fmt.Errorf("finish message %d: %w", m.ID, err)
 	}

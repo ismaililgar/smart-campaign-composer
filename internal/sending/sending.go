@@ -1,8 +1,9 @@
 // Package sending takes the queued messages and gives them to the provider.
 //
 // For each message, in the loop of its channel: a free place among the requests,
-// a slot, the wait for it, the check of lease and permission, the request, the
-// result. No transaction is open while the provider answers.
+// a slot, the wait for it, the check of lease, permission and earlier attempts,
+// the request, the result. The request is the message, or the question whether
+// it arrived. No transaction is open while the provider answers.
 //
 // A slot holds one of the places all workers share. It is given back with the
 // answer. The place of a request without one is freed beside the loops, once the
@@ -33,6 +34,9 @@ const (
 	settle     = 1100 * time.Millisecond // after its answer: what was on the way has arrived
 	fewCut     = 4                       // connections of a channel cut between two looks; 1% of the requests is 1 or 2
 
+	firstWait   = 2 * time.Second   // after the first send that failed for the moment
+	longestBase = 200 * time.Second // of the growing wait, before the random part
+
 	// After a stop, what is held has to end before compose kills, 20 s after it.
 	// No request begins later than beginGrace, and one waits db.RequestTime at
 	// most, so results are written until finishGrace. 7 + 10 + 1 = 18 leaves 2 s
@@ -51,7 +55,8 @@ type Sender struct {
 	queue    *db.Queue
 	url      string // of the messages
 	readyURL string
-	client   *http.Client
+	client   *http.Client // of the messages
+	asking   *http.Client // of the questions
 	cut      cutPlaces
 }
 
@@ -105,7 +110,7 @@ func New(q *db.Queue, providerURL string, o Options) *Sender {
 		o.Timeout = db.RequestTime
 	}
 	base := strings.TrimRight(providerURL, "/")
-	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout)}
+	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), asking: newAskingClient(o.Timeout)}
 }
 
 // Run sends until ctx ends. Then it takes nothing new, finishes what it holds
@@ -187,23 +192,31 @@ func (s *Sender) runChannel(ctx context.Context, ends ends, channel string) {
 func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *sync.WaitGroup, free func()) {
 	for time.Now().Before(until) && ends.begin.Err() == nil {
 		slot, ok := s.waitForSlot(ends.begin, m.Channel)
+		if slot.Blocked {
+			// Back unsent: a lease that ran out without a result would look as if
+			// the message may have arrived.
+			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "the channel waits"}, time.Time{}, until)
+			break
+		}
 		if !ok {
 			continue
 		}
 		call, cancel := dbCall(ends.begin)
-		verdict, err := s.queue.Check(call, m)
+		decision, err := s.queue.Check(call, m)
 		cancel()
+		verdict := decision.Verdict
+		checked := time.Now()
 		if err != nil {
 			log.Print(err)
 			s.giveBack(ends.finish, m.Channel, slot)
 			time.Sleep(pause)
 			continue
 		}
-		if verdict != db.MaySend {
+		if verdict != db.MaySend && verdict != db.Ask {
 			s.giveBack(ends.finish, m.Channel, slot)
 		}
 		switch verdict {
-		case db.MaySend:
+		case db.MaySend, db.Ask:
 			onTime := make(chan bool, 1) // buffered: the answer does not hold up the request
 			requests.Go(func() {
 				// The last comparison, in the goroutine of the request: nothing
@@ -214,7 +227,11 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				}
 				onTime <- true
 				sentAt := time.Now()
-				result, left := s.post(m)
+				request, after := s.post, afterSend
+				if verdict == db.Ask {
+					request, after = s.ask, afterQuestion
+				}
+				result, left := request(m)
 				switch left {
 				case over:
 					s.giveBack(ends.finish, m.Channel, slot)
@@ -222,8 +239,21 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 					s.cut.add(m.Channel, slot)
 				case timedOut: // held until it is lost
 				}
+				defer free()
+				if result.Outcome == "rate_limited" {
+					// The channel waits, the message does not. The wait is written
+					// first: until then the message stays held, and nobody takes it
+					// while the channel does not wait yet.
+					wait := result.Wait
+					result.Wait = 0
+					if !s.persist(ends.finish, until, func(call context.Context) error {
+						return s.queue.Block(call, m.Channel, wait)
+					}) {
+						return
+					}
+				}
+				result = after(result, decision, time.Since(checked))
 				s.finish(ends.finish, m, result, sentAt, until)
-				free()
 			})
 			if !<-onTime {
 				s.giveBack(ends.finish, m.Channel, slot)
@@ -233,9 +263,13 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 		case db.NotPermitted:
 			s.finish(ends.finish, m, db.Result{State: "skipped", Outcome: "no_permission", Reason: "no permission"},
 				time.Time{}, until)
-		case db.Unsure:
-			s.finish(ends.finish, m, db.Result{State: "uncertain", Outcome: "no_permission",
-				Reason: "no permission; an earlier attempt may have arrived"}, time.Time{}, until)
+		case db.AskLater:
+			// Nothing is sent, so this attempt does not count as one that may have
+			// arrived.
+			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "asked about later", Wait: decision.Wait},
+				time.Time{}, until)
+		case db.Close:
+			s.finish(ends.finish, m, decision.Final, time.Time{}, until)
 		case db.LeaseOver: // no longer ours: nothing to write
 		}
 		break
@@ -253,6 +287,7 @@ func (s *Sender) waitForSlot(begin context.Context, channel string) (db.Slot, bo
 	case err != nil:
 		log.Print(err)
 		time.Sleep(pause)
+	case slot.Blocked: // nothing to wait for: what is held goes back at once
 	case !slot.Given:
 		time.Sleep(max(slot.Wait, minWait))
 	default:
@@ -335,27 +370,35 @@ func sleep(ctx context.Context, d time.Duration) bool {
 	return ctx.Err() == nil
 }
 
-// finish writes the result of the attempt, again and again while the database
-// fails, the lease lasts and ctx has not ended. A write that did arrive is not written twice: the
-// queue refuses the second.
+// finish writes the result of the attempt. A write that did arrive is not
+// written twice: the queue refuses the second.
 func (s *Sender) finish(ctx context.Context, m db.Leased, r db.Result, sentAt, until time.Time) {
-	for {
+	s.persist(ctx, until, func(call context.Context) error {
 		if !sentAt.IsZero() {
 			r.SentAgo = time.Since(sentAt)
 		}
-		call, cancel := dbCall(ctx)
 		_, err := s.queue.Finish(call, m, r)
+		return err
+	})
+}
+
+// persist calls write, again and again while the database fails, the lease lasts
+// and ctx has not ended, and says whether it was written.
+func (s *Sender) persist(ctx context.Context, until time.Time, write func(context.Context) error) bool {
+	for {
+		call, cancel := dbCall(ctx)
+		err := write(call)
 		cancel()
 		if err == nil {
-			return
+			return true
 		}
 		log.Print(err)
 		if !time.Now().Before(until) {
-			return
+			return false
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-time.After(pause):
 		}
 	}

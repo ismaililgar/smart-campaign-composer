@@ -52,6 +52,8 @@ type Campaign struct {
 type Progress struct {
 	Queued, Sending, Sent, Failed, Skipped, Uncertain int
 	Completed                                         bool // every message is final
+	Cancelled                                         int
+	Stopped                                           bool
 }
 
 // Outcome is what an attempt ends with.
@@ -68,6 +70,8 @@ var (
 	ErrNotRetryable = errors.New("no new attempt for this campaign")
 	// ErrKeyReused: the key of a request belongs to a campaign of another brief.
 	ErrKeyReused = errors.New("the key belongs to another brief")
+	// ErrNotApproved: only an approved campaign can be stopped.
+	ErrNotApproved = errors.New("the campaign is not approved")
 	// ErrAttemptOver: the attempt has ended, so its result is not taken.
 	ErrAttemptOver = errors.New("the attempt is over")
 )
@@ -141,7 +145,9 @@ const progressOfCampaign = `LATERAL (SELECT
 		count(*) FILTER (WHERE m.state = 'sent') AS sent,
 		count(*) FILTER (WHERE m.state = 'failed') AS failed,
 		count(*) FILTER (WHERE m.state = 'skipped') AS skipped,
-		count(*) FILTER (WHERE m.state = 'uncertain') AS uncertain
+		count(*) FILTER (WHERE m.state = 'uncertain') AS uncertain,
+		count(*) FILTER (WHERE m.state = 'cancelled') AS cancelled,
+		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id) AS stopped
 	FROM messages m WHERE m.campaign_id = campaigns.id) AS progress`
 
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the
@@ -151,7 +157,7 @@ func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	var p Progress
 	c, err := scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+`, rule, progress.*
 		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id),
-		&rule, &p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain)
+		&rule, &p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain, &p.Cancelled, &p.Stopped)
 	if c.Receipt != nil {
 		// An approval has at least one message.
 		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending == 0

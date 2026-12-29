@@ -14,6 +14,7 @@ import (
 // workerRights is every table of the schema with what the worker may do with it.
 var workerRights = map[string][]string{
 	"attempts":          {"INSERT", "SELECT", "UPDATE"},
+	"campaign_stops":    {"SELECT"},
 	"campaigns":         {"SELECT"},
 	"cart_additions":    nil,
 	"messages":          {"SELECT", "UPDATE"},
@@ -72,7 +73,7 @@ func TestTheWorkerHasOnlyTheRightsOfSending(t *testing.T) {
 		WHERE r.rolname = 'campaign_worker' AND a.attrelid = 'messages'::regclass AND a.attnum > 0
 			AND NOT a.attisdropped AND has_column_privilege(r.oid, a.attrelid, a.attnum, 'UPDATE')
 		ORDER BY 1`, []any{&column}, func() { changes = append(changes, column) })
-	if want := []string{"attempt", "next_at", "reason", "state"}; !slices.Equal(changes, want) {
+	if want := []string{"attempt", "next_at", "reason", "state", "waiting"}; !slices.Equal(changes, want) {
 		t.Errorf("the worker may change %v of a message, want %v", changes, want)
 	}
 

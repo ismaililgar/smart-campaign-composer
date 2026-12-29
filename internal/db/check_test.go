@@ -17,8 +17,8 @@ func check(t *testing.T, q *db.Queue, m db.Leased, want db.Verdict, when string)
 	if err != nil {
 		t.Fatalf("%s: check: %v", when, err)
 	}
-	if got != want {
-		t.Errorf("%s: %q, want %q", when, got, want)
+	if got.Verdict != want {
+		t.Errorf("%s: %q, want %q", when, got.Verdict, want)
 	}
 }
 
@@ -84,21 +84,22 @@ func TestCheckReadsThePermissionOfTheChannelNow(t *testing.T) {
 }
 
 // Row 17: whether an earlier attempt may have arrived. "" is one without an
-// outcome.
+// outcome. If one may have, the provider is asked: not before 10 s after the
+// last request left. After a refusal it is asked also with permission.
 func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		earlier []string
 		want    db.Verdict
 	}{
-		"no outcome":               {[]string{""}, db.Unsure},
-		"accepted":                 {[]string{"accepted"}, db.Unsure},
-		"refused":                  {[]string{"refused"}, db.Unsure},
-		"unknown":                  {[]string{"unknown"}, db.Unsure},
+		"no outcome":               {[]string{""}, db.Ask},
+		"accepted":                 {[]string{"accepted"}, db.Ask},
+		"refused":                  {[]string{"refused"}, db.Ask},
+		"unknown":                  {[]string{"unknown"}, db.Ask},
 		"rate limited":             {[]string{"rate_limited"}, db.NotPermitted},
 		"no permission":            {[]string{"no_permission"}, db.NotPermitted},
-		"only the first may have":  {[]string{"unknown", "rate_limited", "no_permission"}, db.Unsure},
-		"only the second may have": {[]string{"rate_limited", "", "rate_limited"}, db.Unsure},
+		"only the first may have":  {[]string{"unknown", "rate_limited", "no_permission"}, db.Ask},
+		"only the second may have": {[]string{"rate_limited", "", "rate_limited"}, db.Ask},
 		"none of several may have": {[]string{"rate_limited", "rate_limited", "no_permission"}, db.NotPermitted},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -112,16 +113,36 @@ func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
 			}
 			m := all[0]
 			for i, outcome := range c.earlier {
-				exec(t, f.pool, fmt.Sprintf(`UPDATE attempts SET outcome = nullif('%s', '')
-					WHERE message_id = %d AND number = %d`, outcome, m.ID, i+1))
+				// Its request left now; of one without an outcome no time is known.
+				exec(t, f.pool, fmt.Sprintf(`UPDATE attempts SET outcome = nullif('%[1]s', ''),
+					sent_at = CASE WHEN '%[1]s' NOT IN ('', 'no_permission') THEN leased_at END,
+					ended_at = CASE WHEN '%[1]s' <> '' THEN leased_at END
+					WHERE message_id = %[2]d AND number = %[3]d`, outcome, m.ID, i+1))
 				leaseEnds(t, f.pool, m.ID, "-1 millisecond")
 				m = takeOne(t, q)
 				if m.ID != all[0].ID || m.Attempt != i+2 {
 					t.Fatalf("took %+v", m)
 				}
 			}
+			later := func() {
+				exec(t, f.pool, fmt.Sprintf(`UPDATE attempts SET leased_at = leased_at - interval '2 minutes',
+					sent_at = sent_at - interval '2 minutes', ended_at = ended_at - interval '2 minutes'
+					WHERE message_id = %d AND number < %d`, m.ID, m.Attempt))
+			}
+			if name == "refused" {
+				check(t, q, m, db.AskLater, "with permission, just after the request")
+				later()
+				check(t, q, m, db.Ask, "with permission")
+				exec(t, f.pool, "UPDATE people SET sms_permission = false")
+				check(t, q, m, db.Ask, "without permission")
+				return
+			}
 			check(t, q, m, db.MaySend, "with permission")
 			exec(t, f.pool, "UPDATE people SET sms_permission = false")
+			if c.want == db.Ask {
+				check(t, q, m, db.AskLater, "without permission, just after the request")
+				later()
+			}
 			check(t, q, m, c.want, "without permission")
 		})
 	}
@@ -134,7 +155,7 @@ func TestCheckThatCannotReadSaysSo(t *testing.T) {
 	m := takeOne(t, q)
 	ctx, cancel := context.WithTimeout(context.Background(), -time.Second)
 	defer cancel()
-	if got, err := q.Check(ctx, m); err == nil || got == db.MaySend {
-		t.Errorf("verdict %q, error %v", got, err)
+	if got, err := q.Check(ctx, m); err == nil || got.Verdict == db.MaySend {
+		t.Errorf("verdict %q, error %v", got.Verdict, err)
 	}
 }

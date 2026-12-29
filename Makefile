@@ -12,6 +12,19 @@ test:
 
 MUTATION_COMPOSE := docker compose -p campaign-composer-mutation -f compose.test.yaml
 
+.PHONY: test-chaos
+# Runs the chaos test with many seeds: 10 new ones, SEEDS=30 for more, SEED=7 for
+# one. A seed that fails is printed with the command that runs it again; nothing
+# is repeated. `make test` runs it with one fixed seed.
+SEEDS ?= 10
+CHAOS_COMPOSE := docker compose -p campaign-composer-chaos -f compose.test.yaml
+test-chaos:
+	@trap '$(CHAOS_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
+	trap 'exit 130' INT TERM; \
+	$(CHAOS_COMPOSE) build go-test && \
+	$(CHAOS_COMPOSE) run --rm -e CHAOS_SEED=$(SEED) -e CHAOS_SEEDS=$(SEEDS) go-test \
+		go test -race -count=1 -timeout 60m -v -run '^TestLoginChaos$$' ./internal/chaos
+
 .PHONY: test-mutation
 # Plants faults in a copy of the code and fails if the tests miss one. Its own
 # project name lets it run beside `make test`. PKG=internal/provider plants only

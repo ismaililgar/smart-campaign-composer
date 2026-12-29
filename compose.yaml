@@ -54,14 +54,13 @@ services:
       # the owner if they are missing. Local development only.
       PROVIDER_DATABASE_URL: postgres://mock_provider:mock_provider@postgres:5432/mock_provider?sslmode=disable&connect_timeout=5
       PROVIDER_OWNER_DATABASE_URL: postgres://app:app@postgres:5432/campaign?sslmode=disable&connect_timeout=5
-      # How it errs, in percent. No random errors until ticket 12 brings the retries:
-      # until then a failed attempt waits for the end of its lease, and nothing ends
-      # one whose errors do not stop. PROVIDER_DELAY empty keeps the default of 2s.
-      PROVIDER_TEMPORARY_ERROR_PERCENT: ${PROVIDER_TEMPORARY_ERROR_PERCENT:-0}
-      PROVIDER_PERMANENT_ERROR_PERCENT: ${PROVIDER_PERMANENT_ERROR_PERCENT:-0}
-      PROVIDER_DELAY_PERCENT: ${PROVIDER_DELAY_PERCENT:-0}
-      PROVIDER_DROPPED_PERCENT: ${PROVIDER_DROPPED_PERCENT:-0}
-      PROVIDER_RATE_LIMIT_PERCENT: ${PROVIDER_RATE_LIMIT_PERCENT:-0}
+      # How it errs, in percent. Empty keeps the defaults of the program: 5, 1, 3, 1
+      # and 0.2, in this order, and a delay of 2s.
+      PROVIDER_TEMPORARY_ERROR_PERCENT: ${PROVIDER_TEMPORARY_ERROR_PERCENT:-}
+      PROVIDER_PERMANENT_ERROR_PERCENT: ${PROVIDER_PERMANENT_ERROR_PERCENT:-}
+      PROVIDER_DELAY_PERCENT: ${PROVIDER_DELAY_PERCENT:-}
+      PROVIDER_DROPPED_PERCENT: ${PROVIDER_DROPPED_PERCENT:-}
+      PROVIDER_RATE_LIMIT_PERCENT: ${PROVIDER_RATE_LIMIT_PERCENT:-}
       PROVIDER_DELAY: ${PROVIDER_DELAY:-}
     depends_on:
       postgres:

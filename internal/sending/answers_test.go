@@ -74,6 +74,7 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 		outcome, state string
 	}
 	unknown := func(h http.Handler) c { return c{h, "unknown", "sending"} }
+	unavailable := func(h http.Handler) c { return c{h, "unavailable", "sending"} }
 	refused := func(status int, body string) c { return c{reply(status, body), "refused", "failed"} }
 	drop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	cases := map[string]c{
@@ -91,10 +92,10 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 		"202":               unknown(reply(202, ok)),
 		"204":               unknown(reply(204, "")),
 		"301":               unknown(reply(301, ok)),
-		"401":               unknown(reply(401, ok)),
-		"404":               unknown(reply(404, "")),
-		"500":               unknown(reply(500, ok)),
-		"503":               unknown(reply(503, `{"error":"try again"}`)),
+		"401":               refused(401, ok),
+		"404":               refused(404, ""),
+		"500":               unavailable(reply(500, ok)),
+		"503":               unavailable(reply(503, `{"error":"try again"}`)),
 		"dropped before":    unknown(drop),
 		"dropped in the middle": unknown(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")
@@ -136,8 +137,20 @@ func TestWhatEachAnswerMakesOfTheMessage(t *testing.T) {
 			if c.state == "failed" && w.text("SELECT reason <> '' FROM messages") != "true" {
 				t.Error("failed without a reason")
 			}
-			if c.state == "sending" && w.text("SELECT next_at > now() + interval '40 seconds' FROM messages") != "true" {
-				t.Error("the lease did not stay")
+			switch {
+			case c.outcome == "rate_limited": // the message is due, its channel waits
+				if w.text("SELECT coalesce(next_at <= clock_timestamp(), true) FROM messages") != "true" {
+					t.Error("after a 429 the message is not due at once")
+				}
+				if w.text("SELECT blocked_until > clock_timestamp() FROM send_slots WHERE channel = 'sms'") != "true" {
+					t.Error("after a 429 the channel does not wait")
+				}
+			case c.state == "sending": // the first retry
+				if w.text(`SELECT m.next_at - a.ended_at BETWEEN interval '1.95 seconds' AND interval '3.05 seconds'
+					FROM messages m JOIN attempts a ON a.message_id = m.id`) != "true" {
+					t.Errorf("the next try is %s after the answer, want 2 to 3 s",
+						w.text("SELECT m.next_at - a.ended_at FROM messages m JOIN attempts a ON a.message_id = m.id"))
+				}
 			}
 		})
 	}

@@ -16,6 +16,7 @@ import (
 // table needs an entry here, also when the app gets no right on it.
 var appRights = map[string][]string{
 	"attempts":          nil,
+	"campaign_stops":    {"INSERT", "SELECT"},
 	"campaigns":         {"INSERT", "SELECT", "UPDATE"},
 	"cart_additions":    {"SELECT"},
 	"messages":          {"INSERT", "SELECT"},

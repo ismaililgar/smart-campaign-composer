@@ -10,8 +10,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"campaign-composer/internal/db"
@@ -117,20 +120,10 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 
 	response, err := s.client.Do(request)
 	if err != nil {
-		var network net.Error
-		if errors.As(err, &network) && network.Timeout() {
-			return unknown(m, "no answer in time"), timedOut
-		}
-		var step *net.OpError
-		if errors.As(err, &step) && step.Op == "dial" {
-			return unknown(m, "no connection"), over
-		}
-		return unknown(m, "no answer"), cut
+		reason, left := failure(err)
+		return unknown(m, reason), left
 	}
-	defer func() {
-		io.Copy(io.Discard, io.LimitReader(response.Body, maxDrain))
-		response.Body.Close()
-	}()
+	defer drain(response)
 
 	status := fmt.Sprintf("HTTP %d", response.StatusCode)
 	switch response.StatusCode {
@@ -141,13 +134,70 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 			return unknown(m, "an answer that does not say accepted"), over
 		}
 		return db.Result{State: "sent", Outcome: "accepted"}, over
-	case http.StatusBadRequest, http.StatusConflict, http.StatusUnprocessableEntity:
-		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	case http.StatusTooManyRequests:
 		log.Printf("message %d: %s", m.ID, status)
-		return db.Result{Outcome: "rate_limited", Reason: status}, over
+		// The wait is the one of the channel; see Sender.send.
+		return db.Result{Outcome: "rate_limited", Reason: status, Wait: retryAfter(response.Header)}, over
 	}
-	return unknown(m, status), over
+	// Another 4xx would be the answer the next time too.
+	if response.StatusCode >= 400 && response.StatusCode < 500 {
+		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
+	}
+	result := unknown(m, status)
+	if response.StatusCode >= 500 {
+		result.Outcome = "unavailable" // answered: it is not on its way any more
+	}
+	return result, over
+}
+
+// failure says why a request got no answer, and what is known of it.
+func failure(err error) (reason string, left trace) {
+	var network net.Error
+	if errors.As(err, &network) && network.Timeout() {
+		return "no answer in time", timedOut
+	}
+	var step *net.OpError
+	if errors.As(err, &step) && step.Op == "dial" {
+		return "no connection", over
+	}
+	return "no answer", cut
+}
+
+// drain ends an answer.
+func drain(response *http.Response) {
+	io.Copy(io.Discard, io.LimitReader(response.Body, maxDrain))
+	response.Body.Close()
+}
+
+// afterSend is what the answer to a send makes of the message, by what the
+// check before it found, that long ago.
+func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
+	switch {
+	case r.Outcome == "rate_limited": // due at once: it is the channel that waits
+	case r.Outcome == "refused" && d.MayHaveArrived:
+		// An earlier request may have arrived, so this refusal is not the end.
+		r.State, r.Wait = "", db.AskAfter
+	case r.State == "":
+		// Never past the hour: then it is due, to be closed.
+		r.Wait = max(min(growingWait(d.Tries), d.SendLeft-since), 0)
+	}
+	return r
+}
+
+// growingWait is the wait after a send or a question that failed for the
+// moment, when tries earlier ones did too: 2 s, doubled each time up to 200 s,
+// and up to half of it more at random, so that what failed together does not
+// come back together.
+func growingWait(tries int) time.Duration {
+	wait := firstWait
+	for range tries {
+		if wait >= longestBase {
+			break
+		}
+		wait *= 2
+	}
+	wait = min(wait, longestBase)
+	return min(wait+rand.N(wait/2), db.MaxWait)
 }
 
 // unknown is a result that is not final: the message may or may not have
@@ -155,4 +205,34 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 func unknown(m db.Leased, reason string) db.Result {
 	log.Printf("message %d: %s", m.ID, reason)
 	return db.Result{Outcome: "unknown", Reason: reason}
+}
+
+const (
+	defaultWait = 5 * time.Second // without a usable Retry-After
+	leastWait   = time.Second
+)
+
+// retryAfter is how long a 429 says to wait: whole seconds, or a date. A date is
+// measured against the Date of the same answer, so that the clock of the worker
+// does not matter; without one it is the clock of the worker.
+func retryAfter(header http.Header) time.Duration {
+	value := header.Get("Retry-After")
+	if value != "" && strings.Trim(value, "0123456789") == "" {
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		// Digits fail only by being too many.
+		if err != nil || seconds > int64(db.LongestWait/time.Second) {
+			return db.LongestWait
+		}
+		return max(time.Duration(seconds)*time.Second, leastWait)
+	}
+	at, err := http.ParseTime(value)
+	if err != nil {
+		return defaultWait
+	}
+	from, err := http.ParseTime(header.Get("Date"))
+	if err != nil {
+		from = time.Now()
+	}
+	// Sub stops at the longest duration, it does not overflow.
+	return max(min(at.Sub(from), db.LongestWait), leastWait)
 }

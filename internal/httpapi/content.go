@@ -35,6 +35,8 @@ type progressView struct {
 	Skipped   int  `json:"skipped"`
 	Uncertain int  `json:"uncertain"`
 	Completed bool `json:"completed"`
+	Cancelled int  `json:"cancelled,omitempty"`
+	Stopped   bool `json:"stopped,omitempty"`
 }
 
 type channelsView struct {
@@ -212,6 +214,7 @@ var refusals = map[error]string{
 	db.ErrContentRunning: "Metin şu anda hazırlanıyor.",
 	db.ErrNoChannel:      "En az bir kanal açık olmalı.",
 	db.ErrApproved:       "Kampanya onaylandı, artık değiştirilemez.",
+	db.ErrNotApproved:    "Kampanya onaylanmadı; durdurulacak bir gönderim yok.",
 	db.ErrNoText:         "Açık olan bir kanalın metni yok.",
 	db.ErrTooLong:        "Bazı alıcılar için metin sınırı aşıyor.",
 	db.ErrNobody:         "Bu kampanyayı alacak kimse yok.",
