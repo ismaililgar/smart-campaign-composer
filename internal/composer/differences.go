@@ -25,6 +25,9 @@ const (
 	CityNotInRule  DifferenceCode = "city_not_in_rule"
 	CityNotInBrief DifferenceCode = "city_not_in_brief"
 	DaysNotInBrief DifferenceCode = "days_not_in_brief"
+	// CityReversed: the brief wants the province and the rule leaves it out, or
+	// the other way round.
+	CityReversed DifferenceCode = "city_reversed"
 )
 
 // Differences compares the provinces and the days of the brief with those of the
