@@ -248,8 +248,14 @@ func TestAPlaceWithoutAnAnswerIsHeldUntilTheProviderAnswers(t *testing.T) {
 	}
 
 	provider.heard()
-	r.until("the other 20 sent", func() bool { return w.states() == "sending 10, sent 20" })
+	r.until("the other 20 sent", w.sent20)
 	provider.waited(t, d, 10)
+}
+
+// sent20 says whether at least 20 messages are sent. More can be: the first 10
+// are tried again after 2 to 3 s.
+func (w world) sent20() bool {
+	return w.text("SELECT count(*) >= 20 FROM messages WHERE state = 'sent'") == "true"
 }
 
 // Row 44: a worker that was killed holds all places.
@@ -318,7 +324,7 @@ func TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady(t *testing.T) {
 			mu.Lock()
 			ready = time.Now()
 			mu.Unlock()
-			r.until("the other 20 sent", func() bool { return w.states() == "sending 10, sent 20" })
+			r.until("the other 20 sent", w.sent20)
 			for _, a := range d.arrivals() {
 				if after := a.at.Sub(ready); a.method == "POST" && after > 0 && after < 1100*time.Millisecond {
 					t.Fatalf("a message left %s after the provider was ready, want 1.1 s or more", after)
@@ -364,7 +370,7 @@ func TestManyCutConnectionsAreLateThoughTheProviderIsReady(t *testing.T) {
 		accepted(w, r)
 	}))
 	r := w.send(d.url)
-	r.until("10 cut, 20 sent", func() bool { return w.states() == "sending 10, sent 20" })
+	r.until("10 cut, 20 sent", w.sent20)
 	// The ten can fall into two looks, of which one may see up to four.
 	if n := w.text("SELECT count(*) >= 6 FROM send_places WHERE late_until > clock_timestamp()"); n != "true" {
 		t.Errorf("fewer than 6 places count as late after 10 connections were cut at once: %s",
