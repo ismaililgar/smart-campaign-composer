@@ -15,6 +15,7 @@ import {
   saveChannels,
   saveTexts,
   stopCampaign,
+  watchSending,
   type Answer,
   type Campaign,
   type Channels,
@@ -27,8 +28,12 @@ import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 
-// How often a campaign that is being prepared or sent is read again.
+// How often a campaign that is being prepared is read again, and one that is
+// being sent if it cannot be watched.
 const pollMillis = 1000
+// A summary comes every second; after this long without one the connection
+// counts as lost: a server that stands still causes no error in the browser.
+const silentMillis = 5000
 
 const id = String(useRoute().params.id)
 const campaign = ref<Campaign>()
@@ -86,6 +91,66 @@ function follow() {
   )
 }
 
+// The sending is watched over a stream while messages wait. A browser has six
+// connections to a server for all its tabs, and each stream holds one, so a tab
+// nobody looks at has none.
+let stopWatching: (() => void) | undefined
+let silence: ReturnType<typeof setTimeout> | undefined
+// When the numbers on the screen came, and whether newer ones should have.
+const heardAt = ref(new Date())
+const cutOff = ref(false)
+const unsent = () => campaign.value?.progress?.completed === false
+
+function unwatch() {
+  stopWatching?.()
+  stopWatching = undefined
+  clearTimeout(silence)
+}
+
+function heard() {
+  heardAt.value = new Date()
+  cutOff.value = false
+}
+
+// watch says whether the campaign needs no reads: it is watched, or not shown.
+function watch(): boolean {
+  if (document.hidden) return true
+  unwatch()
+  stopWatching = watchSending(
+    id,
+    (summary) => {
+      campaign.value = { ...campaign.value!, ...summary }
+      heard()
+      expectSummary()
+    },
+    unwatch,
+    () => {
+      unwatch()
+      cutOff.value = true
+      timer = setTimeout(load, pollMillis)
+    },
+  )
+  if (stopWatching) expectSummary()
+  return !!stopWatching
+}
+
+function expectSummary() {
+  clearTimeout(silence)
+  silence = setTimeout(() => {
+    cutOff.value = true
+    watch()
+  }, silentMillis)
+}
+
+function shownOrHidden() {
+  // During a change, and while it is not known what became of one, the page reads.
+  if (!unsent() || sending.value || unread.value) return
+  clearTimeout(timer)
+  if (document.hidden) unwatch()
+  else if (!stopWatching && !watch()) void load()
+}
+document.addEventListener('visibilitychange', shownOrHidden)
+
 // States from which the marketer may start over with the same brief.
 const reusable = ['question', 'unsupported', 'not_recognized', 'rewrite', 'failed']
 
@@ -107,6 +172,7 @@ async function load() {
     campaign.value = answer
     error.value = ''
     unread.value = false
+    heard()
   } catch (e) {
     if (read !== reads) return
     error.value = (e as Error).message
@@ -130,9 +196,10 @@ async function load() {
     await readPreview()
     // The content starts right after the segment is ready, maybe not yet.
     const starting = before === 'preparing' && campaign.value.content?.state === 'none'
-    // Until every message is final, also after a read that failed.
-    const unsent = campaign.value.progress?.completed === false
-    if (!left && (starting || unsent || campaign.value.content?.state === 'running')) {
+    // Until every message is final. After a read that failed the campaign is
+    // read again first, which also tells why.
+    const watched = !left && unsent() && !error.value && watch()
+    if (!left && !watched && (starting || unsent() || campaign.value.content?.state === 'running')) {
       timer = setTimeout(load, pollMillis)
     }
   }
@@ -173,6 +240,8 @@ async function readPreview() {
 async function change(request: () => Promise<void>, action?: Action, taken = () => false) {
   if (sending.value) return
   sending.value = true
+  // What the stream still says may be older than the answer to the change.
+  unwatch()
   failure.value = undefined
   let failed: ApiError | undefined
   try {
@@ -250,6 +319,8 @@ const stop = () =>
 onUnmounted(() => {
   left = true
   stopFollowing?.()
+  unwatch()
+  document.removeEventListener('visibilitychange', shownOrHidden)
   clearTimeout(timer)
 })
 
@@ -326,6 +397,7 @@ void load()
         :preview="preview"
         :sending="sending"
         :live="live"
+        :stale-since="unsent() && (cutOff || error) ? heardAt : undefined"
         @save="save"
         @produce="produce"
         @choose="choose"

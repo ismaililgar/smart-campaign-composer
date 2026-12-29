@@ -123,6 +123,29 @@ export interface Progress {
   stopped?: boolean
 }
 
+export interface ChannelProgress {
+  queued: number
+  sending: number
+  sent: number
+  failed: number
+  skipped: number
+  uncertain: number
+  cancelled: number
+  per_second: number
+}
+
+export interface ByChannel {
+  sms: ChannelProgress
+  email: ChannelProgress
+}
+
+// Summary is all that changes while a campaign is sent.
+export interface Summary {
+  state_text: string
+  progress: Progress
+  by_channel: ByChannel
+}
+
 // The questions that wait for an answer.
 export interface Questions {
   round: number
@@ -158,6 +181,7 @@ export interface Campaign extends CampaignSummary {
   content?: Content
   approved?: Receipt
   progress?: Progress
+  by_channel?: ByChannel
 }
 
 export interface ChannelCounts {
@@ -251,6 +275,28 @@ export function followTexts(id: string, show: (texts: Texts) => void, ended: () 
   source.addEventListener('end', end)
   // The browser would connect again by itself, and go on after the end.
   source.onerror = end
+  return () => source.close()
+}
+
+// watchSending shows a summary of the sending every second, until ended is
+// called, or cut if the connection is lost, or the function it returns. Without
+// EventSource there is no stream.
+export function watchSending(
+  id: string,
+  show: (summary: Summary) => void,
+  ended: () => void,
+  cut: () => void,
+): (() => void) | undefined {
+  if (typeof EventSource === 'undefined') return undefined
+  const source = new EventSource(campaignURL(id, 'progress'))
+  const close = (then: () => void) => () => {
+    source.close()
+    then()
+  }
+  source.addEventListener('progress', (e) => show(JSON.parse((e as MessageEvent<string>).data) as Summary))
+  source.addEventListener('end', close(ended))
+  // The browser would connect again by itself, and not say so.
+  source.onerror = close(cut)
   return () => source.close()
 }
 

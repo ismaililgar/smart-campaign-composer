@@ -3,8 +3,16 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { Campaign, Channels, Preview, Texts } from '../api'
 import { counted, limits } from '../texts'
 import CampaignEditor from './CampaignEditor.vue'
+import SendingNumbers from './SendingNumbers.vue'
 
-const props = defineProps<{ campaign: Campaign; preview?: Preview; sending: boolean; live?: Texts }>()
+const props = defineProps<{
+  campaign: Campaign
+  preview?: Preview
+  sending: boolean
+  live?: Texts
+  // When the numbers of the sending came, if newer ones are missing.
+  staleSince?: Date
+}>()
 const emit = defineEmits<{
   produce: []
   save: [version: number, texts: Partial<Texts>]
@@ -155,7 +163,16 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
       <span v-if="stored.email">{{ number(campaign.approved.email) }} e-posta</span>
       kuyruğa alındı.
     </p>
+    <p v-if="staleSince" role="status" class="warning" data-test="stale">
+      Bağlantı koptu, yeniden deneniyor. Son bilgi: {{ staleSince.toLocaleTimeString('tr-TR') }}
+    </p>
     <p v-if="progress" data-test="progress">{{ progress }}</p>
+    <SendingNumbers
+      v-if="campaign.by_channel && campaign.progress"
+      :numbers="campaign.by_channel"
+      :channels="stored"
+      :completed="campaign.progress.completed"
+    />
     <template v-if="stoppable">
       <div
         v-if="asking"
