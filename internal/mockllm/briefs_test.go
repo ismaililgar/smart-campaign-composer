@@ -26,6 +26,9 @@ type seenBrief struct {
 
 var briefFiles = []string{"first.jsonl", "second.jsonl"}
 
+// The third set was written later, by someone who saw neither the mock nor the others.
+func init() { briefFiles = append(briefFiles, "third.jsonl") }
+
 func briefsOf(t *testing.T, file string) []seenBrief {
 	t.Helper()
 	f, err := os.Open("testdata/" + file)
@@ -79,6 +82,8 @@ func meant(means string) (conditions string, ok bool) {
 				op = segment.NotInLastDays
 			}
 			all = append(all, days(segment.Field(m[1]), op, inDays(m[3], m[4])))
+		} else if part == "not purchased since last cart" {
+			all = append(all, sinceCart)
 		} else if part == "purchased NEVER" {
 			all = append(all, total(segment.OrderCount, segment.Equal, 0, 0))
 		} else if m := olderThan.FindStringSubmatch(part); m != nil {
