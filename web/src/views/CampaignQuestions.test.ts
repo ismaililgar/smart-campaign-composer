@@ -155,7 +155,7 @@ describe('the questions of a campaign', () => {
       expect(fieldsets(app)[q]!.get('legend').text()).toBe(item.text)
       expect(radios(app, q).map(label)).toEqual([...item.options, expect.stringContaining('Başka bir cevap')])
       expect(typed(app, q).element.tagName).toBe('TEXTAREA')
-      expect(typed(app, q).attributes('maxlength')).toBe('500')
+      expect(typed(app, q).attributes('maxlength')).toBeUndefined() // it would cut emoji at 250
     }
     expect(app.text()).toContain('Şifre, anahtar ya da kart numarası gerekmez; yazmayın.')
     expect(app.text()).toContain('Seçenekleri LLM önerdi.')
@@ -545,5 +545,47 @@ describe('a question that comes again', () => {
     stub(asking())
     const { app } = await open()
     expect(form(app).text()).not.toContain(again)
+  })
+})
+
+// From the user, 2026-12-29: counted in characters, as the server does, and
+// never cut without a word.
+describe('the length of a typed answer', () => {
+  const count = (app: VueWrapper) => fieldsets(app)[1]!.get('[data-test="count"]').text()
+  it.each([
+    ['letters', 'ğ'],
+    ['emoji', '🎉'],
+  ])('is 500 characters of %s', async (_, character) => {
+    const { posts } = stub(asking())
+    const { app } = await open()
+    await choose(app, 0, 2)
+    const text = character.repeat(500)
+    await write(app, 1, text)
+    expect(count(app)).toBe('500 / 500 karakter')
+    expect(button(app).disabled).toBe(false)
+    await press(app)
+    expect(posts()[0]!.body).toEqual({ round: 1, answers: [{ option: 2 }, { text }] })
+  })
+
+  it('says what is too much, keeps the text and does not send it', async () => {
+    const { posts } = stub(asking())
+    const { app } = await open()
+    await choose(app, 0, 2)
+    const text = '🎉'.repeat(503)
+    await write(app, 1, text)
+    expect(count(app)).toBe('503 / 500 karakter. 3 karakter silin.')
+    expect(button(app).disabled).toBe(true)
+    await press(app)
+    expect(posts()).toHaveLength(0)
+    expect((typed(app, 1).element as HTMLTextAreaElement).value).toBe(text)
+    // An option instead of the text can be sent.
+    await choose(app, 1, 1)
+    expect(button(app).disabled).toBe(false)
+  })
+
+  it('is not shown before something is typed', async () => {
+    stub(asking())
+    const { app } = await open()
+    expect(app.find('[data-test="count"]').exists()).toBe(false)
   })
 })
