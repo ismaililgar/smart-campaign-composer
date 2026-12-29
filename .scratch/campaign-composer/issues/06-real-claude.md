@@ -43,7 +43,20 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; third session): the review is finished, README and `## Test report` are written. Nothing of the eval (B10-B12) is begun: a clean session goes on with "Left", in the order there. After 06 comes 20.
+**Next** (2026-12-29, night; fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. Next is the first paid run, after the user's word. After 06 comes 20.
+
+Fourth session:
+
+- **Texts after a failed write:** all four doors (`aff9fe9`, `b0685b0`, `2c6735a`, `4323ff4`). New: "Cevapların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın." and "Yeni metnin hazırlanmaya başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın."
+- UNTRIED: possible hole. The same fault is read, not run, in "Kampanya onaylanamadı.", "Gönderim durdurulamadı.", "Kanallar kaydedilemedi.", "Metinler kaydedilemedi." and in the texts of `web/src/api.ts` for an answer lost before the page. Not in the approved scope: a question to the user.
+- **Eval:** `internal/eval` (`people.go` 24 people, `cases.go` 25 briefs on the fixed day 2026-12-29, `measure.go`, `judge.go`, `meter.go`, `report.go`), `cmd/eval`, `compose.eval.yaml`, apart from the tests so that none gets the key. `make eval` with a key shows the cost and sends nothing; `make eval SPEND=yes` runs; `make eval MOCK=1` takes the mock. Raw answers without key or headers: `eval/results/<time>-<model>.jsonl`, beside the report `.md`; both are committed, those of the mock are not.
+- **Limits:** $2 a run, $5 for all runs in `eval/results` and the $0.08 of 04. Before each request the most it may cost has to fit; an error counts at its highest price. What the SDK sends again by itself is not seen: the Console has the real sum.
+- Three inputs of the new tests were wrong and changed with the user's approval (`953cb48`). A missing person at the limit of 30 days was found by a test and added.
+- With the mock: 7 of 25. 15 briefs are "not recognized". Finding: the mock takes "Hiç sipariş vermemiş ve toplam 1.000 TL'den fazla harcamış" for a rule and does not ask; it selects nobody.
+
+Left, in this order: the paid run; reading its texts, options and refusals by hand (right or wrong, criteria "refused or warned about" and "secret in an option"); the answers against `max_tokens` and the effort; a few answers into `internal/composer/recorded_test.go` (B10); README, `## Test report`, criteria; the whole mutation list once; presentation.
+
+Before that session:
 
 Done:
 
@@ -54,20 +67,9 @@ Done:
 - Seven faults planted between the parts: five caught. "The first text runs outside the place" was missed, because `TestTheFirstTextKeepsThePlaceOfItsSegment` asks while the old calls are still counted; `first_text_place_test.go` closes it and the fault is in the list. "The wait for a place does not end with the request" changes nothing: whoever stores holds a place for at most 5 s.
 - `## Matrix` is complete.
 
-Left:
+Decided by the user on 2026-12-29:
 
-- Decided by the user on 2026-12-29, nothing of it is written. In this order:
-  1. **The text after a failed write.** If the database fails, `api` does not know whether the write was stored, and the page must not say that it was not. The change of the tests is approved, `Test-Change-Approved` in a commit of its own:
-
-     | Test | Was | Becomes | Why |
-     |---|---|---|---|
-     | `cmd/api/lost_answer_test.go:113`, `cmd/api/lost_connection_test.go:233` | "Kampanya kaydedilemedi." | "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın." | In the first the campaign is stored |
-     | `cmd/api/lost_answer_test.go:166` | "Kampanya yeniden denenemedi." | "Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın." | The attempt is stored |
-
-     The status 500 stays. The user approved the kind of text ("bilinmiyor; listeye bakın"), the words are of the AI. "Cevaplar kaydedilemedi." and "İçerik yeniden üretilemedi." have the same fault and no test: new tests, then the same kind of text.
-  2. **B11 and B12,** first with the mock. B12 also writes the raw answers to a file without key or headers.
-  3. **B10 in a small form:** no recording client and no warning about a changed prompt. A few of those answers, above all texts, go into `internal/composer/recorded_test.go`. No request is made for it alone.
-  The run with Haiku waits ("After Wednesday"). The eval may pass the 195 minutes. Cost of a run, reckoned and not measured: 25 briefs with about 3 requests at about $0.01 are $0.75 to $1.10; it stops at $2. Sonnet 5.6 costs $2 and $10 a million tokens (documentation, 2026-12-29). The user is asked again before the first paid request.
+- B10 in a small form: no recording client and no warning about a changed prompt. No request is made for it alone. The run with Haiku waits ("After Wednesday"). The eval may pass the 195 minutes. The user is asked again before the first paid request.
 - The four questions of the review are answered by the user and done:
   1. Without a place "Tekrar dene" and "Yeniden üret" look at the campaign first and give the 404 or 409 they give otherwise (`280edb6`).
   2. The test that checked nothing is replaced (`4b8716b`).
