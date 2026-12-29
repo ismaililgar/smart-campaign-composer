@@ -278,9 +278,9 @@ export function followTexts(id: string, show: (texts: Texts) => void, ended: () 
   return () => source.close()
 }
 
-// watchSending shows a summary of the sending every second, until ended is
-// called, or cut if the connection is lost, or the function it returns. Without
-// EventSource there is no stream.
+// watchSending shows a summary of the sending every second. It calls ended after
+// the last one, or cut if the connection is lost; the caller then closes the
+// stream with the function it returned. Without EventSource there is no stream.
 export function watchSending(
   id: string,
   show: (summary: Summary) => void,
@@ -289,14 +289,10 @@ export function watchSending(
 ): (() => void) | undefined {
   if (typeof EventSource === 'undefined') return undefined
   const source = new EventSource(campaignURL(id, 'progress'))
-  const close = (then: () => void) => () => {
-    source.close()
-    then()
-  }
   source.addEventListener('progress', (e) => show(JSON.parse((e as MessageEvent<string>).data) as Summary))
-  source.addEventListener('end', close(ended))
-  // The browser would connect again by itself, and not say so.
-  source.onerror = close(cut)
+  source.addEventListener('end', ended)
+  // Unless it is closed, the browser connects again by itself and does not say so.
+  source.onerror = cut
   return () => source.close()
 }
 
