@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (Clarification, defaults and unsupported conditions), 07 (Streaming content, editing and preview), 13 (Live dashboard and metrics)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Estimate:** 1 h. **Actual:** in the time of 13.
 
@@ -68,3 +68,8 @@ Each of the 7 failures left a screenshot in `e2e/results/`.
 ## Comments
 
 - **User, 2026-12-29:** asked why the scope of 19 was empty. The AI had put both tickets into one table with rows that were only headings; the scope of 19 were rows 11 to 13. Each ticket now has its own table.
+- **Branch:** the commits of 19 stand on `ticket/13`, because both tickets shared one session; the user approved one merge for both (2026-12-29).
+
+## Handoff
+
+- See the handoff of `13-live-dashboard.md`.

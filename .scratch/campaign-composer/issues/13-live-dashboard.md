@@ -4,9 +4,9 @@
 
 **Blocked by:** 12 (Errors, retry and stopping)
 
-**Status:** ready-for-agent
+**Status:** done
 
-**Estimate:** 1.5 h, 20 min of them the user. **Actual:** about 1 h 15 min with 19, 14:35 to 15:50 on 2026-12-29, 35 min of them the runs of the mutation list and the tests; without the review by the user.
+**Estimate:** 1.5 h, 20 min of them the user. **Actual:** about 1 h 15 min with 19, 14:35 to 15:50 on 2026-12-29, 35 min of them the runs of the mutation list and the tests; without the review by the user; the list after it took 25 min more.
 
 - [x] SSE sends a full summary once a second; when the connection drops and comes back, the screen returns to the correct state
 - [x] The number of messages in each state and the current speed are shown per channel; the numbers add up to the recipient list
@@ -64,7 +64,7 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 
 ## Test report
 
-`red`: failed on an assertion at its `test:` commit, seen again by the main session in a copy. `planted`: passes from the start and fails with that fault in the code. The whole mutation list: 796 of 796 caught, 24 of them new. The tests of the four `Red-Test` commits fail in a copy.
+`red`: failed on an assertion at its `test:` commit, seen again by the main session in a copy. `planted`: passes from the start and fails with that fault in the code. The whole mutation list: 798 of 798 caught, 26 of them new; `make test` passes at `ea92735`. The tests of the first four `Red-Test` commits fail in a copy; those of the list were seen red before their commit.
 
 **Not covered**
 
@@ -115,3 +115,14 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 ## Comments
 
 - **User, 2026-12-29, at the presentation:** asked whether a list that keeps old states meets the case. It does (`docs/case.md:205` and `:228` ask for the live state of the sending, which the campaign page has), but an open list could go on saying "Gönderiliyor" after the end. The AI proposed to read it again every 5 s while something changes; the user approved, and also one merge for 13 and 19, whose commits stand on one branch.
+- **Found by the last change:** the new field `sending` stood in the answer of one campaign too, where `sending` is a number of messages, and broke `TestTheStopEndpoint`. The AI had committed it (`655e6ec`) without looking at the result of the tests; `ea92735` puts it into the list only. No test was changed. Tried in a real browser: the open list went from "Gönderiliyor" to "Tamamlandı" by itself after 5 s.
+
+## Handoff
+
+- **Next:** 06, then 20, each with a clean context. The handoff of 06 starts with what is left of this order.
+- **For 06:** the browser test and the chaos test run with the mock and must stay so: compose passes no key to them. The browser test needs the live text to stay visible for a moment (`e2e/campaign.spec.ts`, `live`); the pace of the mock is part of that.
+- **For 06:** token use could go to `/metrics` (`internal/db/totals.go`, `internal/httpapi/metrics.go`), if at all: labels never per campaign, and `campaign_app` reads only four columns of `attempts`.
+- **For 20:** the first `make test` downloads the browser (1.3 GB) and `promtool`; the evaluators need a network for it.
+- **Browser:** the container of the browser shares the network of `api`; over any other name than localhost no brief can be sent. For Firefox and WebKit take the image `mcr.microsoft.com/playwright` of the same version.
+- **On macOS** `go vet ./internal/...` fails for `internal/provider` (Linux only); in Docker it passes.
+- **To avoid:** counting a planted fault as caught when the app did not even build (two of six the first time): look for the failed assertion. Committing in the same command as the test run without looking at its result.

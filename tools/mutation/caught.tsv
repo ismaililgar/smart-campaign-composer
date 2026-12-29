@@ -28,6 +28,7 @@ a body that shows nothing	TestATextThatShowsNothingIsRefused
 a brief is stored with its keys and cards	TestAKeyOrACardNumberInABriefIsMasked
 a brief to rewrite is tried again	TestAThirdQuestionEndsInRewrite
 a brief without an audience goes to everyone	TestNoWrongRuleWithoutAQuestion
+a campaign that is being stopped is not followed	TestTheListSaysWhichCampaignsAreBeingSent
 a campaign that is not approved is stopped	TestAStopCannotBeUndone
 a campaign without an approval is watched	TestThereIsNoProgressToWatchWithoutAnApproval
 a card in the digits of another script is stored	TestASecretInOtherCharactersIsFound
@@ -700,6 +701,7 @@ the last summary is not followed by the end	TestTheProgressIsSentAtOnceAndThenEv
 the limit is open again exactly a second later	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the list calls a campaign with a message on its way completed	TestWhereTheSendingStands
 the list calls every stop a cancellation	TestWhereTheSendingStands
+the list calls no campaign being sent	TestTheListSaysWhichCampaignsAreBeingSent
 the list names no channel	TestAPermissionThatMovesToTheOtherChannelChangesTheList
 the longest SMS is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
 the longest body is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
