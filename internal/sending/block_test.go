@@ -85,14 +85,20 @@ func TestRetryAfterSaysHowLongTheChannelWaits(t *testing.T) {
 			r := w.send(d.url)
 			r.until("an outcome", w.answered)
 			time.Sleep(200 * time.Millisecond)
-			// From when the request left; the answer took a moment.
-			const wait = `SELECT round(extract(epoch FROM s.blocked_until - a.sent_at), 3)
+			// It begins between the arrival of the request and the end of the attempt,
+			// however long either took.
+			const wait = `SELECT round(extract(epoch FROM s.blocked_until - $1::timestamptz), 3) || ' s after the arrival, ' ||
+				round(extract(epoch FROM s.blocked_until - a.ended_at), 3) || ' s after the end'
 				FROM send_slots s, attempts a WHERE s.channel = 'sms' AND a.number = 1`
-			if w.text(wait) == "" {
+			arrived := d.arrivals()[0].at
+			got := w.text(wait, arrived)
+			if got == "" {
 				t.Fatal("the channel does not wait")
 			}
-			if w.text("SELECT ("+wait+") BETWEEN $1::numeric - 0.05 AND $2::numeric + 0.5", c.low, c.high) != "true" {
-				t.Errorf("the channel waits %s s, want %v to %v", w.text(wait), c.low, c.high)
+			if w.text(`SELECT s.blocked_until BETWEEN $1::timestamptz + make_interval(secs => $2::float8 - 0.05)
+					AND a.ended_at + make_interval(secs => $3::float8 + 0.05)
+				FROM send_slots s, attempts a WHERE s.channel = 'sms' AND a.number = 1`, arrived, c.low, c.high) != "true" {
+				t.Errorf("the channel waits until %s, want %v to %v", got, c.low, c.high)
 			}
 			if w.text("SELECT count(*) FROM send_slots WHERE channel = 'email' AND blocked_until > clock_timestamp()") != "0" {
 				t.Error("the other channel waits too")

@@ -290,7 +290,9 @@ func TestARequestOnAClosedConnectionIsNotRepeated(t *testing.T) {
 		return w.text("SELECT count(*) FROM attempts WHERE outcome IS NOT NULL") == "2"
 	})
 	time.Sleep(200 * time.Millisecond)
-	if n := d.count(); n != 2 {
+	// A look at whether the provider is ready is no message.
+	posts := slices.DeleteFunc(d.arrivals(), func(a arrival) bool { return a.method == "GET" && a.path == "/readyz" })
+	if n := len(posts); n != 2 {
 		t.Errorf("%d requests for 2 attempts", n)
 	}
 	if closed.Load() == 1 && w.outcomes() != "accepted unknown" {
