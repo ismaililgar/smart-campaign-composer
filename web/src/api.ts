@@ -48,6 +48,8 @@ export interface CampaignSummary {
   brief: string
   state: string
   state_text: string
+  // Not every message is final.
+  sending?: boolean
 }
 
 export interface LLMInfo {
@@ -123,6 +125,29 @@ export interface Progress {
   stopped?: boolean
 }
 
+export interface ChannelProgress {
+  queued: number
+  sending: number
+  sent: number
+  failed: number
+  skipped: number
+  uncertain: number
+  cancelled: number
+  per_second: number
+}
+
+export interface ByChannel {
+  sms: ChannelProgress
+  email: ChannelProgress
+}
+
+// Summary is all that changes while a campaign is sent.
+export interface Summary {
+  state_text: string
+  progress: Progress
+  by_channel: ByChannel
+}
+
 // The questions that wait for an answer.
 export interface Questions {
   round: number
@@ -144,7 +169,7 @@ export interface Setting {
   default: boolean
 }
 
-export interface Campaign extends CampaignSummary {
+export interface Campaign extends Omit<CampaignSummary, 'sending'> {
   message: string
   can_retry: boolean
   conditions?: Condition
@@ -158,6 +183,7 @@ export interface Campaign extends CampaignSummary {
   content?: Content
   approved?: Receipt
   progress?: Progress
+  by_channel?: ByChannel
 }
 
 export interface ChannelCounts {
@@ -251,6 +277,24 @@ export function followTexts(id: string, show: (texts: Texts) => void, ended: () 
   source.addEventListener('end', end)
   // The browser would connect again by itself, and go on after the end.
   source.onerror = end
+  return () => source.close()
+}
+
+// watchSending shows a summary of the sending every second. It calls ended after
+// the last one, or cut if the connection is lost; the caller then closes the
+// stream with the function it returned. Without EventSource there is no stream.
+export function watchSending(
+  id: string,
+  show: (summary: Summary) => void,
+  ended: () => void,
+  cut: () => void,
+): (() => void) | undefined {
+  if (typeof EventSource === 'undefined') return undefined
+  const source = new EventSource(campaignURL(id, 'progress'))
+  source.addEventListener('progress', (e) => show(JSON.parse((e as MessageEvent<string>).data) as Summary))
+  source.addEventListener('end', ended)
+  // Unless it is closed, the browser connects again by itself and does not say so.
+  source.onerror = cut
   return () => source.close()
 }
 

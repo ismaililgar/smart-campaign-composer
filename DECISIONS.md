@@ -264,6 +264,11 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** Once a second the server sends the current full summary from the database over SSE.
 - **Alternatives:** Polling by the browser; WebSocket; sending individual state events.
 - **Why:** The flow is one-way and SSE already exists for the content. With a full summary, a dropped connection does not cause missed events.
+- **Decided in 13 (2026-12-29):**
+  - A hidden tab closes its stream and opens it again when it is shown: with 6 open streams a 7th tab did not load at all (HTTP/1.1, 6 connections to a host). With this, 8 real tabs worked. 8 windows visible at once still block from the 7th on.
+  - After 5 seconds without a summary the page says that the connection is lost: with `api` standing still for 11 seconds the browser reported no error by itself.
+  - The speed is the mean of the messages of this campaign accepted in the last 5 seconds, per channel. `campaign_app` may read four columns of `attempts` for it, not the reasons.
+  - **User approved** the AI's proposals and required that what had not been tried yet is tried and completed.
 
 ## Processes and libraries
 
@@ -285,6 +290,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Adding Prometheus and Grafana to compose.
 - **Why:** The case asks only for the endpoint; two containers with their settings and panels bring maintenance work.
 - **What we lose:** Historical charts and alerts. Prometheus can be connected later because the format is compatible.
+- **Retry (13):** a request that sent a message again. The number of the attempt says too much, because questions to the provider and attempts that never left count in it: 1,266 instead of 935 in a trial.
+- **Format (13):** judged by `promtool` of Prometheus, in the test images only.
 - **User steered:** The AI proposed not adding Prometheus and Grafana. Before accepting, the user asked what would be lost; the comparison showed that the total of several workers would not be visible, and it was decided to read the totals from the database.
 
 ## Behavior of the mock provider
@@ -506,6 +513,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | `alpine:3.25.1` (`api`) | 4 identifiers, all in `busybox` |
 | `postgres:17.12-alpine` | The same four, one in `krb5`, and 66 lines of the report in `gosu` |
 
+- **Added in 13 and 19 (2026-12-29), for the tests only:**
+  - `promtool` from `prom/prometheus:v3.17.0`: judges the format of `/metrics`. Our own check would repeat our own misreading of the format.
+  - `@playwright/test` 1.66.1 (Microsoft; 12 days old, Apache-2.0, 3 packages, `npm audit`: 0 findings) with its headless Chromium on `node:24.24.0-bookworm-slim`: 1.32 GB, while the official image has 3.58 GB. Driving a browser ourselves would be far more work.
 - **Image findings, assessed once:**
   - `busybox`: CVE-2026-124747 (`wget`, resuming FTP), CVE-2026-38753 (`awk`), CVE-2026-38755 (`ash`) and CVE-2025-60876 (`wget`, header injection through the request). In `api` we run only `wget`, against our own `/readyz` over HTTP with a fixed address.
   - `krb5`: CVE-2026-155441 needs an authenticated attacker; we do not use Kerberos.
@@ -581,7 +591,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **What the thin flow leaves out:** streaming, editing, retry and the questions, so it is shown with a clear brief. Unique messages, the idempotency key, the permission check and the rate limit are in from the start.
 - **When we fall behind:** If the thin flow does not work by the end of Tuesday, everything but the must haves is dropped. If 07 is not done by the end of Wednesday, 13 is made smaller first, then the eval. The critical areas, the chaos test and the 2 hours of the delivery stay.
 - **Alternative:** The order of the ticket numbers. The first message would have been sent on the seventh ticket, and a delay would have hit sending, the chaos test and the delivery.
-- **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, the browser test, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
+- **Limitation:** Decisions above whose ticket is not reached (the withdrawal screen, a new campaign after approval) still hold but are not built; the README names them. The schema of our tools has not been tried against the real Claude; 04 tries it early if there is an API key.
 - **Changed on 2026-12-28:** 05 took 1.5 times its estimate and 09 about seven times. The must haves left are estimated at about 20 h, about what is left until Friday 15:00. Improving the screens moves behind everything else: of 07, 13 and 19 first only what the case asks for is built; streaming, the finer dashboard and the browser test come if time is left. Sending, limit, permission, the chaos test, the safety of the LLM and the 2 hours of the delivery stay.
   - **User steered:** The AI asked for the order of what to cut. The user answered that improving the screens can come if time is left, and that the priorities had been talked about several times.
 - **Changed again on 2026-12-28, after a review of the process and its cost** (56% of the week's limit of the plan was used on Monday): 14, 15 and 22 are not built; the case does not ask for them, and the README names 14 and 15 as limitations. 16 is merged into 12 with all its criteria. The plainest streaming of the content (07) is a must again: `docs/case.md:202` names it, and putting it under "if time is left" had been a mistake of the AI. 07, 13, 19 and 20 are worked on in one session without subagents that write code. The price: no independent review there. What touches the safety of the LLM in 07 is excepted.

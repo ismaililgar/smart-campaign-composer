@@ -27,6 +27,28 @@ type readyView struct {
 	Settings []settingView `json:"settings"`
 	Approved *receiptView  `json:"approved,omitempty"`
 	Progress *progressView `json:"progress,omitempty"`
+
+	ByChannel *byChannelView `json:"by_channel,omitempty"`
+}
+
+type byChannelView struct {
+	SMS   channelProgressView `json:"sms"`
+	Email channelProgressView `json:"email"`
+}
+
+type channelProgressView struct {
+	Queued    int     `json:"queued"`
+	Sending   int     `json:"sending"`
+	Sent      int     `json:"sent"`
+	Failed    int     `json:"failed"`
+	Skipped   int     `json:"skipped"`
+	Uncertain int     `json:"uncertain"`
+	Cancelled int     `json:"cancelled"`
+	PerSecond float64 `json:"per_second"`
+}
+
+func byChannelOf(b db.ByChannel) byChannelView {
+	return byChannelView{SMS: channelProgressView(b.SMS), Email: channelProgressView(b.Email)}
 }
 
 type progressView struct {
@@ -96,6 +118,10 @@ func fullView(c db.Campaign) campaignView {
 	if c.Progress != nil {
 		progress := progressView(*c.Progress)
 		v.Progress = &progress
+	}
+	if c.ByChannel != nil {
+		by := byChannelOf(*c.ByChannel)
+		v.ByChannel = &by
 	}
 	return v
 }

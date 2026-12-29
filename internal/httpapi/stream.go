@@ -87,6 +87,34 @@ func (l *liveTexts) now(w *writingTexts) (t content.Texts, done bool, changed <-
 // calls it when it stops.
 func (c *Campaigns) EndStreams() { c.live.end() }
 
+// events makes w a stream of events. send writes one and says whether the reader
+// took it; done ends the stream.
+func (l *liveTexts) events(w http.ResponseWriter) (send func(event string, data any) bool, done func()) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	response := http.NewResponseController(w)
+	// Where no deadline can be set, the write is tried without one.
+	limit := func(d time.Duration) { _ = response.SetWriteDeadline(time.Now().Add(d)) }
+	// Also for a write that waits already.
+	stop := context.AfterFunc(l.ctx, func() { limit(lastWriteLimit) })
+	send = func(event string, data any) bool {
+		limit(streamWriteLimit)
+		// Looked at after the limit is set, so that the shorter one always stays.
+		if l.ctx.Err() != nil {
+			limit(lastWriteLimit)
+		}
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return false
+		}
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, encoded); err != nil {
+			return false
+		}
+		return response.Flush() == nil
+	}
+	return send, func() { stop() }
+}
+
 // textsEvent is all texts so far, so that a reader may miss events.
 type textsEvent struct {
 	SMS     string `json:"sms"`
@@ -100,28 +128,8 @@ func (c *Campaigns) stream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	response := http.NewResponseController(w)
-	// Where no deadline can be set, the write is tried without one.
-	limit := func(d time.Duration) { _ = response.SetWriteDeadline(time.Now().Add(d)) }
-	// Also for a write that waits already.
-	defer context.AfterFunc(c.live.ctx, func() { limit(lastWriteLimit) })()
-	send := func(event string, data any) bool {
-		limit(streamWriteLimit)
-		// Looked at after the limit is set, so that the shorter one always stays.
-		if c.live.ctx.Err() != nil {
-			limit(lastWriteLimit)
-		}
-		encoded, err := json.Marshal(data)
-		if err != nil {
-			return false
-		}
-		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, encoded); err != nil {
-			return false
-		}
-		return response.Flush() == nil
-	}
+	send, done := c.live.events(w)
+	defer done()
 	production := c.live.of(n)
 	for production != nil && c.live.ctx.Err() == nil {
 		texts, done, changed := c.live.now(production)

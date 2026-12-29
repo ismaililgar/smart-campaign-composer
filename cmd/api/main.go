@@ -61,7 +61,7 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		return err
 	}
 	server := &http.Server{
-		Handler:           httpapi.New(store, os.DirFS(s.staticDir), campaigns.Routes),
+		Handler:           httpapi.New(store, os.DirFS(s.staticDir), campaigns.Routes, httpapi.Metrics(store)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	// Shutdown waits for open responses, and a stream stays open while its

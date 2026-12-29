@@ -22,17 +22,22 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 
+# Only its promtool, for the test that the format of /metrics is valid.
+FROM prom/prometheus:v3.17.0 AS promtool
+
 # The race detector needs cgo and a C compiler, which the alpine image does not have.
 FROM golang:1.26.12-bookworm AS go-test
 WORKDIR /src
 ENV CGO_ENABLED=1
 COPY go.mod go.sum ./
 RUN go mod download
+COPY --from=promtool /bin/promtool /usr/local/bin/promtool
 COPY cmd ./cmd
 COPY internal ./internal
 CMD ["sh", "-c", "go vet ./... && go test -race -parallel 16 ./..."]
 
 FROM go-deps AS go-mutation
+COPY --from=promtool /bin/promtool /usr/local/bin/promtool
 COPY tools ./tools
 RUN go vet ./tools/...
 ENTRYPOINT ["go", "run", "./tools/mutation"]
@@ -65,3 +70,18 @@ ENV STATIC_DIR=/app/web
 USER nobody
 EXPOSE 8080
 ENTRYPOINT ["/app/api"]
+
+FROM node:24.24.0-alpine AS e2e-audit
+WORKDIR /src/e2e
+COPY e2e/package.json e2e/package-lock.json e2e/.npmrc ./
+CMD ["npm", "audit", "--audit-level=high"]
+
+# The browser test: Node, Playwright and the headless Chromium it is made for.
+FROM node:24.24.0-bookworm-slim AS browser-test
+WORKDIR /src/e2e
+COPY e2e/package.json e2e/package-lock.json e2e/.npmrc ./
+RUN npm ci
+ENV PLAYWRIGHT_BROWSERS_PATH=/browsers HOME=/tmp
+RUN npx playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
+COPY e2e/ ./
+CMD ["npx", "playwright", "test"]

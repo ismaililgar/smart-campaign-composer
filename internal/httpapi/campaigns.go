@@ -67,6 +67,14 @@ var stateTexts = map[string]string{
 	"rewrite":        "Brief yeniden yazılmalı",
 }
 
+// sendTexts is what the screen calls a campaign once it is approved.
+var sendTexts = map[db.SendState]string{
+	db.SendRunning:   "Gönderiliyor",
+	db.SendStopping:  "Durduruluyor",
+	db.SendStopped:   "Durduruldu",
+	db.SendCompleted: "Tamamlandı",
+}
+
 // Routes registers the endpoints of the campaigns.
 func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/llm", func(w http.ResponseWriter, _ *http.Request) {
@@ -85,6 +93,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
 	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
 	mux.HandleFunc("POST /api/campaigns/{id}/stop", c.stop)
+	mux.HandleFunc("GET /api/campaigns/{id}/progress", c.watch)
 }
 
 type campaignView struct {
@@ -122,6 +131,9 @@ func view(c db.Campaign) campaignView {
 	v := campaignView{
 		ID: c.ID, Brief: c.Brief, State: state, StateText: stateTexts[state], CreatedAt: c.CreatedAt,
 		CanRetry: state != "preparing" && state != "ready" && state != "rewrite" && openRound(c) == nil,
+	}
+	if c.SendState != "" {
+		v.StateText = sendTexts[c.SendState]
 	}
 	switch state {
 	case "unsupported":
@@ -298,6 +310,12 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// listedView is a campaign in the list, which has no counts of its messages.
+type listedView struct {
+	campaignView
+	Sending bool `json:"sending,omitempty"` // not every message is final
+}
+
 func (c *Campaigns) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
@@ -307,9 +325,10 @@ func (c *Campaigns) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Kampanyalar okunamadı.")
 		return
 	}
-	views := make([]campaignView, len(campaigns))
+	views := make([]listedView, len(campaigns))
 	for i, campaign := range campaigns {
-		views[i] = view(campaign)
+		sending := campaign.SendState == db.SendRunning || campaign.SendState == db.SendStopping
+		views[i] = listedView{view(campaign), sending}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"campaigns": views})
 }

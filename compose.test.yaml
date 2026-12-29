@@ -56,3 +56,88 @@ services:
     build:
       context: .
       target: web-audit
+
+  e2e-audit:
+    profiles: [audit]
+    build:
+      context: .
+      target: e2e-audit
+
+  # The browser test: the real processes on a database of their own, because the Go
+  # tests change the passwords of the roles, which belong to the whole server.
+  browser-postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: campaign
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "campaign"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  browser-api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://campaign_app:app@browser-postgres:5432/campaign?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://postgres:test@browser-postgres:5432/campaign?sslmode=disable
+      WORKER_DATABASE_URL: postgres://campaign_worker:worker@browser-postgres:5432/campaign?sslmode=disable
+      SEED_PEOPLE: "true"
+    depends_on:
+      browser-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # It never errs here: the chaos test has the errors.
+  browser-provider:
+    build:
+      context: .
+      target: mock-provider
+    environment:
+      PROVIDER_DATABASE_URL: postgres://mock_provider:provider@browser-postgres:5432/mock_provider?sslmode=disable
+      PROVIDER_OWNER_DATABASE_URL: postgres://postgres:test@browser-postgres:5432/campaign?sslmode=disable
+      PROVIDER_TEMPORARY_ERROR_PERCENT: "0"
+      PROVIDER_PERMANENT_ERROR_PERCENT: "0"
+      PROVIDER_DELAY_PERCENT: "0"
+      PROVIDER_DROPPED_PERCENT: "0"
+      PROVIDER_RATE_LIMIT_PERCENT: "0"
+    depends_on:
+      browser-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  browser-worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      DATABASE_URL: postgres://campaign_worker:worker@browser-postgres:5432/campaign?sslmode=disable
+      PROVIDER_URL: http://browser-provider:8080
+    depends_on:
+      browser-api:
+        condition: service_healthy
+      browser-provider:
+        condition: service_healthy
+
+  browser-test:
+    build:
+      context: .
+      target: browser-test
+    network_mode: service:browser-api
+    depends_on:
+      browser-api:
+        condition: service_healthy
+      browser-worker:
+        condition: service_started
