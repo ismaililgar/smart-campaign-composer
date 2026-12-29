@@ -26,6 +26,7 @@ var workerRights = map[string][]string{
 	"schema_migrations": nil,
 	"send_places":       {"SELECT", "UPDATE"},
 	"send_slots":        {"SELECT", "UPDATE"},
+	"steady_clock":      {"SELECT", "UPDATE"},
 }
 
 // asWorker is asApp for the role of the worker.
