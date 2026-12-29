@@ -6,6 +6,7 @@ package db_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -79,8 +80,15 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 			before := record(t, f.pool, m.ID)
 			p := stopped(t, f.store, int64(queryInt(t, f.pool, "SELECT id FROM campaigns")))
 			// The email was queued, the SMS is held: only the first is the stop's.
-			if p.Cancelled != 1 || p.Sending != 1 || p.Queued != 0 || !p.Stopped || p.Completed {
-				t.Errorf("stop says %+v, want 1 cancelled, 1 sending, stopped", p)
+			// With an earlier request that may have arrived it is uncertain.
+			uncertain := 0
+			if slices.ContainsFunc(c.earlier, func(a past) bool {
+				return a.outcome == "" || a.outcome == "unknown" || a.outcome == "unavailable"
+			}) {
+				uncertain = 1
+			}
+			if p.Cancelled != 1 || p.Sending != 1-uncertain || p.Uncertain != uncertain || p.Queued != 0 || !p.Stopped || p.Completed {
+				t.Errorf("stop says %+v, want 1 cancelled, %d sending, %d uncertain, stopped", p, 1-uncertain, uncertain)
 			}
 			if after := record(t, f.pool, m.ID); after != before {
 				t.Errorf("the stop changed the held message:\n%s\n%s", before, after)

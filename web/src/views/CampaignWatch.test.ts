@@ -177,7 +177,8 @@ describe('the numbers of a campaign by channel', () => {
     expect(none).toBe('')
     const [nothing, uncertain] = await said({ uncertain: 5 })
     expect(nothing).toBe('')
-    expect(uncertain).toMatch(/bilinmiyor/)
+    expect(uncertain).toMatch(/kesin yanıt alınamadı/)
+    expect(uncertain).toMatch(/iki kez almaz/)
   })
 })
 

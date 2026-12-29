@@ -88,6 +88,8 @@ type Progress struct {
 	Completed                                         bool // every message is final
 	Cancelled                                         int
 	Stopped                                           bool
+	// UncertainOpen is how many of the uncertain ones are still being tried.
+	UncertainOpen int
 }
 
 // Outcome is what an attempt ends with.
