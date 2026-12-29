@@ -102,7 +102,7 @@ const campaignColumns = `id, brief, state, message, attempt, created_at,
 	approved_at,
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'sms'),
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email'),
-	channels_stated, turkish_stated, tone, ` + roundsColumn
+	channels_stated, turkish_stated, tone, texts_typed, ` + roundsColumn
 
 func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	var c Campaign
@@ -112,7 +112,7 @@ func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted,
 		&c.Version, &c.Channels.SMS, &c.Channels.Email, &c.Texts.SMS, &c.Texts.Subject, &c.Texts.Body,
 		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email,
-		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &rounds}
+		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &c.Typed, &rounds}
 	err := row.Scan(append(columns, more...)...)
 	if approved != nil {
 		c.Receipt = &Receipt{ApprovedAt: *approved, SMS: sms, Email: email}

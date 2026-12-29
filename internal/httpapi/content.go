@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,12 +74,18 @@ func fullView(c db.Campaign) campaignView {
 		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
-			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{},
+			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed,
 		},
 	}
 	// A channel without a text has nothing to warn about.
 	written := content.Channels{SMS: c.Channels.SMS && c.Texts.SMS != "", Email: c.Channels.Email && c.Texts.Body != ""}
 	source := composer.Source(c.Brief, answersOf(c.Rounds)...)
+	// What Check lets pass in a typed text is told, not refused.
+	for _, p := range content.Check(c.Texts, written, source) {
+		if s := sentence(p); onlyWarns[p.Code] && !slices.Contains(v.Content.Warnings, s) {
+			v.Content.Warnings = append(v.Content.Warnings, s)
+		}
+	}
 	for _, w := range content.Warnings(c.Texts, written, source, c.Rule) {
 		v.Content.Warnings = append(v.Content.Warnings, sentence(w))
 	}
@@ -113,6 +120,10 @@ var sentences = map[string]string{
 	"missing":   "Brief'teki %s bu metinde yok.",
 	"word":      "%s için brief'te yalnızca “%s” sözcüğü var; orada bir sayı olmayabilir.",
 }
+
+// onlyWarns are the problems that a text typed by hand may have: the marketer may
+// know what the brief does not say, and innocent words read as links and codes.
+var onlyWarns = map[string]bool{"link": true, "code": true, "number": true}
 
 func sentence(p content.Problem) string {
 	text := sentences[p.Code]
@@ -232,7 +243,11 @@ var refusals = map[error]string{
 
 // versionBody reads a request body that names the version the marketer saw.
 func versionBody(w http.ResponseWriter, r *http.Request, into any, version func() int) bool {
-	status, message := readJSON(w, r, into)
+	return versionBodyUpTo(w, r, maxBody, into, version)
+}
+
+func versionBodyUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any, version func() int) bool {
+	status, message := readUpTo(w, r, limit, into)
 	if message == "" && version() < 1 {
 		status, message = http.StatusBadRequest, unreadable
 	}
