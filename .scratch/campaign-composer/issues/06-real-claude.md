@@ -43,7 +43,14 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; after the fifth session): built and presented; the user has not approved the closing yet. Open for the user: (1) a run by hand of the whole app with the real key, about 6 requests and $0.10; (2) the mock improved from the real answers: here, in 20 or not at all; (3) the closing. Then `## Handoff`, "done" and the merge. After 06 comes 20.
+**Next** (2026-12-29, night; for the sixth session): everything is built, tested and presented. The user approved the two paid trials that were left and hands them to a new session with a clean context. In this order:
+
+1. **The whole app with the real key, by hand:** about 6 requests, at most $0.10. `docker compose up --build` with the key in `.env`, then in the browser: the brief of the case (question, answer, conditions, text while it is written, preview), one clear brief, one unsupported. Look at: the name of the model at the conditions and the texts, warnings, `llm_calls`, no key in the log. No other brief while the key is set: each costs money. Its cost is not in `eval/results`, so it is added by hand from `llm_calls`.
+2. **All 25 briefs again:** `make eval SPEND=yes`, once, about $0.33, stops before $2. Commit the result as it is, also below the target, beside the first. Compare with 22 of 25: is a brief now asked about needlessly, is the brief of the case asked about? Read texts, options and refusals by hand.
+3. Then: the two rows of "Not covered", the numbers in README ("How good Claude is") and `DECISIONS.md` ("a separate eval set"), a short presentation. A hole that shows up is fixed first, test first. If code or tests change, `make test` and the whole mutation list again.
+4. **Not answered by the user, ask:** the mock improved from the real answers (the AI proposes to leave it to 20), and the closing with `## Handoff`, "done" and the merge.
+
+Spent so far $0.52 of $5. A third run or more requests need a new approval. `.githooks/ticket-check 06 main ticket/06` passes. After 06 comes 20.
 
 Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%, target 90%: missed), injection 5 of 5, 46 requests, $0.33; $0.41 of the $5 with the $0.08 of 04. No request failed, no answer was refused by the app.
 
@@ -371,6 +378,7 @@ All approved by the user on 2026-12-29.
 
 ## Comments
 
+- **2026-12-29, after the presentation:** The AI asked for a run of the whole app with the real key and named a second run of the 25 briefs as open. The user approved what was not done yet and has a new session with a clean context test it.
 - **2026-12-29, after the first paid run:** The AI proposed to send a rule back once if it settles "did not buy" without asking, up to 10 requests to try it, no warning for "bizden" with a purchase, and to try and then correct the other texts after a failed write. The user: "hepsini uygula".
 - **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
 - **2026-12-29, the four questions of the review:** The user: 1 is to be fixed, the marketer must not see a wrong state, test first; 2 replace the test; 3 give an error that does not show the key; 4 say something like a temporary problem, and of course not that there are many people when the database is down. For 4 the AI had proposed to leave it as a limitation; the user rejected that.
