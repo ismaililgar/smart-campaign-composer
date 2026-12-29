@@ -184,8 +184,12 @@ func citiesOf(text string) map[string]side {
 	return cities
 }
 
-// span is the numbers of days that a period may mean: a month has 28 to 31.
-type span struct{ from, to int }
+// span is the numbers of days that a period may mean: a month has 28 to 31. past:
+// it says that it lies behind us, as in "son 30 günde" or "30 gündür".
+type span struct {
+	from, to int
+	past     bool
+}
 
 var units = map[string]struct{ from, to float64 }{
 	"gun": {1, 1}, "hafta": {7, 7}, "ay": {28, 31}, "yil": {360, 366}, "sene": {360, 366}, "saat": {1. / 24, 1. / 24},
@@ -193,6 +197,7 @@ var units = map[string]struct{ from, to float64 }{
 
 var (
 	unitWord = regexp.MustCompile(`^(gun|hafta|ay|yil|sene|saat)(?:'?(?:l[iu]k|[dt][iu]r|[dt][ae]n?(?:ki)?|l[ae]r|s?[iu]n?|y?[ae]))*$`)
+	since    = regexp.MustCompile(`^[a-z]+'?(?:d[iu]r)`) // "gündür"
 	// numberWord is a number up to 99 in one word or a part of one.
 	numberWord = regexp.MustCompile(`^(on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan)?(bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)?$`)
 	numbers    = map[string]float64{"": 0, "bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7,
@@ -204,7 +209,9 @@ var (
 func periodsOf(text string) (all []span) {
 	var counts []float64 // of the unit that may follow: two in "3-6 ay"
 	joins := false       // the next number belongs to the last count
-	for _, word := range words.FindAllString(plainLetters(text), -1) {
+	past := false        // "son" or "geçen" stands before the count
+	list := append(words.FindAllString(plainLetters(text), -1), "")
+	for i, word := range list[:len(list)-1] {
 		n, isNumber := numbers[word]
 		if parts := numberWord.FindStringSubmatch(word); parts != nil {
 			n, isNumber = numbers[parts[1]]+numbers[parts[2]], true
@@ -213,6 +220,8 @@ func periodsOf(text string) (all []span) {
 		}
 		unit := unitWord.FindStringSubmatch(word)
 		switch {
+		case word == "son" || word == "gecen":
+			past, counts = true, nil
 		case word == "bucuk" && len(counts) > 0:
 			counts[len(counts)-1] += 0.5
 		case isNumber && joins && n < counts[len(counts)-1]:
@@ -225,15 +234,16 @@ func periodsOf(text string) (all []span) {
 			}
 			for _, count := range counts {
 				u := units[unit[1]]
-				all = append(all, span{int(count * u.from), int(count*u.to + 0.99)})
+				all = append(all, span{int(count * u.from), int(count*u.to + 0.99),
+					past || since.MatchString(word) || list[i+1] == "beri" || list[i+1] == "boyunca"})
 			}
-			counts = nil
+			past, counts = false, nil
 		case strings.HasPrefix(word, "bugun"):
-			all, counts = append(all, span{1, 1}), nil
+			all, counts = append(all, span{1, 1, true}), nil
 		case strings.HasPrefix(word, "dun"):
-			all, counts = append(all, span{1, 2}), nil
+			all, counts = append(all, span{1, 2, true}), nil
 		case !slices.Contains([]string{"-", "–", ",", "/", "ila", "ile", "ve", "veya", "ya", "da"}, word):
-			counts = nil
+			past, counts = false, nil
 		}
 		joins = isNumber && len(word) > 0 && !unicode.IsDigit(rune(word[0]))
 	}

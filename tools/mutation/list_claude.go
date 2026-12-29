@@ -8,6 +8,7 @@ const (
 	jobsFile        = "internal/httpapi/jobs.go"
 	failuresFile    = "internal/httpapi/failures.go"
 	differencesFile = "internal/composer/differences.go"
+	readingsFile    = "internal/composer/readings.go"
 	callsFile       = "internal/db/calls.go"
 )
 
@@ -72,4 +73,35 @@ var listedClaude = []mutant{
 	{"a month has 30 days alone", differencesFile, `"ay": {28, 31}`, `"ay": {30, 30}`},
 	{"not in is read as in", differencesFile, "if n.Operator == segment.NotIn {", "if false {"},
 	{"the page does not say it", "internal/httpapi/content.go", "Differences: differencesOf(c)", "Differences: []string{}"},
+
+	// A reading that nobody was asked about.
+	{"a shared period is not seen", readingsFile, "all = append(all, Difference{Code: PeriodShared})", "_ = all"},
+	{"the wider reading is not seen", readingsFile, "all = append(all, Difference{Code: AfterLastCart})", "_ = all"},
+	{"a period named once is enough", readingsFile, "p.named(known) < 2", "p.named(known) < 1"},
+	{"a period named twice is not enough", readingsFile, "p.named(known) < 2", "p.named(known) < 9"},
+	{"any two periods are one", readingsFile, "slices.Contains(carts, p) && ", "len(carts) > 0 && "},
+	{"words for after are not read", readingsFile, "after && !saysAfter(known)", "after"},
+	{"any word for after counts", readingsFile, "slices.ContainsFunc(next, didNot.MatchString)", "true"},
+	{"an answer that ends with after does not count", readingsFile, "len(next) == 0 || ", ""},
+	{"a period to come counts", readingsFile, "s.past && s.from", "s.from"},
+	{"30 days since then do not count", differencesFile, "since.MatchString(word) || ", ""},
+	{"a time that began then does not count", differencesFile, `list[i+1] == "beri" || `, ""},
+	{"any number of orders is none", readingsFile, "c.Field == segment.OrderCount && isNone(c)", "c.Field == segment.OrderCount"},
+	{"no order as at most 0 is not seen", readingsFile, "(c.Operator == segment.Equal || c.Operator == segment.AtMost)", "c.Operator == segment.Equal"},
+	{"no order as less than 1 is not seen", readingsFile, " || n == 1 && c.Operator == segment.Less", ""},
+	{"cart additions as a number are not seen", readingsFile, "c.Field == segment.CartCount && !isNone(c)", "false"},
+	{"cart additions between dates are not seen", readingsFile, "c.Operator == segment.InDates && c.Field == segment.CartAdded", "false"},
+	{"no order between dates is not seen", readingsFile, "c.Operator == segment.NotInDates && c.Field == segment.Purchased", "false"},
+	{"a group in a group is not read", readingsFile, "\t\t\tconditionsOf(n, visit)\n", ""},
+	{"a discount counts as a day", readingsFile, "n == first.Day && !isAmount", "n == first.Day && (true || !isAmount)"},
+	{"a month is not read", readingsFile, "\t\t\tmonths++\n", ""},
+	{"it goes back again and again", "internal/composer/loop.go", "open != nil || len(answers) > 0", "len(answers) > 0"},
+	{"it goes back after an answer", "internal/composer/loop.go", "open != nil || len(answers) > 0", "open != nil"},
+	{"a rule that went back is lost", "internal/composer/loop.go", "\tif open != nil {\n\t\treturn *open, nil\n\t}\n", ""},
+	{"it goes back without saying ask", readingsFile, "Ask with \" + AskClarification + \"", "Ask"},
+
+	// "bizden" with a purchase.
+	{"bizden with a purchase is a promise", warningsFile, `low[m[2]:m[1]] == "bizden" && boughtFromUs`, `false && boughtFromUs`},
+	{"every bizden is about a purchase", warningsFile, `== "bizden" && boughtFromUs.MatchString(low[m[1]:])`, `== "bizden"`},
+	{"a sign after bizden is not seen", warningsFile, "`^ +(?:", "`^[^\\p{L}]+(?:"},
 }

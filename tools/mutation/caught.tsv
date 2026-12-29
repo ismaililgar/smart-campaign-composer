@@ -85,6 +85,7 @@ a freed lost place is not late	TestTheIntervalIsLongerWhilePlacesAreLate
 a fresh lease looks too far ahead	TestALeaseWhenTheClockOfTheDatabaseJumps
 a gift allows every promise	TestAWordOfGroupBOrAnOldPromiseIsNotAllowedByAnother
 a gift allows no other word for it	TestAWordOfGroupAIsAllowedByAnotherThatGivesTheSame
+a group in a group is not read	TestDifferencesOfAReadingThatWasNotAsked
 a group takes the keys of a condition	TestAKeyThatDoesNotBelongIsRejected
 a hidden character hides a card	TestAKeyOrACardNumberInABriefIsMasked
 a key is not unique	TestTheProvidersOwnSecondHoldsAClockSetForward
@@ -121,6 +122,7 @@ a missing period is not asked	TestMostClearBriefsEndInARuleOrAQuestion
 a missing value is accepted	TestAKeyThatDoesNotBelongIsRejected
 a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
 a month has 30 days alone	TestDifferencesOfDays
+a month is not read	TestDifferencesOfAReadingThatWasNotAsked
 a new production still counts as typed	TestTypedAndTheProblemFollowTheTexts
 a new text without a place is not looked at	TestWithNoPlaceFreeARefusalStillSaysWhy
 a number in words of a text is warned about	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
@@ -141,6 +143,8 @@ a percentage is warned about for its word	TestAltiThatDoesNotStandRightAfterAnAm
 a period apart is given to one of two conditions	TestWhatMayBeLostStopsTheBrief
 a period by dates is dropped	TestEveryFieldWithEveryOperator
 a period by days is dropped	TestEveryFieldWithEveryOperator
+a period named once is enough	TestDifferencesOfAReadingThatWasNotAsked
+a period named twice is not enough	TestDifferencesOfAReadingThatWasNotAsked
 a permanent refusal is an acceptance	TestEveryChosenErrorIsRecorded
 a phone number of 14 digits at most	TestAnAddressNoServiceWouldTakeIsRefused
 a phone number of 16 digits	TestAnAddressNoServiceWouldTakeIsRefused
@@ -208,6 +212,7 @@ a reversed city is not seen	TestACityOnTheWrongSideIsSeen
 a reversed range allowed	TestNewRejectsBadDateRanges
 a round stays open after its answer	TestARetryKeepsTheRoundsAndCountsNone
 a rule in another order is another rule	TestARuleInAnotherOrderIsARepeat
+a rule that went back is lost	TestARuleWithAReadingThatWasNotAskedGoesBackOnce
 a save does not look at the campaign	TestSetTextsRefusalsAndRepeats
 a save is not marked as typed	TestTypedAndTheProblemFollowTheTexts
 a save keeps the version	TestSetTextsStoresWhatWasTypedWithANewVersion
@@ -216,6 +221,7 @@ a second result of an attempt	TestAWaitingMessageTakesNoSecondResult
 a second stop is an error	TestTheStopCancelsOnlyWhatIsQueued
 a secret spelled out	TestMoreWordsForASecretAreRefused
 a segment without a name	TestAResultNamesTheModelThatMadeIt
+a shared period is not seen	TestDifferencesOfAReadingThatWasNotAsked
 a sign always belongs to the number before	TestASignGoesWithTheNumberItTouches
 a sign that touches the next number stays before	TestASignGoesWithTheNumberItTouches
 a sign that touches the number before may leave it	TestASignGoesWithTheNumberItTouches
@@ -473,8 +479,10 @@ answers of any campaign	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 any 404 is no record	TestAQuestionWithoutAnAnswerIsAskedAgain
 any address and text is taken	TestATextLongerThanTheAppAllowsIsRefused
 any confirmation is enough	TestARepeatNeedsToBeConfirmed
+any number of orders is none	TestDifferencesOfAReadingThatWasNotAsked
 any old save counts as a repeat	TestSetTextsRefusalsAndRepeats
 any part of a link is enough	TestOnlyTheLinkOfTheBriefIsAccepted
+any two periods are one	TestDifferencesOfAReadingThatWasNotAsked
 any word after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 approvals do not wait for each other	TestManyApprovalsAtOnce
 approved messages can be deleted	TestApprovedMessagesCannotBeRemovedByTheOwner
@@ -486,7 +494,9 @@ before described as after	TestDescribeRegistration
 both channels have the numbers of one	TestProgressCountsTheMessagesOfTheCampaignByState
 both channels off	TestTheChoiceOfChannelsIsStoredWithANewVersion
 both periods allowed	TestNewChecksDatePeriods
+cart additions as a number are not seen	TestDifferencesOfAReadingThatWasNotAsked
 cart additions at the same instant count once	TestCountCartCountThreshold
+cart additions between dates are not seen	TestDifferencesOfAReadingThatWasNotAsked
 cart described as purchase	TestDescribeRecentEvents
 cart in dates of any person	TestCountJudgesDatesLargestOrderAndCartCountByOwnHistory
 cart in dates reads orders	TestCountInDates
@@ -583,6 +593,9 @@ half the input of a call is taken	TestAMalformedStreamDoesNotCount
 hundreds in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
 input and output are swapped	TestACallIsStoredAsItWas
 invented days are not seen	TestDifferencesOfDays
+it goes back after an answer	TestARuleIsTakenAtOnce
+it goes back again and again	TestARuleWithAReadingThatWasNotAskedGoesBackOnce
+it goes back without saying ask	TestARuleThatGoesBackIsAnErrorThatNamesTheTool
 kampanya müşterileri are everyone	TestANounOfTheMessageMaySayWhichPeople
 late places are not counted	TestTheIntervalIsLongerWhilePlacesAreLate
 left in the cart does not ask whether it was bought	TestNoWrongRuleWithoutAQuestion
@@ -616,6 +629,9 @@ no end after an hour	TestTheDecisionCountsTheTimeAndTheTries
 no failure has a kind	TestAFailedTextSaysWhatHelps
 no lock for a channel	TestARequestWhoseSenderLeavesIsHandledToTheEnd
 no next word is the same word	TestPunctuationAfterBothNumbersIsNoSameWord
+no order as at most 0 is not seen	TestDifferencesOfAReadingThatWasNotAsked
+no order as less than 1 is not seen	TestDifferencesOfAReadingThatWasNotAsked
+no order between dates is not seen	TestDifferencesOfAReadingThatWasNotAsked
 no order has no largest one	TestCountLargestOrder
 no orders is not zero spending	TestCountTotalsInDates
 no permission comes before the stop	TestWhatTheCheckFindsAfterAStop
@@ -807,6 +823,7 @@ the wait is not random	TestTheWaitsAreNotAllTheSame
 the wait is not started again	TestAWaitWhenTheClockOfTheDatabaseJumps
 the wait passes the hour	TestTheWaitDoesNotPassTheEndOfTheHour
 the warnings do not know the answers	TestTheWarningsKnowWhatWasTyped
+the wider reading is not seen	TestDifferencesOfAReadingThatWasNotAsked
 the window counts from the judging, not the commit	TestTheProvidersOwnSecondStartsAtTheCommit
 the window is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
 the word is named with its kind	TestAltiRightAfterAnAmountInLiraIsNeverANumber
@@ -840,6 +857,7 @@ what is on its way is not in the queue	TestTheTotalsOfEveryChannel
 what lies ahead of the clock counts for the speed	TestTheSpeedIsWhatWasAcceptedInTheLastFiveSeconds
 what was sent long ago counts for the speed	TestTheSpeedIsWhatWasAcceptedInTheLastFiveSeconds
 who has a coupon is dropped	TestWhoHasACouponIsAskedAbout
+words for after are not read	TestDifferencesOfAReadingThatWasNotAsked
 words of the brief are no numbers	TestADigitNumberThatTheBriefWritesInWordsIsAccepted
 yes and no described the other way	TestDescribePurchaseAfterLastCart
 yüz is like any word	TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord

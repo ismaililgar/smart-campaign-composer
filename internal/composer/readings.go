@@ -20,8 +20,29 @@ const askReading = "Not taken yet. The brief does not say whether \"did not buy\
 	"Ask with " + AskClarification + ", kind meaning, with both as options. Only if the words of the brief rule one of them " +
 	"out, propose the rule again."
 
-// saysAfter are the beginnings of words that place "did not buy" after the cart addition.
-var saysAfter = regexp.MustCompile(`(?:^|[^a-z])(?:sonra|beri|ardindan|bu yana|unut|birak|terk|bekle)`)
+var (
+	// afterwards are the beginnings of words that may place "did not buy" after the
+	// cart addition, didNot the words that say it.
+	afterwards = regexp.MustCompile(`^(?:sonra|beri|ardindan|yana)`)
+	didNot     = regexp.MustCompile(`m[ae](?:y[ae]n|m[iu]s|z)|^hic|^yok`)
+)
+
+// saysAfter reports whether text places "did not buy" after something: "sonra
+// almayanlar", or an answer that ends with "sonra". "Bayramdan sonra gönder" does
+// not.
+func saysAfter(text string) bool {
+	all := words.FindAllString(plainLetters(text), -1)
+	for i, word := range all {
+		if !afterwards.MatchString(word) {
+			continue
+		}
+		next := all[i+1 : min(i+5, len(all))]
+		if len(next) == 0 || slices.ContainsFunc(next, didNot.MatchString) {
+			return true
+		}
+	}
+	return false
+}
 
 // readings returns the readings that rule takes and known, the brief with the
 // answers, does not settle.
@@ -52,7 +73,7 @@ func readings(known string, rule segment.Rule) []Difference {
 	if slices.ContainsFunc(orders, func(p period) bool { return slices.Contains(carts, p) && p.named(known) < 2 }) {
 		all = append(all, Difference{Code: PeriodShared})
 	}
-	if after && !saysAfter.MatchString(plainLetters(known)) {
+	if after && !saysAfter(known) {
 		all = append(all, Difference{Code: AfterLastCart})
 	}
 	return all
@@ -108,12 +129,12 @@ func periodOf(c segment.Condition) (period, bool) {
 
 var monthNames = []string{"ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"}
 
-// named counts how often text names p. Dates count by their first day, or by its
+// named counts how often text names p as a time behind us. Dates count by their first day, or by its
 // month if the text has no such day.
 func (p period) named(text string) (times int) {
 	if p.days > 0 {
 		for _, s := range periodsOf(text) {
-			if s.from <= p.days && p.days <= s.to {
+			if s.past && s.from <= p.days && p.days <= s.to {
 				times++
 			}
 		}
