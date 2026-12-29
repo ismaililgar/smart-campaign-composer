@@ -8,7 +8,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 |---|---|
 | `docker compose up --build` | Starts PostgreSQL, `mock-provider`, `api` and two `worker`s: http://127.0.0.1:8080. `--build` is needed after a code change. |
 | `docker compose down` | Stops them and keeps the data; with `-v` the data goes too and the next start generates the seed again for that day. |
-| `make test` | Vue type check and tests, `go vet`, Go tests with the race detector and a real PostgreSQL. Does not touch the development database. |
+| `make test` | Vue type check and tests, `go vet`, Go tests with the race detector and a real PostgreSQL, the browser test. Does not touch the development database. |
 | `make test-chaos` | The chaos test with 10 new seeds; `SEEDS=30` for more, `SEED=7` for one. `make test` runs it with one fixed seed. |
 | `make audit` | `govulncheck` and `npm audit` (from "high" up). Needs the network, so it is not part of `make test`. |
 | `make test-mutation` | Plants faults one at a time; fails if the tests miss one or a line of the list no longer matches the code. `PKG=internal/provider` plants only those of that package. `tools/mutation/caught.tsv` is written by the run and committed; `CAUGHT ONLY SOMETIMES` names a test that did not fail twice. |
@@ -30,6 +30,7 @@ internal/chaos/     the chaos test: the real processes under errors, against the
 internal/provider/  the mock SMS and email provider, its own migrations (knows nothing of campaigns)
 internal/httpapi/   JSON endpoints, preparation in the background, the built Vue app
 web/                Vue 3 + TypeScript + Vite + Vue Router
+e2e/                the browser test (Playwright): the real processes with the mock LLM; the screenshot of a failure goes to e2e/results/
 tools/mutation/     the list of faults to plant and its runner
 ```
 

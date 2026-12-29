@@ -6,21 +6,21 @@
 
 **Status:** ready-for-agent
 
-**Estimate:** 1.5 h, 20 min of them the user. **Actual:** -
+**Estimate:** 1.5 h, 20 min of them the user. **Actual:** about 1 h 15 min with 19, 14:35 to 15:50 on 2026-12-29, 35 min of them the runs of the mutation list and the tests; without the review by the user.
 
-- [ ] SSE sends a full summary once a second; when the connection drops and comes back, the screen returns to the correct state
-- [ ] The number of messages in each state and the current speed are shown per channel; the numbers add up to the recipient list
-- [ ] "Uncertain" and "failed" are shown separately, with an explanation of what they mean
-- [ ] The marketer is not offered a "retry" button
-- [ ] After the approval the campaign page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı" instead of "Hazır" (from 12, approved by the user on 2026-12-29)
-- [ ] The stream closes when the campaign ends; a browser that closes the screen leaves no work open on the server
+- [x] SSE sends a full summary once a second; when the connection drops and comes back, the screen returns to the correct state
+- [x] The number of messages in each state and the current speed are shown per channel; the numbers add up to the recipient list
+- [x] "Uncertain" and "failed" are shown separately, with an explanation of what they mean
+- [x] The marketer is not offered a "retry" button
+- [x] After the approval the campaign page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı" instead of "Hazır" (from 12, approved by the user on 2026-12-29)
+- [x] The stream closes when the campaign ends; a browser that closes the screen leaves no work open on the server
 
 Metrics (from 18):
 
-- [ ] The message totals by state and channel, the retry and 429 totals and the queue length are read from the database
-- [ ] The totals stay correct even if a worker restarts
-- [ ] Labels contain no personal data and no value that grows without limit per campaign
-- [ ] The output is tested to conform to the Prometheus format
+- [x] The message totals by state and channel, the retry and 429 totals and the queue length are read from the database
+- [x] The totals stay correct even if a worker restarts
+- [x] Labels contain no personal data and no value that grows without limit per campaign
+- [x] The output is tested to conform to the Prometheus format
 
 ## Test scope
 
@@ -49,4 +49,62 @@ Metrics (from 18):
 | S4 | What counts as a retry | A request that sent a message again. The number of the attempt says too much: 1,266 instead of 935 in a trial. **Approved** |
 | S5 | Who judges the format | `promtool` of Prometheus, in the test images only. Tried by hand, not inside `make test`. **Approved** |
 
-Assumed and shown to the user: the list is read when it is opened; a stopped campaign of which nothing was cancelled is "Tamamlandı", as before; `/metrics` has no login and stands on the same port, which is open to this computer only. To be measured before the presentation: whether reading `/metrics` (0.6 to 0.9 s with 700,000 attempts) slows down sending.
+Assumed and shown to the user: the list is read when it is opened; a stopped campaign of which nothing was cancelled is "Tamamlandı", as before; `/metrics` has no login and stands on the same port, which is open to this computer only.
+
+## Tried after the approval
+
+| Question | What was run | Result |
+|---|---|---|
+| S1 | 8 real tabs and 8 windows side by side in Chromium, a campaign being sent | Tabs: the last one counts along, the first one again after it is shown. Windows: 6 count along, **the 7th and 8th do not load** |
+| S2 | Real browser; `api` frozen from about second 4 to 14, killed at about 20, back at 24 | The notice came after 5 s of silence, and at once after the kill; both times it went away by itself and the numbers went on |
+| S3 | The running system as `campaign_app`, provider with 20% and 5% errors | 46.6 and 40.4 a second on the page while the campaign was sent |
+| S5 | `promtool` inside `make test` | Passes; a metric without its type is caught by a test |
+| `/metrics` and sending | 100 campaigns, about 667,000 messages; sending measured for 8 to 12 s | 172.3 a second alone, 173.7 while `/metrics` was read without a pause (26 reads, 0.46 s on average), 173.5 after |
+
+## Test report
+
+`red`: failed on an assertion at its `test:` commit, seen again by the main session in a copy. `planted`: passes from the start and fails with that fault in the code. The whole mutation list: 796 of 796 caught, 24 of them new. The tests of the four `Red-Test` commits fail in a copy.
+
+**Not covered**
+
+| Case | What the marketer / the person would experience | Tried | Why no test |
+|---|---|---|---|
+| 7 or more windows with campaigns being sent, all visible at once | From the 7th on the window stays empty until another is closed or hidden | 8 windows: 7 and 8 did not load | A limit of the browser over HTTP/1.1; in the README |
+| The dashboard on a phone | The speed and the first numbers are visible, the rest after scrolling the table sideways | 400 px: the table has 579 px in 368 | Only the width of a computer is tested (19) |
+| The list of campaigns while it is open | It keeps the state it was opened with | Read in the code: one read when it is opened | Shown to the user before the approval |
+| `/metrics` on far more messages | A read takes longer, over 4 s perhaps none comes | 667,000 messages: 0.46 to 0.9 s | Time depends on the computer |
+
+**Covered**
+
+| File:line | Case and expected result | Known by |
+|---|---|---|
+| db/by_channel_test.go:37 | 7 states with different numbers on each channel, beside a second campaign: counted apart | red |
+| db/by_channel_test.go:76 | Speed: only what this campaign had accepted in the last 5 s | red |
+| db/by_channel_test.go:131 | Sending, stopping, stopped, completed: the same on the page and in the list | red |
+| db/channel_totals_test.go:14 | 11 histories of attempts: 5 retries, 2 429s, 3 in the queue | planted: 5 faults of the count |
+| db/role_test.go, worker_role_test.go | The app reads four columns of `attempts`, not the reasons | red; planted |
+| httpapi/by_channel_test.go:25, 45 | The same over HTTP, with the Turkish names of the states | red |
+| httpapi/progress_stream_test.go:126 | First, late and returning reader: a full summary at once, then one a second, then the end | red |
+| httpapi/progress_stream_test.go:176 | Not approved 409, unknown 404 | red |
+| httpapi/progress_stream_test.go:194 | A reader that leaves leaves no work behind | red |
+| httpapi/progress_stream_test.go:215 | The database fails: the stream closes without "end" | red |
+| httpapi/progress_stream_test.go:258 | `api` stops: the stream closes within 0.5 s without "end" | planted: "end" sent, stop not noticed |
+| httpapi/metrics_test.go:80, 86 | Empty database: every number is there and 0; all states, retries and 429s, a dead worker; labels are channel and state only | red |
+| httpapi/metrics_test.go:145 | Without the database 503 and no number | red |
+| httpapi/metrics_test.go:169, 188 | Valid for `promtool`; counter and gauge | red; planted: no type |
+| cmd/api/progress_test.go:18, 55 | The real process stops at once while watched, and serves `/metrics` | red |
+| CampaignWatch.test.ts:135, 152 | Every state, the speed and the sum per channel; no channel that is off, no speed at the end | red |
+| CampaignWatch.test.ts:162 | "Gönderilemedi" and "Belirsiz" explained where there is one; no button to try again | red |
+| CampaignWatch.test.ts:186 | One stream and no reads beside it | red |
+| CampaignWatch.test.ts:213 | No stream before the approval, after the end or after leaving | planted: stream and listener stay |
+| CampaignWatch.test.ts:230 | After a stop no older numbers | red |
+| CampaignWatch.test.ts:251, 273 | A cut and a silent connection: notice with the time of the last summary, then watched again | red |
+| CampaignWatch.test.ts:299, 316, 327 | A hidden tab holds no connection, is right when shown, and reports no lost one | red |
+
+23 faults were planted into the page by hand, four more after the stream client was simplified; all were caught but one of the first round: opening a stream for a tab that has one. It changes nothing, because the old one is closed first. Two others of that round were not caught either; the double closing they removed was needless and is gone, and the four faults of the second round stand in its place.
+
+**Found in the review**
+
+- The speed was cut off at the edge of the page at 640 px; seen in a real browser only. Fixed; the browser test of 19 checks the width. The `Red-Test` line of that fix (`90884c9`) names a test that did not see the fault, which was a mistake; the check in `697ce6b` does.
+- The first run of the new list missed 9 faults, because their tests stood in another package. Each has a test beside its code now.
+- `TestLoginOfTheProcessStoppedWithAReaderThatStandsStill` (07, `cmd/api/stream_blocked_test.go:35`) fails always on macOS outside Docker, also without this ticket. Its text of 30,000 letters has been stopped by the limit of 4,000 since 07, so it no longer fills the connection as its comment says. In `make test` it passes. Not changed: the user decides.

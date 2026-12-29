@@ -29,12 +29,13 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - A message that met an error is tried again after a growing wait, from 2 seconds to 5 minutes, for at most an hour after its first request; the others go on meanwhile. A 429 makes its channel wait as long as `Retry-After` says, for all workers. What the provider refuses for good is not tried again.
 - A message that may have arrived is asked about at the provider before it is closed, so "gönderildi" means that the provider accepted it. Without an answer for 70 minutes it is "belirsiz".
 - The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
-- The page of an approved campaign shows how many messages are sent, waiting, failed, skipped, uncertain or cancelled. It reads them again every second until the last one is final.
+- The page of an approved campaign is a live dashboard: for each channel the messages that are sent, waiting, failed, uncertain, skipped or cancelled, and the speed of the last 5 seconds. The server sends a full summary every second until the last message is final. If none comes for 5 seconds, the page says that the connection is lost and when the last one came, and tries again. The page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı".
+- `/metrics` has the totals of all workers in the format of Prometheus, read from the database: messages by channel and state, the length of the queue, requests that sent a message again, and 429s.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** Claude itself (an API key has no effect; its tools were tried once with 8 briefs outside the app), dashboard and metrics.
+**Not built yet:** Claude itself (an API key has no effect; its tools were tried once with 8 briefs outside the app).
 
 ## Setup
 
@@ -86,7 +87,7 @@ To try the approval, take the first or second brief, press "Onayla" and look at 
 
 To edit, press "Metni düzenle". A text such as `Merhaba {{first_name}}, %40 indirim: ornek.com` is saved with warnings; `Merhaba {{ad}}` is refused. Open the campaign in a second tab, save there and then in the first: the first says that the campaign has changed and keeps what you typed.
 
-To see the sending, approve the second brief: about 6,500 messages take about a minute, and the line under the approval counts along. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
+To see the sending, approve the second brief: about 6,500 messages take about a minute, and the numbers of each channel count along. `docker compose pause api` for 10 seconds shows the notice of a lost connection; `docker compose unpause api` ends it. The totals of all campaigns: `curl http://127.0.0.1:8080/metrics`. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
 
 ```sh
 docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
@@ -106,14 +107,16 @@ With other rates, for example `PROVIDER_TEMPORARY_ERROR_PERCENT=30 docker compos
 ## Tests
 
 ```sh
-make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
-make test-mutation   # plants faults in the segment rule, the content, the approval, the provider and the sending, and fails if the tests miss one
+make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL, the browser test
+make test-mutation   # plants faults in the segment rule, the content, the approval, the provider, the sending, the dashboard and the metrics, and fails if the tests miss one
 make test-mutation PKG=internal/provider   # only the faults of one package
 make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=30 for more, SEED=7 for one
 make audit           # govulncheck and npm audit; needs the network
 ```
 
 `make test` runs the chaos test with one fixed seed: the real processes, two campaigns from the brief to the end, a killed worker, withdrawn permissions, a stop and raised error rates; then every message is compared with the records of the provider. The seed fixes what the test does, not how the processes take turns, so a seed that failed may pass the next time.
+
+Its last step is the browser test in `e2e/`: headless Chromium goes from an example brief over the question, the text while it is written, an edit and the approval to the last message on the dashboard, and then repeats the campaign. The mock provider makes no errors there. The screenshot of a failure stays in `e2e/results/`. The first run downloads the browser; its image has 1.3 GB.
 
 All run in Docker, remove what they create and leave the development database alone. `make test-mutation` also updates `tools/mutation/caught.tsv`, which names the test that caught each fault, so that the next run starts with it. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
 
@@ -152,6 +155,7 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **The database decides what happens to a message next.** One read before each request finds the stop, the permission, the earlier attempts and the hour. Waits are times in the tables, so a restart loses none and all workers share those of a channel.
 - **A question counts for the limit** like a message, and "no record" is believed only once the request cannot be on its way any more: 10 seconds after an error of the provider, 60 after no answer.
 - **A message keeps one key for all its attempts,** so the provider delivers it once. The key holds a random part of the campaign and is never used again.
+- **The dashboard gets full summaries, not changes.** Whoever comes late or comes back is right after one event. A tab that is not shown closes its stream, because a browser has six connections to a server for all its tabs.
 - **The worker has a database role of its own,** which can change where a message stands but not its text, address or person. After the approval nobody can, not even the owner of the tables.
 
 ## Known limitations
@@ -170,6 +174,7 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Approval.** It cannot be taken back. A text that is too long for somebody has to be shortened by hand or produced again.
 - **Editing.** What was typed is lost if the page is left before "Kaydet". An emoji joined from several (👨‍👩‍👧) is refused. A card number divided between two texts is only warned about as two numbers. A text that is still being written is not checked: an invented discount can stand on the screen for a moment.
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Dashboard.** Seven or more windows that show campaigns being sent, all visible at the same time, take all connections of the browser: the seventh does not load until one of them is closed or hidden (tabs behind others do not count). The list of campaigns is read when it is opened. Campaigns are sent in turn, so the speed of one that waits is 0. `/metrics` has no login, like the rest of the app; it counts all messages at every read, 0.5 to 0.9 seconds with 700,000 of them.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
 - **Sending.** If a request arrives at the provider more than 60 seconds after it left, its message can already be closed: the page then says "atlandı", "iptal edildi" or "gönderilemedi", and the person gets it all the same, once. A `Retry-After` has no upper bound: a wrong one stops its channel for as long as it says, and a campaign that is stopped meanwhile stays "durduruluyor". An approved campaign cannot be edited into a new one, and there is no screen to withdraw a permission; both were left out. A stopped campaign cannot be resumed. Campaigns are sent in the order of their approval, so a small one waits for a large one before it. After the network stood still for more than 10 seconds, a channel sends about 77 a second for a minute. If something in the network keeps requests and passes them on more than a minute later, more than 100 can reach the provider in a second, but they are copies of messages that were sent again by then: in a trial 107 requests and at most 97 messages. Requests of single cut connections are not counted, because they cannot be told from the ones the provider drops: if something in the network kept many of them and passed them on together, the limit would be passed (109 in a second in a trial). A provider that needs more than about 115 ms for an answer slows sending down. If the database needs more than about 25 ms for a slot and a check, sending stops until it is faster.
