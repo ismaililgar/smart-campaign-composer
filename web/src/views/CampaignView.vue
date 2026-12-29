@@ -329,8 +329,8 @@ void load()
 
 <template>
   <p><RouterLink to="/">← Kampanyalar</RouterLink></p>
-  <p v-if="failureText" role="alert">{{ failureText }}</p>
-  <p v-if="error" role="alert">{{ error }}</p>
+  <p v-if="failureText" role="alert" class="failure">{{ failureText }}</p>
+  <p v-if="error" role="alert" class="failure">{{ error }}</p>
   <p v-if="!campaign && !error">Yükleniyor…</p>
   <template v-if="campaign">
     <h2>Kampanya {{ campaign.id }}</h2>
@@ -409,6 +409,16 @@ void load()
 </template>
 
 <style scoped>
+/* It stays in sight: the button that was refused may be far down the page. */
+.failure {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  border-left: 4px solid #b00020;
+  background: #fff;
+  color: #000;
+}
 blockquote {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
