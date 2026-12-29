@@ -75,6 +75,7 @@ a fresh lease looks too far ahead	TestALeaseWhenTheClockOfTheDatabaseJumps
 a gift allows every promise	TestAWordOfGroupBOrAnOldPromiseIsNotAllowedByAnother
 a gift allows no other word for it	TestAWordOfGroupAIsAllowedByAnotherThatGivesTheSame
 a group takes the keys of a condition	TestAKeyThatDoesNotBelongIsRejected
+a hidden character hides a card	TestAKeyOrACardNumberInABriefIsMasked
 a key is not unique	TestTheProvidersOwnSecondHoldsAClockSetForward
 a key that does not belong is dropped	TestAKeyThatDoesNotBelongIsRejected
 a late answer is taken	TestAnAnswerAfterTheTimeLimitIsNotTaken
@@ -83,13 +84,14 @@ a late slot is used	TestASlowCheckMakesTheSlotLateAndIsMadeAgain
 a late slot keeps its place	TestThePlaceIsFreeWhenNothingWasSent
 a limited question never ends	TestAQuestionThatOnlyGets429Ends
 a line break outside the body	TestControlAndFormatCharactersAreRefused
-a link is taken for a key	TestAKeyOrACardNumberIsNotStored
+a link is taken for a key	TestABriefWithoutASecretIsNotChanged
 a link made with a variable	TestAVariableNextToALinkIsRefused
 a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
 a lira sign before a number is not read	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
 a lira sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
 a lira sign right after a number is lost	TestANumberOfTheBriefIsAccepted
 a lira sign that ends a number is free	TestASignOfTheNumberBeforeIsNotReadAgain
+a list of days counts as a card	TestAListOfDaysIsNoCard
 a lone bir is a number	TestADigitNumberThatTheBriefsWordsDoNotSayIsRefused
 a longer number counts as alone	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 a message added before the approval is approved	TestAMessageAddedBeforeTheApprovalStopsIt
