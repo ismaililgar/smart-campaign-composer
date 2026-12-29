@@ -104,6 +104,9 @@ func (s *Store) Preview(ctx context.Context, id int64, now time.Time) (Preview, 
 	if p.Repeats, err = repeats(ctx, tx, c); err != nil {
 		return Preview{}, fmt.Errorf("preview campaign %d: %w", id, err)
 	}
+	if p.Samples, err = samples(ctx, tx, c, now); err != nil {
+		return Preview{}, fmt.Errorf("preview campaign %d: %w", id, err)
+	}
 	return p, nil
 }
 
@@ -152,6 +155,42 @@ func measure(ctx context.Context, q querier, c Campaign, now time.Time) (list st
 		}
 	}
 	return list, tooLong, nil
+}
+
+// samples returns the people of the list with the longest SMS, subject and body,
+// in this order, filled up with others to three. Of equal ones it is always the
+// same, so that the page does not change from one look to the next.
+func samples(ctx context.Context, q querier, c Campaign, now time.Time) ([]Sample, error) {
+	query, args, err := recipientList(c, now)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.Query(ctx, `WITH gets AS (
+			SELECT person_id, max(body) FILTER (WHERE channel = 'sms') AS sms,
+				max(subject) FILTER (WHERE channel = 'email') AS subject,
+				max(body) FILTER (WHERE channel = 'email') AS body
+			FROM (`+query+`) AS listed WHERE body <> '' GROUP BY person_id),
+		ranked AS (
+			SELECT *, row_number() OVER (ORDER BY char_length(sms) DESC NULLS LAST, person_id) AS by_sms,
+				row_number() OVER (ORDER BY char_length(subject) DESC NULLS LAST, person_id) AS by_subject,
+				row_number() OVER (ORDER BY char_length(body) DESC NULLS LAST, person_id) AS by_body
+			FROM gets)
+		SELECT p.first_name || ' ' || p.last_name, coalesce(r.sms, ''), coalesce(r.subject, ''), coalesce(r.body, '')
+		FROM ranked r JOIN people p ON p.id = r.person_id
+		ORDER BY CASE WHEN by_sms = 1 AND r.sms IS NOT NULL THEN 1
+			WHEN by_subject = 1 AND r.subject IS NOT NULL THEN 2
+			WHEN by_body = 1 AND r.body IS NOT NULL THEN 3
+			ELSE 4 END, r.person_id
+		LIMIT 3`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read the samples: %w", err)
+	}
+	// Nil without a row, as the repeats are.
+	found, err := pgx.AppendRows([]Sample(nil), rows, pgx.RowToStructByPos[Sample])
+	if err != nil {
+		return nil, fmt.Errorf("read the samples: %w", err)
+	}
+	return found, nil
 }
 
 // repeats returns the approved campaigns with the brief or the rule of c.

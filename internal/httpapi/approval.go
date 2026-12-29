@@ -15,6 +15,14 @@ type previewView struct {
 	List    string         `json:"list"`
 	TooLong map[string]int `json:"too_long"`
 	Repeats []repeatView   `json:"repeats"`
+	Samples []sampleView   `json:"samples"`
+}
+
+type sampleView struct {
+	Name    string `json:"name"`
+	SMS     string `json:"sms"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
 }
 
 type repeatView struct {
@@ -46,9 +54,13 @@ func (c *Campaigns) preview(w http.ResponseWriter, r *http.Request) {
 	v := previewView{
 		recipientsView: recipientsOf(preview.RecipientCounts),
 		List:           preview.List, TooLong: preview.TooLong, Repeats: make([]repeatView, len(preview.Repeats)),
+		Samples: make([]sampleView, len(preview.Samples)),
 	}
 	for i, repeat := range preview.Repeats {
 		v.Repeats[i] = repeatView(repeat)
+	}
+	for i, sample := range preview.Samples {
+		v.Samples[i] = sampleView(sample)
 	}
 	writeJSON(w, http.StatusOK, v)
 }
