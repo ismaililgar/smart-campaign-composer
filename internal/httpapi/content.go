@@ -309,8 +309,11 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 		}
 		return &job{run: func() { c.produce(campaign) }, cut: func() { c.endContent(campaign) }}
 	}) {
-		writeError(w, http.StatusTooManyRequests, busyContent)
-		return
+		// Without a place, a request that would start nothing still hears why.
+		if err = c.store.CheckContent(ctx, n, body.Version); err == nil {
+			writeError(w, http.StatusTooManyRequests, busyContent)
+			return
+		}
 	}
 	if err != nil {
 		refused(w, err, "İçerik yeniden üretilemedi.")

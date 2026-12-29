@@ -356,9 +356,7 @@ func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
 		SET state = 'preparing', rule = NULL, message = '', attempt = attempt + 1,
 		    attempt_ends_at = now() + interval '70 seconds'
-		WHERE id = $1 AND state NOT IN ('ready', 'rewrite') AND NOT unanswered
-			AND (state <> 'preparing' OR attempt_ends_at <= now())
-		RETURNING `+campaignColumns, id))
+		WHERE id = $1 AND `+retryable+` RETURNING `+campaignColumns, id))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if _, err := s.Campaign(ctx, id); errors.Is(err, ErrNoCampaign) {
@@ -369,6 +367,26 @@ func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 		return Campaign{}, fmt.Errorf("claim campaign %d: %w", id, err)
 	}
 	return c, nil
+}
+
+// retryable selects a campaign that may be tried again.
+const retryable = `state NOT IN ('ready', 'rewrite') AND NOT unanswered
+	AND (state <> 'preparing' OR attempt_ends_at <= now())`
+
+// CheckAttempt is nil if ClaimAttempt would take campaign id now, else
+// ErrNoCampaign or ErrNotRetryable. It changes nothing.
+func (s *Store) CheckAttempt(ctx context.Context, id int64) error {
+	var would bool
+	err := s.pool.QueryRow(ctx, "SELECT ("+retryable+") IS TRUE FROM campaigns WHERE id = $1", id).Scan(&would)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNoCampaign
+	case err != nil:
+		return fmt.Errorf("check campaign %d: %w", id, err)
+	case !would:
+		return ErrNotRetryable
+	}
+	return nil
 }
 
 // EndAttempt ends a running attempt without a result, so that the campaign can

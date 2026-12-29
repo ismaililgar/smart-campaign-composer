@@ -47,6 +47,23 @@ func (s *Store) ClaimContent(ctx context.Context, id int64, version int) (Campai
 	return s.changed(ctx, c, err, id)
 }
 
+// CheckContent is nil if ClaimContent would start a production now, else the
+// reason it would give. It changes nothing.
+func (s *Store) CheckContent(ctx context.Context, id int64, version int) error {
+	var would bool
+	c, err := scanCampaign(s.pool.QueryRow(ctx,
+		"SELECT "+campaignColumns+", ("+changeable+") FROM campaigns WHERE id = $1", id, version), &would)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNoCampaign
+	case err != nil:
+		return fmt.Errorf("check campaign %d: %w", id, err)
+	case !would:
+		return refusal(c)
+	}
+	return nil
+}
+
 // FinishContent stores what a production ended with, unless it is over: its end
 // has passed, another one has started or the campaign is approved. With a
 // problem the texts stay.

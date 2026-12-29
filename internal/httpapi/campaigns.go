@@ -27,11 +27,13 @@ type CampaignStore interface {
 	Campaigns(ctx context.Context) ([]db.Campaign, error)
 	CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (db.RecipientCounts, error)
 	ClaimAttempt(ctx context.Context, id int64) (db.Campaign, error)
+	CheckAttempt(ctx context.Context, id int64) error
 	FinishAttempt(ctx context.Context, id int64, attempt int, o db.Outcome) error
 	EndAttempt(ctx context.Context, id int64, attempt int) error
 	AnswerQuestions(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
 	CheckAnswers(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
 	ClaimContent(ctx context.Context, id int64, version int) (db.Campaign, error)
+	CheckContent(ctx context.Context, id int64, version int) error
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
@@ -327,10 +329,14 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 		}
 		return c.preparation(campaign)
 	}) {
-		writeError(w, http.StatusTooManyRequests, busyRetry)
-		return
+		// Without a place, a request that would start nothing still hears why.
+		if err = c.store.CheckAttempt(ctx, n); err == nil {
+			err = errFull
+		}
 	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busyRetry)
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
 	case errors.Is(err, db.ErrNotRetryable):
