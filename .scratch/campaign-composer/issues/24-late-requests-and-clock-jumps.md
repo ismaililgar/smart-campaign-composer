@@ -13,7 +13,7 @@
 
 ## State
 
-2026-12-30: scope, design and test changes 1-15 approved, no code yet. The tests that were left out have run against the prototype, which now has design 1a and a clock moved by `api` too. They add changes 16-21 below, which **wait for the approval of the user**. **Next:** (1) try change 21: the chaos test on a copy of the prototype with change 15, once with and once without the header, counting the late places freed early; adapt the change to what comes out. (2) Discuss the question before a stop with the user. (3) The approval of 16-21, then the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`; it can be gone after a reboot.
+2026-12-30: scope, design, test changes 1-20 and the question before a stop (row 25) approved, no code yet. Change 21 has been tried and rewritten and **waits for the approval of the user**. **Next:** the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`, and with changes 15 and 21 `/private/tmp/claude-501/s/575133640702/scratchpad/try21w`; both can be gone after a reboot.
 
 ## Prototypes
 
@@ -113,6 +113,7 @@ From outside 1-12 (Sonnet 5.6, 46,595 tokens, 10 s), 13-17 found while trying.
 | 22 | A provider that answers the cancel with 404, 405, 501 or an odd 200 | "Belirsiz", never "iptal edildi" or "atlandı" | User, limitation |
 | 24 | The hour is over, permission there: the cancel is answered "cancelled", "accepted", not at all until 70 min | "Gönderilemedi", "gönderildi", "belirsiz" for good | User, question 1 |
 | 23 | Not known, permission there, campaign running | Sent again with the same key, permission and stop checked before every try; one delivery | User, case 1 |
+| 25 | The question before a stop: waiting, on their way, uncertain and still tried, uncertain for good, final ones | N is the number of messages that are not final, those uncertain for good left out; the approved sentence | User, question before a stop |
 
 ## Approved tests that would change
 
@@ -136,7 +137,7 @@ Shown to the user on 2026-12-30 (see `## Comments`). **P**: failed against the p
 | 14 | `stop_test.go:83` | After the stop 1 "sending", also with an earlier lost answer | 1 "uncertain" there, not completed; 1 "sending" for the others | R |
 | 15 | `internal/chaos` | Every record of the provider is a delivery; events "found", "no record"; questions by GET | Records "cancelled" are none; events of the cancel. The six rules stay | P |
 
-Found on 2026-12-30 with the tests that had been left out and design 1a in the prototype. **Not approved yet.**
+Found on 2026-12-30 with the tests that had been left out and design 1a in the prototype. 16-20 approved by the user on 2026-12-30; 21 is **not approved yet**.
 
 | # | Test | Was | Becomes | Found |
 |---|---|---|---|---|
@@ -145,11 +146,23 @@ Found on 2026-12-30 with the tests that had been left out and design 1a in the p
 | 18 | `s/ask_test.go:270` `TestNotAskedWithin10SecondsOfTheRequest` | 8 s after the request: not asked before 10 s; without an answer still "sending" | Cancelled at once in both cases, "skipped" | P |
 | 19 | `cmd/api`, 10 lines in 7 files (`content_ends_at`, `attempt_ends_at` against `now()`) | The test ends the 70 s by the clock of the database | By `steady_now()`; no expectation changes. 3 cases failed without it, all 113 tests pass with it | P |
 | 20 | `s/places_test.go:23`, `slot_test.go` (5 calls), `place_test.go:124` | `Slot(ctx, channel)` | `Slot(ctx, channel, message)`, so that a late place knows its message; no expectation changes | P |
-| 21 | `internal/chaos/proxy_test.go`, the headers passed on | `Content-Type`, `Retry-After`, `Date` | And `Idempotent-Replayed`; without it no late place should be freed early in the chaos test. UNTRIED: found by reading only | R |
+| 21 | `internal/chaos`: the headers passed on; `letTimePass`; the events that have to happen | `Content-Type`, `Retry-After`, `Date`; a wait is cut short after 0.2 s; no event for a late place | And `Idempotent-Replayed`; a wait is cut short 2 s after the attempt at the earliest; "late place freed by a repeat" has to happen, counted by a trigger of the test | P |
+
+Change 21 was tried on 2026-12-30 with change 15 in a copy of the prototype. Late places freed early:
+
+| Chaos test | Places late | By the header | By a cancel answered "accepted" | Repeat answered before its place was late |
+|---|---|---|---|---|
+| Header not passed, seeds 1-5 | 670 | 0 | 9 | - |
+| Header passed, seeds 1-5 | 665 | 103 | 10 | 459 |
+| Header passed, a repeat waits 2 s at least, seeds 1-3 | 414 | 332 | 25 | 5 |
+| The same with the new event, seed 1 | 121 | 97 | 2 | 2 |
+| The same without the header, seed 1 | 100 | 0: **the test fails** | 2 | - |
+
+So the first wording was wrong: without the header places are freed too, by the cancel. The header alone is not enough either: the test shortens the waits, and most repeats were answered before their place counted as late (it does after 1.1 s at the earliest; the real first wait is 2 to 3 s). The six rules held in all 15 rounds, at most 88 requests in a second.
 
 What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin...` of `internal/db`, the browser test, and `internal/httpapi` but for change 13.
 
-**A text of the page that becomes untrue with design 1a:** the question before a stop says "Bekleyen N mesaj var; en çok bu kadarı iptal edilir". Uncertain messages leave "bekleyen" but can still be cancelled, so more than N could be. Proposed, not tried: "Bekleyen ya da sonucu belirsiz N mesaj var; en çok bu kadarı iptal edilir", with N counting both. No test holds the sentence; row 21 gets one.
+**The question before a stop, approved by the user (2026-12-30), not tried yet:** "Gönderim durdurulsun mu? Henüz sonuçlanmamış N mesaj var; en çok bu kadarı iptal edilir. Sağlayıcının kabul ettiği mesajlar geri alınamaz; kesin yanıt alınamayanlar belirsiz kalır. Durdurulan gönderim yeniden başlatılamaz." N counts every message that is not final: waiting, on its way, and uncertain while the worker still tries. Those that stay uncertain for good after 70 minutes are left out, but the number under "Belirsiz" has both, so the API gives the number of open messages as well. Row 25.
 
 ## Left open, accepted by the user (2026-12-30)
 
@@ -171,3 +184,4 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 - **User approved (2026-12-30):** design 1-5 and 1a, test changes 1-15, and the new text under "Belirsiz": "Mesaj sağlayıcıya ulaşmış olabilir ama kesin yanıt alınamadı. Kampanya sürerken sonucu netleştirmeye devam ederiz; kişi aynı mesajı iki kez almaz."
 - 2026-12-30, found while running the left out tests: this file said that no test holds the text under "Belirsiz"; `CampaignWatch.test.ts:180` does. `apply_stop()` of migration 009 makes messages due by the clock of the database and has to use `steady_now()` (migration 015). If the database is silent while the processes live on, the steady clock stays behind by that time (17 s in the trial), so waits get longer by it, as the matrix says.
 - **User decided (2026-12-30):** finding change 21 by reading is not enough: it is tried first and changed to fit the result. The sentence of the question before a stop ("en çok bu kadarı iptal edilir") is not approved; the user wants to discuss it in the next session.
+- **User approved (2026-12-30):** test changes 16-20. The question before a stop: what N counts, the number of open messages in the API, and the sentence, as the AI proposed them after the discussion. The earlier proposal of the AI, "Bekleyen ya da sonucu belirsiz N mesaj", would have counted the messages that are uncertain for good too, which nothing can cancel any more.
