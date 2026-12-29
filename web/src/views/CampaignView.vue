@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   ApiError,
+  answerQuestions,
   approveCampaign,
   fetchCampaign,
   fetchLLM,
@@ -12,12 +13,14 @@ import {
   retryCampaign,
   saveChannels,
   stopCampaign,
+  type Answer,
   type Campaign,
   type Channels,
   type Preview,
   type Recipients,
 } from '../api'
 import CampaignContent from '../components/CampaignContent.vue'
+import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 
@@ -38,26 +41,39 @@ const sending = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
 let reads = 0
-// An approval or a stop was tried and the campaign has not been read since: what
+// An approval, a stop or an answer was tried and the campaign has not been read since: what
 // is shown may be out of date.
 const unread = ref(false)
-type Action = 'approval' | 'stop'
+type Action = 'approval' | 'stop' | 'answers'
+// The round the last answers were for.
+let answeredRound = 0
 // Why the last action failed, if that has to outlast later reads: the server
-// refused it, or an approval or a stop got no answer.
+// refused it, or an approval, a stop or answers got no answer.
 const failure = ref<{ error: ApiError; action?: Action }>()
 const failureText = computed(() => {
   if (!failure.value) return ''
   const { error: e, action } = failure.value
   // Whoever stopped it, what was wished for has happened.
   if (action === 'stop' && campaign.value?.progress?.stopped) return ''
+  // Answers whose round is closed have arrived.
+  if (action === 'answers' && !e.refused && campaign.value?.questions?.round !== answeredRound) {
+    return ''
+  }
   // Without a no the request may have been taken: that it was not is said only
   // of a campaign that was read and does not show it.
   const taken = action === 'approval' && campaign.value?.approved
   return e.refused || !(unread.value || taken) ? e.message : ''
 })
 
-// Each state that asks the marketer to write the brief again.
-const rewrite = ['question', 'unsupported', 'not_recognized']
+// States from which the marketer may start over with the same brief.
+const reusable = ['question', 'unsupported', 'not_recognized', 'rewrite', 'failed']
+
+// A question that can be answered does not ask for a new brief.
+const advises = computed(() => {
+  const state = campaign.value?.state
+  if (state === 'question') return !campaign.value?.questions
+  return state === 'unsupported' || state === 'not_recognized'
+})
 
 async function load() {
   clearTimeout(timer)
@@ -176,6 +192,18 @@ const approve = () =>
     }
   }, 'approval')
 
+const answer = (round: number, answers: Answer[]) => {
+  if (sending.value) return
+  answeredRound = round
+  return change(async () => {
+    try {
+      await answerQuestions(id, round, answers)
+    } finally {
+      unread.value = true
+    }
+  }, 'answers')
+}
+
 const stop = () =>
   change(async () => {
     try {
@@ -208,11 +236,39 @@ void load()
     </p>
     <p v-if="campaign.state === 'preparing'">Segment hazırlanıyor…</p>
     <p v-if="campaign.message">{{ campaign.message }}</p>
-    <p v-if="rewrite.includes(campaign.state)">Brief'i değiştirip yeni bir kampanya oluşturun.</p>
+    <p v-if="advises">Brief'i değiştirip yeni bir kampanya oluşturun.</p>
     <ul v-if="campaign.state === 'not_recognized'">
       <li v-for="example in examples" :key="example">{{ example }}</li>
     </ul>
     <button v-if="campaign.can_retry" type="button" :disabled="sending" @click="retry">Tekrar dene</button>
+    <p v-if="reusable.includes(campaign.state)">
+      <RouterLink data-test="reuse" :to="`/?from=${campaign.id}`">Bu brief'le yeni kampanya</RouterLink>
+    </p>
+
+    <template v-if="campaign.answered?.length">
+      <h3>Cevaplar</h3>
+      <ul data-test="answered">
+        <li v-for="(item, i) in campaign.answered" :key="i">
+          {{ item.question }} <strong>{{ item.answer }}</strong>
+          {{ item.typed ? '(yazdınız)' : '(seçenek)' }}
+        </li>
+      </ul>
+    </template>
+
+    <CampaignQuestions
+      v-if="campaign.state === 'question' && campaign.questions"
+      :key="campaign.questions.round"
+      :questions="campaign.questions"
+      :answered="campaign.answered"
+      :sending="sending"
+      @answer="answer"
+    />
+
+    <ul v-if="campaign.settings" data-test="settings">
+      <li v-for="setting in campaign.settings" :key="setting.name">
+        {{ setting.name }}: {{ setting.value }}{{ setting.default ? ' (varsayılan)' : '' }}
+      </li>
+    </ul>
 
     <template v-if="campaign.conditions">
       <h3>Koşullar</h3>

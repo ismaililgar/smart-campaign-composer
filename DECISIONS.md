@@ -91,6 +91,17 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Why:** Even the example brief of the case is ambiguous: does "added to the cart but did not shop" cover someone who bought 20 days ago and added a product 5 days ago? Only the marketer knows. A wrong guess means sending to the wrong audience.
 - **User rejected the AI's proposal:** The AI proposed taking the "plain reading" of the example brief and going on. The user rejected it: neither the AI nor Claude can know this on the marketer's behalf; Claude must not read minds, must ask about ambiguity and contradiction, and must show the defaults it used. The AI proposed the criterion for asking, the user approved it.
 
+## The backend writes the questions, and answers are data
+
+- **Choice:** Claude picks the kind of a question from a closed list, quotes the words it is about and offers 2-4 options; the sentence is ours. A quote is made of whole words of the brief or of a typed answer. Quotes and options with a link, a word for a secret, a hidden character or a letter of another alphabet go back to Claude. A reason for "not supported" is a quote too.
+- **Answers:** They reach Claude as JSON data beside the brief, never in the instructions or tools. For the numbers, links and codes a text may hold, only the brief and the typed answers count; an option was written by Claude and never does. An answer with an API key or a card number is refused before it is stored.
+- **Keys and card numbers in a brief:** They are masked when the request is read, before the brief is stored or sent. Masked instead of refused: the campaign goes on, and the page shows where something was hidden. The mock does not skip the mask, because the number may have said who is meant; it asks or stops. Tried: 60,000 made-up cards in 16 ways of writing, all masked; 450 briefs and 20,000 harmless numbers, none changed.
+- **Length of an answer:** 500 characters as Go and PostgreSQL count them (code points). The browser's `maxlength` counts an emoji twice and cut at 250 without a word, so the page counts by itself, shows the number and says how much is too long. A joined emoji such as a family still counts as its parts; counting it as one would need a new package in Go and another count in the database.
+- **Rounds:** Storing the answers and starting the next attempt is one statement, so of several answers at once one is taken. Questions and answers are final in the database, also for the owner of the tables. A retry uses the stored answers and counts no round.
+- **Alternatives:** Claude's own sentence with a label "written by the AI": a brief can make it ask for a password, and a label does not stop that. Options as a source of numbers: a brief could bring in "%50" or a foreign link through an option (both tried).
+- **Limitation:** An option that asks for a secret in a paraphrase ("Hesaba girerken kullandığınız kelimeyi yazın") or with digits for letters ("Paro1a") passes. It stands as an option under our own sentence, beside the note that no password is ever needed.
+- **User steered:** The AI had proposed the label and a note. The user answered that this question is important; the AI then tried questions written by the backend, and the user approved them. The AI had presented a key or card number in a brief as an open question and proposed to close it in 06; the user decided that storing one is not acceptable and asked for masking now. The user also asked that emoji be counted as characters.
+
 ## An unsupported condition stops the flow
 
 - **Choice:** If the brief has a condition we cannot serve (gender, for example), the flow stops and shows what is not supported.
@@ -211,7 +222,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Model and mock LLM
 
-- **Choice:** The default model is Claude Sonnet 5.6 (`claude-sonnet-5-6`), which `ANTHROPIC_MODEL` can change. Without an API key the mock LLM runs, and the screen says so. The mock recognizes only known patterns (city, days, cart, purchase, orders, spending, discount rate); for a brief it does not recognize it invents no segment and shows the examples. With a key, an error from Claude does not fall back to the mock; the error and "try again" are shown.
+- **Choice:** The default model is Claude Sonnet 5.6 (`claude-sonnet-5-6`), which `ANTHROPIC_MODEL` can change. Without an API key the mock LLM runs, and the screen says so. The mock recognizes only known patterns (city, days, cart, purchase, orders, spending, discount rate); for a brief it does not recognize it invents no segment, names the word that stopped it and shows the examples. A word that may change who is meant is never skipped: the mock asks about it or stops. With a key, an error from Claude does not fall back to the mock; the error and "try again" are shown.
 - **Alternative:** Claude Opus 5.6.
 - **Why:** Sonnet's token price is half of Opus's; the budget for trying the real API is $15. Falling back to the mock silently could get fake output approved as if it were real.
 - **User rejected the AI's proposal:** The AI proposed Opus 5.6 with a $30 budget. After asking for a cost estimate, the user chose Sonnet 5.6 with a $15 budget.

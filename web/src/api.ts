@@ -118,10 +118,35 @@ export interface Progress {
   stopped?: boolean
 }
 
+// The questions that wait for an answer.
+export interface Questions {
+  round: number
+  items: { text: string; options: string[] }[]
+}
+
+export interface Answered {
+  question: string
+  answer: string
+  typed: boolean
+}
+
+// An option is counted from 1.
+export type Answer = { option: number } | { text: string }
+
+export interface Setting {
+  name: string
+  value: string
+  default: boolean
+}
+
 export interface Campaign extends CampaignSummary {
   message: string
   can_retry: boolean
   conditions?: Condition
+  // Only while a round is open.
+  questions?: Questions
+  answered?: Answered[]
+  settings?: Setting[]
   // Of a campaign with a ready segment.
   version?: number
   channels?: Channels
@@ -161,6 +186,11 @@ export async function retryCampaign(id: string): Promise<void> {
   await request('Kampanya yeniden denenemedi.', `/api/campaigns/${encodeURIComponent(id)}/segment`, {
     method: 'POST',
   })
+}
+
+export async function answerQuestions(id: string, round: number, answers: Answer[]): Promise<void> {
+  const url = `/api/campaigns/${encodeURIComponent(id)}/answers`
+  await request('Cevaplar gönderilemedi.', url, send('POST', { round, answers }))
 }
 
 // Approval is what is about to be approved.

@@ -23,6 +23,7 @@ type readyView struct {
 	Version  int           `json:"version"`
 	Channels channelsView  `json:"channels"`
 	Content  contentView   `json:"content"`
+	Settings []settingView `json:"settings"`
 	Approved *receiptView  `json:"approved,omitempty"`
 	Progress *progressView `json:"progress,omitempty"`
 }
@@ -59,14 +60,16 @@ type receiptView struct {
 	Email      int       `json:"email"`
 }
 
-// fullView is view with the version, the channels and the content.
+// fullView is view with the questions and answers, and of a ready campaign with
+// the version, the channels, the settings and the content.
 func fullView(c db.Campaign) campaignView {
 	v := view(c)
+	v.Questions, v.Answered = openRound(c), answeredOf(c.Rounds)
 	if c.State != db.Ready {
 		return v
 	}
 	v.readyView = &readyView{
-		Version: c.Version, Channels: channelsView(c.Channels),
+		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
 			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{},
@@ -74,7 +77,8 @@ func fullView(c db.Campaign) campaignView {
 	}
 	// A channel without a text has nothing to warn about.
 	written := content.Channels{SMS: c.Channels.SMS && c.Texts.SMS != "", Email: c.Channels.Email && c.Texts.Body != ""}
-	for _, w := range content.Warnings(c.Texts, written, c.Brief, c.Rule) {
+	source := composer.Source(c.Brief, answersOf(c.Rounds)...)
+	for _, w := range content.Warnings(c.Texts, written, source, c.Rule) {
 		v.Content.Warnings = append(v.Content.Warnings, sentence(w))
 	}
 	if c.Receipt != nil {
@@ -181,7 +185,7 @@ func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign) (t con
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels)
+	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {

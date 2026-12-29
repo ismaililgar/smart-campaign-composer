@@ -1,282 +1,283 @@
 package mockllm
 
+// This file puts together what was read: a rule, questions, or why neither.
+
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
-	"campaign-composer/internal/person"
+	"campaign-composer/internal/composer"
+	"campaign-composer/internal/llm"
 )
-
-// reading is what the mock understood of a brief.
-type reading struct {
-	conditions []map[string]any // in the order of the brief, without id and parent
-	everyone   bool             // said outright, without any condition
-	ambiguous  bool             // "did not shop" after a cart, without its own period
-}
-
-func lower(s string) string { return strings.ToLowerSpecial(unicode.TurkishCase, s) }
-
-// words writes brief in lower case with one space around every word and
-// punctuation mark. A point or comma between digits belongs to the number.
-func words(brief string) string {
-	runes := []rune(strings.NewReplacer("’", "'", "‘", "'").Replace(lower(brief)))
-	var b strings.Builder
-	for i, r := range runes {
-		between := i > 0 && i+1 < len(runes) && unicode.IsDigit(runes[i-1]) && unicode.IsDigit(runes[i+1])
-		if strings.ContainsRune(`.,;:!?()"“”«»…`, r) && !((r == '.' || r == ',') && between) {
-			b.WriteString(" " + string(r) + " ")
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return " " + strings.Join(strings.Fields(b.String()), " ") + " "
-}
-
-// harmless are the words that change neither who is targeted nor how: whatever
-// is left of a brief must be one of them.
-var harmless = strings.Fields(`. , ! ? : " “ ” « » … §
-	müşteriler müşterilere müşterilerimize kullanıcılar kullanıcılara kullanıcılarımıza kişiler kişilere
-	yaşayan yaşayanlar yaşayanlara oturan oturanlar oturanlara olan olanlara ve ama
-	indirim indirimi kuponu kampanya kampanyası hatırlatma hatırlatması mesaj mesajı
-	gönder gönderin gönderelim yolla samimi kısa sade resmi bir olsun`)
-
-var provinces = func() map[string]string {
-	m := map[string]string{}
-	for _, name := range person.Provinces {
-		m[lower(name)] = name
-	}
-	return m
-}()
 
 const (
-	days       = `son (\d+) günde`
-	comparison = `(en az|en fazla|tam)`
-	people     = `(?:lara|lere)?`
+	maxQuestions = 3
+	maxOption    = 300
 )
-
-var province = func() string {
-	names := make([]string, 0, len(provinces))
-	for name := range provinces {
-		names = append(names, regexp.QuoteMeta(name))
-	}
-	slices.Sort(names)
-	return `(` + strings.Join(names, "|") + `)(?:'?(?:da|de|ta|te)(?:ki(?:ler|lere|lerimize)?)?)?`
-}()
-
-// Every pattern stands between spaces; its first group is what it takes.
-func pattern(body string) *regexp.Regexp { return regexp.MustCompile(` (` + body + `) `) }
-
-var (
-	countPattern = pattern(`(?:` + days + ` )?` + comparison +
-		` (\d+) (?:(?:kez|defa|adet) )?(?:sipariş veren|sipariş vermiş|alışveriş yapan)` + people)
-	spendPattern = pattern(`(?:toplam(?:da)? )?(?:` + days + ` )?(?:toplam(?:da)? )?` + comparison +
-		` ([0-9.,]+) (?:tl|lira) (?:harcayan|harcama yapan|alışveriş yapan)` + people)
-	cartPattern     = pattern(days + ` (?:sepetine|sepete) (?:ürün )?(ekleyen|eklemeyen|ekleyip)` + people)
-	purchasePattern = pattern(days + ` (alışveriş yapan|alışveriş yapmayan|sipariş veren|sipariş vermeyen)` + people)
-	cityPattern     = pattern(province + `(?: (?:, |veya |ya da |ve )` + province + `)*`)
-	everyonePattern = pattern(`herkese|(?:tüm|bütün) (?:müşterilere|müşterilerimize|kullanıcılara|kullanıcılarımıza|kişilere)`)
-	discountPattern = pattern(`(?:% ?|yüzde )[0-9]{1,3}(?:'?(?:lik|lük|luk|lık))? indirim`)
-	unbounded       = regexp.MustCompile(`^ (?:(?:ama|fakat|ancak|ve|,) )?(alışveriş yapmayan` + people + `) `)
-	oneProvince     = regexp.MustCompile(`^` + province + `$`)
-	liras           = regexp.MustCompile(`^([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(,[0-9]{1,2})?$`)
-)
-
-var operators = map[string]string{"en az": "gte", "en fazla": "lte", "tam": "eq"}
-
-// text is a brief whose recognized parts are blanked out as they are taken.
-type text struct{ s string }
-
-// match is one taken part: where it starts, where it ends and its groups.
-type match struct {
-	at, end int
-	groups  []string
-}
-
-// take returns every match of re and blanks it out.
-func (t *text) take(re *regexp.Regexp) []match {
-	var matches []match
-	for {
-		found := re.FindStringSubmatchIndex(t.s)
-		if found == nil {
-			return matches
-		}
-		m := match{at: found[2], end: found[3]}
-		for i := 4; i < len(found); i += 2 {
-			group := ""
-			if found[i] >= 0 {
-				group = t.s[found[i]:found[i+1]]
-			}
-			m.groups = append(m.groups, group)
-		}
-		m.groups = append(m.groups, t.s[m.at:m.end])
-		t.blank(m.at, m.end)
-		matches = append(matches, m)
-	}
-}
-
-func (t *text) blank(from, to int) {
-	t.s = t.s[:from] + strings.Repeat("#", to-from) + t.s[to:]
-}
-
-// recognize reads a brief. ok is false unless every word of it was understood.
-func recognize(brief string) (read reading, ok bool) {
-	rest, _, _, once := extract(brief)
-	t := &text{words(rest)}
-	type placed struct {
-		at        int
-		condition map[string]any
-	}
-	var found []placed
-	// once: no kind of phrase appears twice.
-	each := func(re *regexp.Regexp, build func(match) (map[string]any, bool)) []match {
-		matches := t.take(re)
-		once = once && len(matches) <= 1
-		for _, m := range matches {
-			condition, fits := build(m)
-			once = once && fits
-			found = append(found, placed{m.at, condition})
-		}
-		return matches
-	}
-
-	each(countPattern, func(m match) (map[string]any, bool) {
-		c := map[string]any{"field": "order_count", "operator": operators[m.groups[1]]}
-		n, err := strconv.Atoi(m.groups[2])
-		c["number"] = n
-		return c, period(c, m.groups[0]) && err == nil && n <= 1_000_000
-	})
-	each(spendPattern, func(m match) (map[string]any, bool) {
-		c := map[string]any{"field": "total_spent", "operator": operators[m.groups[1]]}
-		parts := liras.FindStringSubmatch(m.groups[2])
-		if parts == nil {
-			return c, false
-		}
-		amount := strings.ReplaceAll(parts[1], ".", "") + strings.Replace(parts[2], ",", ".", 1)
-		n, err := strconv.ParseFloat(amount, 64)
-		c["amount_tl"] = json.Number(amount)
-		return c, period(c, m.groups[0]) && err == nil && n <= 100_000_000
-	})
-	carts := each(cartPattern, func(m match) (map[string]any, bool) {
-		c := map[string]any{"field": "cart_added", "operator": "in_last_days"}
-		if m.groups[1] == "eklemeyen" {
-			c["operator"] = "not_in_last_days"
-		}
-		return c, period(c, m.groups[0])
-	})
-	for _, cart := range carts {
-		if at := unbounded.FindStringSubmatchIndex(t.s[cart.end:]); at != nil {
-			t.blank(cart.end, cart.end+at[3])
-			read.ambiguous = true
-		}
-	}
-	each(purchasePattern, func(m match) (map[string]any, bool) {
-		c := map[string]any{"field": "purchased", "operator": "in_last_days"}
-		if strings.HasSuffix(m.groups[1], "mayan") || strings.HasSuffix(m.groups[1], "meyen") {
-			c["operator"] = "not_in_last_days"
-		}
-		return c, period(c, m.groups[0])
-	})
-	each(cityPattern, func(m match) (map[string]any, bool) {
-		var cities []string
-		for _, word := range strings.Fields(m.groups[len(m.groups)-1]) {
-			if name := oneProvince.FindStringSubmatch(word); name != nil {
-				if slices.Contains(cities, provinces[name[1]]) {
-					return nil, false
-				}
-				cities = append(cities, provinces[name[1]])
-			}
-		}
-		return map[string]any{"field": "city", "operator": "in", "cities": cities}, true
-	})
-	everyone := t.take(everyonePattern)
-	discounts := t.take(discountPattern)
-
-	for _, word := range strings.Fields(t.s) {
-		if strings.Trim(word, "#") != "" && !slices.Contains(harmless, word) {
-			return reading{}, false
-		}
-	}
-	for _, m := range everyone {
-		once = once && (len(found) == 0 || describes(t.s[:m.at]))
-	}
-	slices.SortFunc(found, func(a, b placed) int { return a.at - b.at })
-	dated := false // a condition before has a period
-	for _, p := range found {
-		// A total without a period after one may be meant to share it.
-		total := p.condition["field"] == "order_count" || p.condition["field"] == "total_spent"
-		_, own := p.condition["last_days"]
-		once = once && !(total && !own && dated)
-		dated = dated || own
-		read.conditions = append(read.conditions, p.condition)
-	}
-	read.everyone = len(found) == 0 && len(everyone) > 0
-	audience := len(found) > 0 || read.everyone
-	return read, once && len(discounts) <= 1 && len(everyone) <= 1 && audience
-}
-
-// describes reports whether a condition stands right before an everyone phrase,
-// which is then the noun it describes. Anywhere else beside a condition,
-// everyone is an audience of its own.
-func describes(before string) bool {
-	words := strings.Fields(before)
-	for len(words) > 0 && slices.Contains([]string{"yaşayan", "oturan", "olan"}, words[len(words)-1]) {
-		words = words[:len(words)-1]
-	}
-	return len(words) > 0 && strings.HasSuffix(words[len(words)-1], "#")
-}
-
-// period sets last_days of c from the number of days, if the phrase had one.
-// It is false for a number out of range.
-func period(c map[string]any, written string) bool {
-	if written == "" {
-		return true
-	}
-	n, err := strconv.Atoi(written)
-	c["last_days"] = n
-	return err == nil && n >= 1 && n <= 3650
-}
 
 var (
 	linkPattern = regexp.MustCompile(`^(?:(?i:https?://|www\.)\S+|` +
 		`(?:[A-Za-z0-9-]+\.)+(?:com\.tr|net\.tr|org\.tr|com|net|org|io|co|shop|store|app|biz|info|tr)(?:/\S*)?)$`)
-	// "BAHAR25 koduyla" or "kod: BAHAR25"; the group is the code.
-	codePattern = regexp.MustCompile(`(?:^|\s)(?:([\p{L}\p{N}]{3,20}) (?i:koduyla)|(?i:kod|kodu):\s*([\p{L}\p{N}]{3,20}))(?:$|[\s.,;!?])`)
+	everyonePattern = pattern(`herkese|(?:tum|butun|kayitli) (?:musterilere|musterilerimize|kullanicilara|` +
+		`kullanicilarimiza|uyelere|uyelerimize|kisilere|herkese)`)
+	twoLists = pattern(`bir de`) // "also": not one audience
 )
+
+var couponWords = []string{"kod", "kodu", "kodunu", "kupon", "kuponu", "ceki"}
 
 // isCode tells a code from a word before "koduyla": it has a digit or is written
 // in capitals, and has a letter.
 func isCode(s string) bool {
-	return strings.ContainsFunc(s, unicode.IsLetter) &&
+	n := len([]rune(s))
+	return n >= 3 && n <= 20 &&
+		!strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) &&
+		strings.ContainsFunc(s, unicode.IsLetter) &&
 		(strings.ContainsFunc(s, unicode.IsDigit) || !strings.ContainsFunc(s, unicode.IsLower))
 }
 
-// extract takes the link and the discount code out of brief, leaving a mark in
-// their places. once is false if there is more than one of either.
-func extract(brief string) (rest, link, code string, once bool) {
-	once = true
-	parts := strings.Fields(brief)
-	for i, part := range parts {
-		bare := strings.TrimRight(part, ".,;:!?")
-		if !linkPattern.MatchString(bare) {
+// linkAndCode takes the link and the discount code, as written. once is false if
+// there is more than one of either.
+func linkAndCode(s *scan) (link, code string, once bool) {
+	var links, codes []string
+	for i := range s.words {
+		written := s.quote(i, i)
+		switch {
+		case linkPattern.MatchString(written):
+			links = append(links, written)
+		case isCode(written) && (s.is(i+1, []string{"koduyla"}) || strings.ContainsFunc(written, unicode.IsDigit) &&
+			!strings.ContainsFunc(written, unicode.IsLower) && (s.is(i+1, couponWords) || s.is(i-1, couponWords)) ||
+			s.is(i-1, []string{":"}) && s.is(i-2, []string{"kod", "kodu"})):
+			codes = append(codes, written)
+			if s.is(i-1, []string{":"}) {
+				s.left[i-1], s.left[i-2] = "§", "§"
+			}
+		default:
 			continue
 		}
-		once = once && link == ""
-		link = bare
-		parts[i] = "§ " + part[len(bare):]
+		s.left[i] = "§"
 	}
-	rest = strings.Join(parts, " ")
-	for _, found := range codePattern.FindAllStringSubmatch(rest, -1) {
-		written := found[1] + found[2]
-		if !isCode(written) {
-			continue
+	once = len(links) <= 1 && len(codes) <= 1
+	return strings.Join(links[:min(len(links), 1)], ""), strings.Join(codes[:min(len(codes), 1)], ""), once
+}
+
+// items is the input of propose_segment for conditions that must all hold.
+func items(all []*condition) json.RawMessage {
+	list := []map[string]any{}
+	if len(all) > 0 {
+		list = append(list, map[string]any{"id": "g", "parent": nil, "connective": "and"})
+	}
+	for i, c := range all {
+		item := map[string]any{"id": fmt.Sprintf("c%d", i+1), "parent": "g"}
+		for key, value := range c.values {
+			item[key] = value
 		}
-		once = once && code == ""
-		code = written
-		rest = strings.Replace(rest, strings.TrimRight(strings.TrimSpace(found[0]), ".,;!?"), "§", 1)
+		list = append(list, item)
 	}
-	return rest, link, code, once
+	raw, err := json.Marshal(map[string]any{"everyone": len(all) == 0, "items": list})
+	if err != nil {
+		panic(err) // strings and numbers only
+	}
+	return raw
+}
+
+// severalLists reports whether a condition follows the end of an audience, as in
+// "müşterilere ve ... yapanlara": that may mean both lists, not their overlap.
+func severalLists(s *scan, all []*condition) bool {
+	if len(s.take(twoLists, "bir")) > 0 {
+		return true
+	}
+	for i, word := range s.words {
+		ends := pluralWord.MatchString(word.f) && (s.left[i] == "#" || s.left[i] == "@" || audienceNoun.MatchString(word.f))
+		if ends && slices.ContainsFunc(all, func(c *condition) bool {
+			inside := slices.ContainsFunc(all, func(o *condition) bool { return o.first <= i && i < o.last })
+			return c.first > i && !inside
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// madeWith reports whether a condition may go on from the words before it, as in
+// "indirim koduyla alışveriş yapan", which says how they bought.
+func madeWith(s *scan, all []*condition) bool {
+	return slices.ContainsFunc(all, func(c *condition) bool {
+		i := c.first - 1
+		for i >= 0 && s.left[i] == "@" {
+			i--
+		}
+		return s.is(i, []string{"koduyla"}) || s.is(i, []string{"ile"}) && i > 0 && s.left[i-1] != "@"
+	})
+}
+
+// questions are what the conditions leave open. fine is false if they contradict
+// each other.
+func questions(s *scan, all []*condition) (asked []open, out []*condition, fine bool) {
+	slices.SortFunc(all, func(a, b *condition) int { return a.first - b.first })
+	cart, carts := 0, 0
+	fields := map[any]int{}
+	for _, c := range all {
+		if c.values["field"] == "cart_added" {
+			carts++
+			cart, _ = c.values["last_days"].(int)
+		}
+	}
+	shared := 0 // the period of the latest condition before
+	left := []*condition{}
+	for _, c := range all {
+		field := c.values["field"]
+		fields[field]++
+		days, has := c.values["last_days"].(int)
+		total := field == "order_count" || field == "total_spent"
+		switch {
+		case field == "purchased" && c.noPeriod && carts > 0 && c.values["operator"] == "not_in_last_days":
+			phrase := c.phrase
+			c.values = map[string]any{}
+			asked = append(asked, meaningQuestion(c, phrase, cart))
+		case c.noPeriod:
+			asked = append(asked, periodQuestion(c))
+		case total && !has && shared > 0:
+			asked = append(asked, sharedQuestion(c, shared))
+		}
+		if has {
+			shared = days
+		}
+		if c.left {
+			left = append(left, c)
+		}
+		out = append(out, c)
+	}
+	fine = fields["purchased"]+fields["purchased_after_last_cart"] <= 1
+	for _, n := range fields {
+		fine = fine && n <= 1
+	}
+	// What was left in the cart was not bought: said elsewhere, or asked.
+	for _, c := range left {
+		said := false
+		for _, o := range all {
+			switch o.values["field"] {
+			case "purchased", nil:
+				said = true
+				fine = fine && o.values["operator"] != "in_last_days"
+			case "purchased_after_last_cart":
+				said = true
+			}
+		}
+		if !said {
+			bought := &condition{first: c.first, last: c.last, values: map[string]any{}, phrase: c.phrase}
+			asked = append(asked, meaningQuestion(bought, c.phrase, cart))
+			out = append(out, bought)
+		}
+	}
+	return asked, out, fine
+}
+
+// quoteOfPeople takes the text of the message in quotation marks. may is true for
+// one that may say who is meant, with the word that does.
+func quoteOfPeople(s *scan) (word string, may bool) {
+	for _, m := range s.take(quotedText, "§") {
+		// Words in quotes before the people describe them.
+		if i := m.last + 1; i < len(s.words) && audienceNoun.MatchString(s.words[i].f) {
+			return s.quote(m.first, m.last), true
+		}
+		for i := m.first; i <= m.last; i++ {
+			if !strings.ContainsAny(s.words[i].f, marks) && s.words[i].f != "'" && s.decides(i) || oneProvince.MatchString(s.words[i].f) {
+				return s.quote(i, i), true
+			}
+		}
+	}
+	return "", false
+}
+
+// read answers a brief with the answers given so far.
+func read(brief string, answers []clarification) (llm.Response, error) {
+	s := newScan(brief)
+	_, _, once := linkAndCode(s)
+	for i, word := range s.left {
+		if unsupportedWord.MatchString(word) {
+			return call(composer.ReportUnsupported, map[string]string{"phrase": s.quote(i, i)})
+		}
+	}
+	if word, may := quoteOfPeople(s); may {
+		return llm.Response{}, llm.NotRecognized{Word: word}
+	}
+	all, fine := conditions(s)
+	fine = apart(s, all) && fine
+	if slices.ContainsFunc(all, func(c *condition) bool { return c.values["field"] == "registered" }) {
+		s.take(newMembers, "#")
+	}
+	everyone := s.take(everyonePattern, "#")
+	set, saidOnce := message(s)
+	aside(s)
+	several := severalLists(s, all) || madeWith(s, all)
+
+	unknown := s.unknown()
+	for _, i := range unknown {
+		if s.decides(i) {
+			return llm.Response{}, llm.NotRecognized{Word: s.quote(i, i)}
+		}
+	}
+	asked, all, consistent := questions(s, all)
+	// Beside a condition, "everyone" may only be the noun it describes.
+	for _, m := range everyone {
+		at := m.first - 1
+		for at >= 0 && s.is(at, []string{"yasayan", "oturan", "olan", "yasayip", "oturup", "olup"}) {
+			at--
+		}
+		if len(all) > 0 && (at < 0 || s.left[at] != "#" && s.left[at] != "@") {
+			fine = false
+		}
+	}
+	audience := len(all) > 0 || len(everyone) > 0
+	if !once || !fine || !saidOnce || !consistent || several || !audience || len(everyone) > 1 {
+		return llm.Response{}, llm.ErrNotRecognized
+	}
+
+	stop := "" // the word that the marketer says changes the audience
+	if len(unknown) > 0 {
+		understood, ok := described(all)
+		if !ok || len([]rune(understood)) > maxOption-20 {
+			return llm.Response{}, llm.NotRecognized{Word: s.quote(unknown[0], unknown[0])}
+		}
+		seen := map[string]bool{}
+		for _, i := range unknown {
+			word := s.quote(i, i)
+			if !seen[s.words[i].f] {
+				asked = append(asked, wordQuestion(i, word, understood, func() { stop = word }))
+			}
+			seen[s.words[i].f] = true
+		}
+	}
+	slices.SortStableFunc(asked, func(a, b open) int { return a.at - b.at })
+	var still []map[string]any
+	for _, q := range asked {
+		if !settle(q, answers) {
+			still = append(still, map[string]any{"kind": q.asked.Kind, "phrase": q.asked.Phrase, "options": q.asked.Options})
+		}
+	}
+	switch {
+	case stop != "":
+		return llm.Response{}, llm.NotRecognized{Word: stop}
+	case len(still) > maxQuestions && len(unknown) > 0:
+		return llm.Response{}, llm.NotRecognized{Word: s.quote(unknown[0], unknown[0])}
+	case len(still) > maxQuestions:
+		return llm.Response{}, llm.ErrNotRecognized
+	}
+	// A value no rule can hold is never asked around.
+	if _, ok := described(all); !ok {
+		return llm.Response{}, llm.ErrNotRecognized
+	}
+	if len(still) > 0 {
+		return call(composer.AskClarification, map[string]any{"questions": still})
+	}
+	var rule map[string]any
+	if err := json.Unmarshal(items(all), &rule); err != nil {
+		return llm.Response{}, fmt.Errorf("mock: %w", err)
+	}
+	rule["channels"], rule["language"], rule["tone"] = set.channels, set.language, set.tone
+	return call(composer.ProposeSegment, rule)
 }

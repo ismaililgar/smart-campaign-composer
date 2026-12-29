@@ -11,12 +11,12 @@ import (
 // with an empty question.
 func TestATextThatStaysInvisibleEndsAsFailed(t *testing.T) {
 	for name, model := range map[string]client{
-		"a question": calls(composer.AskClarification, `{"question":"\u200b\u2800"}`),
-		"a reason":   calls(composer.ReportUnsupported, `{"reason":"\u200b\u2800"}`),
+		"a question": calls(composer.AskClarification, `{"questions":[{"kind":"no_audience","phrase":null,"options":["\u200b\u2800","B"]}]}`),
+		"a reason":   calls(composer.ReportUnsupported, `{"phrase":"\u200b\u2800"}`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t, httpapi.LLM{Client: model})
-			c := s.settled(t, s.post(t, "a brief"))
+			c := s.settled(t, s.post(t, "a brief \u200b\u2800"))
 			if c.State != "failed" || !c.CanRetry || c.Message != "Segment hazırlanamadı." {
 				t.Errorf("got %+v", c)
 			}

@@ -10,7 +10,11 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 
 - One command starts PostgreSQL, the API and the web app, with 5,000 fake people.
 - The marketer writes a brief, and the segment is prepared in the background: it is finished even if the browser is closed. The campaign page shows the brief, the conditions in Turkish and the numbers of selected and reachable people per channel. It warns when everyone is covered and says when nobody is.
-- A mock LLM reads the brief, and the screen says so. It knows city, days, cart, purchase, number of orders, spending, discount rate, links and discount codes. If it does not understand every word that matters, it proposes no segment and shows example briefs.
+- A mock LLM reads the brief, and the screen says so. It knows cities, also excluded ones; cart, purchase, registration, number of orders and spending; days, weeks, months and years, in digits or words, with or without Turkish letters; discount rates, links and codes.
+- If a brief has several meanings, lacks a period or names nobody, the page asks: up to three questions at once, each with options and a field for an own answer. The flow goes on by itself with the answer. After two rounds that did not settle it, the brief has to be written again. Gender, age and the like stop the flow: no segment is made without the condition.
+- The system writes the sentence of every question; the LLM only chooses its kind, quotes the brief and offers options. An API key or a card number that is recognized (see "Known limitations") reaches neither the database nor the LLM: in a brief it is replaced by "[kart numarası gizlendi]" or "[API anahtarı gizlendi]", an answer with one is refused. Answers reach the LLM as data, and only what the marketer typed, never an option, may bring a number, a link or a code into the text.
+- If the mock understood who is meant but not a word, it asks whether the word changes that and shows the conditions it understood. A word that may say who is meant stops the brief, and the page names it.
+- Channels, language and tone that the brief does not state come from the system and are marked "(varsayılan)". A brief that asks for SMS only gets SMS only.
 - The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
 - A brief sent again because its answer was lost, or sent twice at once, gives one campaign: the page sends a key (`Idempotency-Key`) with each brief. If sending fails, the list is read again.
 - Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds. A question or a reason of the LLM that is empty, broken or longer than 1,000 characters goes back to it.
@@ -28,7 +32,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, dashboard and metrics.
+**Not built yet:** Claude itself (an API key has no effect; its tools were tried once with 8 briefs outside the app), editing the text, dashboard and metrics.
 
 ## Setup
 
@@ -64,15 +68,17 @@ An older installation needs nothing more than `docker compose up --build`: missi
 
 ## Try it
 
-Paste one of these into the start page:
+Click one of the examples on the start page, or paste one of these:
 
 | Brief | What happens |
 |---|---|
 | `Son 30 günde sepetine ürün ekleyen ve son 30 günde alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A segment with three conditions |
 | `Herkese %10 indirim gönder.` | The warning that everyone is covered |
 | `Van'da yaşayan ve en az 900000 sipariş veren müşterilere` | The notice that nobody matches |
-| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A question, because "alışveriş yapmayan" has several meanings. It cannot be answered yet |
-| `İstanbul'daki kadın kullanıcılara indirim gönder` | Not understood; example briefs are shown |
+| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | The question what "alışveriş yapmayan" means. Each of the two options gives another segment; on the day of the installation 269 or 348 people in a trial |
+| `Sepetine ürün ekleyen müşterilere sadece SMS gönder` | The question for the period; then SMS only, with language and tone marked as defaults |
+| `Son 30 günde alışveriş yapan VIP müşterilere mesaj gönder` | The question whether "VIP" changes who is meant. "Evet" ends without a segment |
+| `İstanbul'daki kadın kullanıcılara indirim gönder` | Stops: "kadın" is not supported. "Bu brief'le yeni kampanya" puts the brief back into the field |
 
 To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
 
@@ -154,7 +160,8 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
-- **Mock LLM.** It understands few wordings outside the examples: of 86 clear briefs written by others it recognized 2 and refused 84; it proposed no wrong segment. A wider mock is planned. It knows days but not weeks or dates, only "at least", "at most" and "exactly", and no "or" between conditions. It never corrects a rule.
+- **Mock LLM.** It understands about half of what it was not written for. Of 70 clear briefs by someone who saw neither the mock nor its tests, 16 gave a segment, 17 a question and 37 a stop (47%; the goal was 75%). None of all 100 briefs of that set gave a wrong segment. An earlier such set gave 33%; the mock was then widened with it, so it no longer measures anything. Many of the questions are about harmless words ("Merhaba"). It knows no dates and no "or" between conditions, and never corrects a rule. A careless "Hayır" to a question about a word that does matter ("davetli müşteriler") gives a wider audience; the option shows which.
+- **Questions.** An option of the LLM can still ask for a secret in other words ("Hesaba girerken kullandığınız kelimeyi yazın") or as "Paro1a"; it stands under a sentence of the system and beside the note that no password is ever needed. Card numbers are recognized by their length, grouping and check digit, keys by the known beginnings (Anthropic, OpenAI, AWS, Google, GitHub, Stripe, Slack); a password, a key of another form or a card with letters between the digits is not recognized. A long number that happens to have the check digit of a card is masked too. Campaigns stored before this are not changed. Without an API key, the mock stops at the mask or asks about each of its words. A question cannot be skipped or tried again, only answered.
 - **Text checks.** They work by rules, so the marketer has to read the text. A promise without one of the listed words ("fiyatınız bir yıl sabit") and a code without a digit or the word "kod" next to it ("BAHAR ile alın") pass without a warning: in a trial 13 of 60 invented promises went unnoticed. Words of the brief that are also numbers, such as "altı" in "500 TL altı", allow that number in the text ("6 ürün"); the marketer gets a warning, but none if the brief has the number in digits as well ("son 6 ayda"), if both stand before the same word ("servise bin kampanyası" and "1000 kampanya") or if the text says it in words. "altı halı" and "6 halı" get a needless one. A % or ₺ with a space on both sides may be read with the wrong number ("20 % 3 gün" as 3 percent). "bitti.Hemen" without a space is taken for a link and "Posta kodunu" for a code, which costs a second call and at worst an error.
 - **Approval.** It cannot be taken back. A text that is too long for somebody can only be produced again until editing exists; the mock's texts fit every valid name.
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.

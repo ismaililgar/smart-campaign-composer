@@ -55,7 +55,13 @@ _Avoid_: Notification, post
 A **Message** for which it is not known whether it reached the provider. Different from a failed message.
 
 **Clarifying question** (Netleştirme sorusu):
-The question Claude asks the **Marketer** when the **Brief** has several meanings or contradicts itself.
+The question the **Marketer** gets when the **Brief** has several meanings, lacks something or contradicts itself. Claude chooses what it is about; the system writes the sentence.
+
+**Option** (Seçenek):
+An answer to a **Clarifying question** that Claude offers. The **Marketer** may write an answer of their own instead (Başka bir cevap); only that counts as their words.
+
+**Round** (Tur):
+All questions asked at once, with their answers. There are at most two; after them the **Brief** has to be written again (Brief yeniden yazılmalı).
 
 **Default** (Varsayılan):
 A value the **Brief** does not state, used without asking because it carries no risk, and clearly shown to the **Marketer**.

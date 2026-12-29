@@ -2,8 +2,11 @@ package mockllm_test
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
+	"campaign-composer/internal/composer"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
 )
@@ -66,15 +69,30 @@ func TestEveryoneAsTheNounOfAConditionIsRecognized(t *testing.T) {
 	}
 }
 
-// Test 21: a total without a period after a condition with one may share it.
-func TestATotalThatMayShareAPeriodIsNotRecognized(t *testing.T) {
+// Test 21. Row 23: a total without a period after a condition with one may
+// share it, so it is asked.
+func TestATotalThatMayShareAPeriodIsAsked(t *testing.T) {
 	for _, before := range []phrase{carted, bought, lately, paid} {
 		for _, after := range []phrase{ordered, spent, inAll} {
 			if after.condition.Field == before.condition.Field {
-				continue // refused as the same kind of phrase twice
+				continue // the same field twice
+			}
+			shared := after.condition
+			shared.LastDays = before.condition.LastDays
+			if shared.LastDays == nil {
+				n := int(before.condition.Value.(segment.Number))
+				shared.LastDays = &n
 			}
 			for _, between := range []string{" ve ", ", ", ", Ankara'da yaşayan ve "} {
-				refused(t, before.written+between+after.written+" müşterilere indirim gönder.")
+				brief := before.written + between + after.written + " müşterilere indirim gönder."
+				others := []segment.Condition{before.condition}
+				if strings.Contains(between, "Ankara") {
+					others = append(others, city("Ankara"))
+				}
+				optionRules(t, brief, ask(t, brief, composer.AskPeriod), []string{
+					joined(append(slices.Clone(others), shared)),
+					joined(append(slices.Clone(others), after.condition)),
+				})
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"campaign-composer/internal/content"
@@ -22,11 +23,19 @@ func longestSMS(template string) int {
 	return utf8.RuneCountInString(template) - utf8.RuneCountInString("{{first_name}}") + person.MaxNameLength
 }
 
-func write(brief string, channels []string) (llm.Response, error) {
-	rest, link, code, _ := extract(brief)
+func write(brief string, answers []clarification, channels []string) (llm.Response, error) {
+	// Typed answers are words of the marketer; options are not.
+	written := brief
+	for _, a := range answers {
+		if a.typed() {
+			written += "\n;\n" + a.Answer
+		}
+	}
+	s := newScan(written)
+	link, code, _ := linkAndCode(s)
 	offer := "Size özel kampanya"
 	promised := "size özel kampanyamız sizi bekliyor."
-	if found := discountPattern.FindString(words(rest)); found != "" {
+	if found := discountWords.FindString(" " + strings.Join(s.left, " ") + " "); found != "" {
 		offer = "%" + digits.FindString(found) + " indirim"
 		promised = offer + " sizi bekliyor."
 		offer += " sizi bekliyor"

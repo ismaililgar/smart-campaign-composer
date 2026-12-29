@@ -2,11 +2,12 @@ package composer_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	"campaign-composer/internal/llm"
+	"campaign-composer/internal/composer"
 )
 
 // invisible is one of every kind of character that a brief is refused for when
@@ -33,16 +34,16 @@ func invisible() []rune {
 	return runes
 }
 
-func input(t *testing.T, key, text string) string {
+func decode(t *testing.T, raw string) string {
 	t.Helper()
-	raw, err := json.Marshal(map[string]string{key: text})
-	if err != nil {
-		t.Fatal(err)
+	var s string
+	if err := json.Unmarshal([]byte(raw), &s); err != nil {
+		t.Fatalf("%s: %v", raw, err)
 	}
-	return string(raw)
+	return s
 }
 
-// Row 48: a question or a reason that shows nothing goes back to the LLM.
+// Rows 3 and 48: an option or a phrase that shows nothing goes back to the LLM.
 func TestATextThatShowsNothingGoesBackAndIsCorrected(t *testing.T) {
 	texts := map[string]string{}
 	var all strings.Builder
@@ -55,43 +56,29 @@ func TestATextThatShowsNothingGoesBackAndIsCorrected(t *testing.T) {
 	texts["all of them together"] = all.String()
 
 	for name, text := range texts {
-		for _, tool := range textTools {
-			client := &script{responses: []llm.Response{
-				respond(call("bad", tool.tool, input(t, tool.key, text))),
-				respond(call("good", tool.tool, input(t, tool.key, "Hangisi?"))),
-			}}
-			result, err := compose(t, client, "İzmir")
-			if err != nil || result.Kind != tool.kind || result.Text != "Hangisi?" || len(client.requests) != 2 {
-				t.Errorf("%s, %s: %q %q after %d requests, %v", tool.key, name, result.Kind, result.Text,
-					len(client.requests), err)
-				continue
-			}
-			back := client.requests[1].Messages[2].Results
-			if len(back) != 1 || back[0].CallID != "bad" || !back[0].IsError || !strings.Contains(back[0].Content, tool.key) {
-				t.Errorf("%s, %s: got %+v, want an error about the %s", tool.key, name, back, tool.key)
-			}
-		}
+		t.Run(name, func(t *testing.T) {
+			brief := "Kişiler " + text + " olanlar"
+			sentBack(t, brief, composer.AskClarification, asks(t, one("Kişiler", "A", text)))
+			sentBack(t, brief, composer.AskClarification, asks(t, one(text)))
+			sentBack(t, brief, composer.ReportUnsupported, unsupported(t, text))
+		})
 	}
 }
 
-// Row 48: a visible text may hold such characters.
-func TestAVisibleTextThatHoldsInvisibleCharactersIsKept(t *testing.T) {
+// Row 48: a visible option may hold marks that are neither control nor format
+// characters.
+func TestAVisibleOptionWithSuchCharactersIsKept(t *testing.T) {
 	for name, text := range map[string]string{
-		"a family of emoji":     "👨\u200d👩\u200d👧",
-		"a variation selector":  "❤\ufe0f",
-		"a soft hyphen":         "Han\u00adgisi?",
-		"an accent":             "a\u0301",
-		"direction marks":       "\u200f İzmir \u200b",
-		"a filler and a letter": "\u3164x",
-		"one emoji":             "🎉",
-		"lines":                 "Bir\n\niki",
+		"a variation selector": "❤\ufe0f",
+		"an accent":            "a\u0301",
+		"one emoji":            "🎉",
+		"quotes and braces":    `"}], “x” {y}`,
 	} {
-		for _, tool := range textTools {
-			client := &script{responses: []llm.Response{respond(call("t", tool.tool, input(t, tool.key, text)))}}
-			result, err := compose(t, client, "İzmir")
-			if err != nil || result.Kind != tool.kind || result.Text != text || len(client.requests) != 1 {
-				t.Errorf("%s, %s: %q %q, %v", tool.key, name, result.Kind, result.Text, err)
+		t.Run(name, func(t *testing.T) {
+			result := taken(t, shopBrief, composer.AskClarification, asks(t, one("indirim", text, "B")))
+			if len(result.Questions) != 1 || !slices.Equal(result.Questions[0].Options, []string{text, "B"}) {
+				t.Errorf("got %+v", result.Questions)
 			}
-		}
+		})
 	}
 }

@@ -11,8 +11,6 @@ import (
 
 // Rows 41 and 42 of the ticket: a condition written without a time.
 
-const asked = "Alışveriş yapmayan ile hangisini kastediyorsunuz?"
-
 // The conditions that exist only with a time, as a marketer writes them.
 var timeless = []string{
 	"sepetine ürün ekleyen",
@@ -26,13 +24,13 @@ var timeless = []string{
 	"sepetine ürün ekleyen ama alışveriş yapmayan",
 }
 
-// neverAllTime fails unless brief gives no rule: it is not recognized, or, where
-// mayAsk, it is asked about.
-func neverAllTime(t *testing.T, brief string, mayAsk bool) {
+// neverAllTime fails unless brief gives no rule: it is not recognized or it is
+// asked about.
+func neverAllTime(t *testing.T, brief string) {
 	t.Helper()
 	result, err := compose(brief)
 	_, ok := result.Rule.Root()
-	question := mayAsk && err == nil && result.Kind == composer.Question && result.Text == asked
+	question := err == nil && result.Kind == composer.Question
 	if ok || !(question || errors.Is(err, llm.ErrNotRecognized)) {
 		t.Errorf("%q: %q %+v %v, want no rule", brief, result.Kind, result.Rule.Describe(), err)
 	}
@@ -40,29 +38,37 @@ func neverAllTime(t *testing.T, brief string, mayAsk bool) {
 
 func TestAConditionWithoutATimeNeverMeansAllTime(t *testing.T) {
 	for _, written := range timeless {
-		neverAllTime(t, strings.ToUpper(written[:1])+written[1:]+" müşterilere indirim gönder", false)
-		neverAllTime(t, "İstanbul'daki "+written+" müşterilere indirim gönder", false)
-		neverAllTime(t, written+" ve Ankara'da yaşayan müşterilere indirim gönder", false)
+		neverAllTime(t, strings.ToUpper(written[:1])+written[1:]+" müşterilere indirim gönder")
+		neverAllTime(t, "İstanbul'daki "+written+" müşterilere indirim gönder")
+		neverAllTime(t, written+" ve Ankara'da yaşayan müşterilere indirim gönder")
+	}
+}
+
+// Row 23: such a brief is asked about, and what comes of it has a time.
+func TestAConditionWithoutATimeIsAsked(t *testing.T) {
+	for _, written := range timeless {
+		brief := "İstanbul'daki " + written + " müşterilere indirim gönder"
+		for _, q := range asks(t, brief) {
+			if q.Kind != composer.AskPeriod && q.Kind != composer.AskMeaning {
+				t.Errorf("%q: %+v, want a question about the time", brief, q)
+			}
+		}
+		finish(t, brief)
 	}
 }
 
 func TestATimeBesideDoesNotGiveOneToAConditionWithout(t *testing.T) {
-	for _, timed := range []struct {
-		written string
-		cart    bool
-	}{
-		{"son 30 günde sepetine ürün ekleyen", true},
-		{"son 30 günde sepetine ürün eklemeyen", true},
-		{"son 15 günde alışveriş yapan", false},
-		{"son 90 günde en az 3 sipariş veren", false},
-		{"son 60 günde en az 500 TL harcayan", false},
+	for _, timed := range []string{
+		"son 30 günde sepetine ürün ekleyen",
+		"son 30 günde sepetine ürün eklemeyen",
+		"son 15 günde alışveriş yapan",
+		"son 90 günde en az 3 sipariş veren",
+		"son 60 günde en az 500 TL harcayan",
 	} {
 		for _, written := range timeless {
-			// "Did not shop" after a cart with a time is what the mock may ask about.
-			mayAsk := timed.cart && (written == "alışveriş yapmayan" || written == "sipariş vermeyen")
 			for _, between := range []string{" ve ", ", ", " ama "} {
-				neverAllTime(t, timed.written+between+written+" müşterilere indirim gönder", mayAsk)
-				neverAllTime(t, written+between+timed.written+" müşterilere indirim gönder", false)
+				neverAllTime(t, timed+between+written+" müşterilere indirim gönder")
+				neverAllTime(t, written+between+timed+" müşterilere indirim gönder")
 			}
 		}
 	}

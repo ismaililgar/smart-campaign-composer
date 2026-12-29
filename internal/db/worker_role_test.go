@@ -17,6 +17,7 @@ var workerRights = map[string][]string{
 	"campaign_stops":    {"SELECT"},
 	"campaigns":         {"SELECT"},
 	"cart_additions":    nil,
+	"clarifications":    nil,
 	"messages":          {"SELECT", "UPDATE"},
 	"orders":            nil,
 	"people":            {"SELECT"},

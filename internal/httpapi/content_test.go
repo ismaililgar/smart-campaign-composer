@@ -196,8 +196,8 @@ func TestNoContentCallWithoutAReadySegment(t *testing.T) {
 		}
 	}
 	for name, segment := range map[string]func() (llm.Response, error){
-		"question":       answer(composer.AskClarification, `{"question":"Hangisi?"}`),
-		"unsupported":    answer(composer.ReportUnsupported, `{"reason":"Cinsiyet desteklenmiyor."}`),
+		"question":       answer(composer.AskClarification, `{"questions":[{"kind":"no_audience","phrase":null,"options":["A","B"]}]}`),
+		"unsupported":    answer(composer.ReportUnsupported, `{"phrase":"brief"}`),
 		"not_recognized": func() (llm.Response, error) { return llm.Response{}, llm.ErrNotRecognized },
 		"failed":         func() (llm.Response, error) { return llm.Response{}, errors.New("no answer") },
 		"no valid rule":  answer(composer.ProposeSegment, `{}`),

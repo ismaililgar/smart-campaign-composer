@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -42,7 +43,11 @@ type Campaign struct {
 	Content        ContentState
 	ContentProblem string
 	ContentAttempt int
-	Receipt        *Receipt // of an approved campaign
+	Stated         Stated
+	// Rounds are the questions asked so far with their answers. Read by Campaign,
+	// AnswerQuestions, ClaimAttempt and ClaimContent.
+	Rounds  []Round
+	Receipt *Receipt // of an approved campaign
 	// Progress is where the messages of an approved campaign stand, read by
 	// Campaign only.
 	Progress *Progress
@@ -61,6 +66,14 @@ type Outcome struct {
 	State   State
 	Rule    segment.Rule
 	Message string
+	// Of a Question. After MaxRounds rounds they are not stored and the campaign
+	// ends as Rewrite.
+	Questions []Asked
+	// Of a Ready one: the channels the brief names, nil for both, and what else it
+	// says about the texts.
+	Channels *content.Channels
+	Turkish  bool
+	Tone     string
 }
 
 var (
@@ -87,18 +100,24 @@ const campaignColumns = `id, brief, state, message, attempt, created_at,
 	     ELSE 'none' END,
 	approved_at,
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'sms'),
-	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email')`
+	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email'),
+	channels_stated, turkish_stated, tone, ` + roundsColumn
 
 func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	var c Campaign
 	var approved *time.Time
 	var sms, email int
+	var rounds []byte
 	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted,
 		&c.Version, &c.Channels.SMS, &c.Channels.Email, &c.Texts.SMS, &c.Texts.Subject, &c.Texts.Body,
-		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email}
+		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email,
+		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &rounds}
 	err := row.Scan(append(columns, more...)...)
 	if approved != nil {
 		c.Receipt = &Receipt{ApprovedAt: *approved, SMS: sms, Email: email}
+	}
+	if err == nil && rounds != nil {
+		err = json.Unmarshal(rounds, &c.Rounds)
 	}
 	return c, err
 }
@@ -193,6 +212,13 @@ func (s *Store) Campaigns(ctx context.Context) ([]Campaign, error) {
 // FinishAttempt stores what an attempt of a campaign ended with, unless the
 // attempt is over: its end has passed or another one has started.
 func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outcome) error {
+	if o.State == Question && len(o.Questions) > 0 {
+		return s.ask(ctx, id, attempt, o.Questions)
+	}
+	on := content.Channels{SMS: true, Email: true}
+	if o.Channels != nil {
+		on = *o.Channels
+	}
 	var rule []byte
 	if o.State == Ready {
 		var err error
@@ -200,9 +226,10 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 			return fmt.Errorf("finish campaign %d: %w", id, err)
 		}
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5
+	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5,
+			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10
 		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`,
-		id, attempt, o.State, rule, o.Message)
+		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone)
 	if err != nil {
 		return fmt.Errorf("finish campaign %d: %w", id, err)
 	}
@@ -213,14 +240,16 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 }
 
 // ClaimAttempt starts a new attempt of a campaign that may be tried again: of
-// any that is neither ready nor still being prepared.
+// any that is neither ready, nor still being prepared, nor waiting for answers,
+// nor to be rewritten.
 func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 	// The conditions are checked again on the row as another claim left it, so
 	// only one of several claims wins. The end is set by the clock of the database.
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
 		SET state = 'preparing', rule = NULL, message = '', attempt = attempt + 1,
 		    attempt_ends_at = now() + interval '70 seconds'
-		WHERE id = $1 AND state <> 'ready' AND (state <> 'preparing' OR attempt_ends_at <= now())
+		WHERE id = $1 AND state NOT IN ('ready', 'rewrite') AND NOT unanswered
+			AND (state <> 'preparing' OR attempt_ends_at <= now())
 		RETURNING `+campaignColumns, id))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

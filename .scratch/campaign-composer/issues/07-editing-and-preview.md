@@ -17,6 +17,8 @@
 - [ ] A percentage or amount typed by hand that is not in the brief only produces a warning
 - [ ] The segment cannot be edited; the screen points to changing the brief and producing a new campaign
 - [ ] The text is shown as plain text; HTML does not run
+- [ ] From 04: a text typed by hand that holds an API key or a card number is neither stored nor sent
+- [ ] From 12, first (user, 2026-12-29): `TestARequestOnAClosedConnectionIsNotRepeated` no longer counts the look at `/readyz` as a repeated message, and `TestRetryAfterSaysHowLongTheChannelWaits` reckons from the moment the request left. Only the way of measuring changes, not what is expected; both pass under load
 
 Streaming (from 05):
 

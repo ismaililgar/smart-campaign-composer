@@ -37,7 +37,7 @@ var listedContent = []mutant{
 	// The content call.
 	{"a bad answer is final", writeFile, "for range 2 {", "for range 1 {"},
 	{"three calls", writeFile, "for range 2 {", "for range 3 {"},
-	{"the texts are not checked", writeFile, "problems = content.Check(texts, on, brief)", "_ = brief"},
+	{"the texts are not checked", writeFile, "problems = content.Check(texts, on, Source(brief, answers...))", "_ = brief"},
 	{"a late answer is taken", writeFile, "err = ctx.Err() // an answer after the time limit is not taken", "err = nil"},
 
 	// One production at a time, and versions.

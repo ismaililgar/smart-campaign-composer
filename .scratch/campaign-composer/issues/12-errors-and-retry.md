@@ -61,6 +61,7 @@ Edge cases of critical topics that may wait until the limit of the plan starts a
 - [ ] From 10: more than 60 s ahead while given-up requests are counted: the count ends at once (tested), and what arrives then is not counted. Whether more than 100 messages, not only requests, can arrive is `UNTRIED: possible hole`
 - [ ] S5: an hour ahead: messages with one failed try end as "failed" (about 30 of 1,200)
 - [ ] From 09: set forward, with providers on different machines: more than 100 together; set back, while a channel is full: shut until the clock has caught up
+- [ ] From 04: set forward by more than 70 s while a segment or a text is prepared: the attempt is over and its result is not taken, a paid call for nothing. Tried in 04 with the end of the attempt moved by 80 s: "Yarıda kaldı", the answers of the marketer stay and "Tekrar dene" uses them. Set back by an hour: the result is taken; if the process dies meanwhile, "Tekrar dene" opens only when the clock has caught up
 
 ## Prototypes
 
