@@ -13,7 +13,7 @@
 
 ## State
 
-2026-12-30: scope, design and test changes 1-15 approved, no code yet. The tests that were left out have run against the prototype, which now has design 1a and a clock moved by `api` too. They add changes 16-21 below, which **wait for the approval of the user**. **Next:** the approval, then the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`; it can be gone after a reboot.
+2026-12-30: scope, design and test changes 1-15 approved, no code yet. The tests that were left out have run against the prototype, which now has design 1a and a clock moved by `api` too. They add changes 16-21 below, which **wait for the approval of the user**. **Next:** (1) try change 21: the chaos test on a copy of the prototype with change 15, once with and once without the header, counting the late places freed early; adapt the change to what comes out. (2) Discuss the question before a stop with the user. (3) The approval of 16-21, then the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`; it can be gone after a reboot.
 
 ## Prototypes
 
@@ -145,7 +145,7 @@ Found on 2026-12-30 with the tests that had been left out and design 1a in the p
 | 18 | `s/ask_test.go:270` `TestNotAskedWithin10SecondsOfTheRequest` | 8 s after the request: not asked before 10 s; without an answer still "sending" | Cancelled at once in both cases, "skipped" | P |
 | 19 | `cmd/api`, 10 lines in 7 files (`content_ends_at`, `attempt_ends_at` against `now()`) | The test ends the 70 s by the clock of the database | By `steady_now()`; no expectation changes. 3 cases failed without it, all 113 tests pass with it | P |
 | 20 | `s/places_test.go:23`, `slot_test.go` (5 calls), `place_test.go:124` | `Slot(ctx, channel)` | `Slot(ctx, channel, message)`, so that a late place knows its message; no expectation changes | P |
-| 21 | `internal/chaos/proxy_test.go`, the headers passed on | `Content-Type`, `Retry-After`, `Date` | And `Idempotent-Replayed`; without it no late place is ever freed early in the chaos test | R |
+| 21 | `internal/chaos/proxy_test.go`, the headers passed on | `Content-Type`, `Retry-After`, `Date` | And `Idempotent-Replayed`; without it no late place should be freed early in the chaos test. UNTRIED: found by reading only | R |
 
 What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin...` of `internal/db`, the browser test, and `internal/httpapi` but for change 13.
 
@@ -170,3 +170,4 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 - 2026-12-30: the main session passed 250,000 tokens of context before the code (278,000), so the code starts in a new session.
 - **User approved (2026-12-30):** design 1-5 and 1a, test changes 1-15, and the new text under "Belirsiz": "Mesaj sağlayıcıya ulaşmış olabilir ama kesin yanıt alınamadı. Kampanya sürerken sonucu netleştirmeye devam ederiz; kişi aynı mesajı iki kez almaz."
 - 2026-12-30, found while running the left out tests: this file said that no test holds the text under "Belirsiz"; `CampaignWatch.test.ts:180` does. `apply_stop()` of migration 009 makes messages due by the clock of the database and has to use `steady_now()` (migration 015). If the database is silent while the processes live on, the steady clock stays behind by that time (17 s in the trial), so waits get longer by it, as the matrix says.
+- **User decided (2026-12-30):** finding change 21 by reading is not enough: it is tried first and changed to fit the result. The sentence of the question before a stop ("en çok bu kadarı iptal edilir") is not approved; the user wants to discuss it in the next session.
