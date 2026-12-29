@@ -77,6 +77,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/campaigns/{id}/segment", c.retry)
 	mux.HandleFunc("POST /api/campaigns/{id}/answers", c.answer)
 	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
+	mux.HandleFunc("GET /api/campaigns/{id}/content", c.stream)
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
 	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
