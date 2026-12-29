@@ -72,6 +72,7 @@ Size of the prompt: tools 5.5 KB, system 0.6 KB. P12 of 04: about $0.01 a reques
 
 - `internal/claude`: `llm.Client` over the SDK; the only package that knows it. Always streams. Options are explicit, nothing from the environment. A response counts only after `message_stop` with `tool_use` or `end_turn`.
 - Errors are `*llm.CallError` with a kind (`busy`, `access`, `refused`, `broken`) and the usage so far; its text has the status, the type and the request id, never the message of the API.
+- Kinds: 400, 401, 402, 403, 404 and a spend limit that is reached (429 with `enforced_spend_limit_reached`) are `access`, because a lack of credit also comes as a 400; other 429, 408, 409, 5xx, no connection, an `error` event and the end of the time are `busy`; `refusal` is `refused`; every other stop reason, a cut stream and 413 are `broken`.
 - `llm.Response` has the usage. `internal/httpapi` records each call in `llm_calls` (campaign, purpose, attempt, model, tokens, how it ended); a failure to record does not fail the campaign.
 - `campaigns.segment_by` and `content_by`: written in the statement that stores the result; what exists becomes "mock". They are not derived from the last call: that would be wrong after a failed one.
 - Five places in the process of `api` (compose runs one). A place is taken before anything is stored and given back when the work ends, whatever the way.
