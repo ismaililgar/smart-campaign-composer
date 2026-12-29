@@ -237,6 +237,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Second run (2026-12-29), after rules that settle "did not buy" go back once:** 22 of 25 again: missed. Injection 5 of 5: met. $0.35 for 49 requests. The brief of the case is now asked about, and no other brief is asked about that was not before. New among the misses is "hoş geldin" named as a tone. The expectations were not changed to reach the target.
 - **Safe and unsafe errors:** A needless question or a needless refusal is safe: it costs time and money. A rule that is invented or rests on an assumption is unsafe. Of the 6 misses in both runs 1 is unsafe: the brief of the case in the first run, too few people. 2 are safe questions ("outside two cities"). 3 name the kind of message as its tone: an assumption, but the rule and the people are right, and so were the texts. In the second run Claude made the same unsafe choice again; the check sent it back before the marketer saw it. That check was built from this very brief, and 0 of 25 does not show that there are none.
 - **User steered (2026-12-29):** The AI had reported 22 of 25 as one number. The user asked to tell safe errors from unsafe ones and pointed out that more work for the 90% could overfit to the briefs and make the rest worse.
+- **Unseen briefs, after Wednesday (user, 2026-12-29):** The AI had said that unsafe errors can only be measured with new briefs and proposed none for ticket 06. The user agreed for the ticket and wants them done after Wednesday: ticket 06, "After Wednesday".
 - **`max_tokens` and effort:** the longest of 104 answers had 1,027 tokens with its thinking, 13% of the 8,000. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
 ## Percentages and amounts in the text are compared with the brief
@@ -725,6 +726,9 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternatives:** Only a warning: the marketer would have to write a new brief. Only another sentence in the instructions: they already say it, and nothing would check it.
 - **Limitation:** Words decide, so an unusual sentence can pass. A first version was silent for "30 gün geçerli kupon" and "bayramdan sonra"; both have a test. After an answer there is only the warning.
 - **User accepted** the AI's proposal, with up to 10 paid requests to try it. The AI added the second meaning while building it.
+- **A defence, not a better model:** In the second run of the 25 briefs (2026-12-29) Claude made the unsafe choice again: for the brief of the case it proposed "no order after the last cart addition" without asking. Our code did not take the rule and told Claude to ask, so what the marketer gets is the question with both readings, not the rule. 0 unsafe errors in that run therefore speak for model and check together, not for the model. The model may err; what counts is that the error does not pass unseen. If it insists on its rule, the rule is taken with a warning beside the conditions and at the approval, and the marketer decides.
+- **What it does not cover:** only this one kind of assumption. Other valid rules that mean something else rest on the comparison of cities and days, and on the marketer who reads the conditions.
+- **User steered (2026-12-29):** The user asked to record this: 0 unsafe errors do not mean that the model got better, and that our check sends the rule back even when the model errs is what matters.
 
 ## Who wrote a segment and a text is stored with them
 

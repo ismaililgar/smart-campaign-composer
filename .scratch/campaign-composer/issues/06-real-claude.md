@@ -4,9 +4,9 @@
 
 **Blocked by:** 04 (Clarification, defaults and unsupported conditions), 07 (Streaming content, editing and preview)
 
-**Status:** in progress
+**Status:** done
 
-**Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
+**Estimate:** 2.5 h, 40 min of them the user. **Actual:** about 4 h 55 min (counted by the hook), both paid runs and what they brought up included; about twice the estimate, approved by the user
 
 - [x] The official Go SDK is used; the key is read from `ANTHROPIC_API_KEY` and the model from `ANTHROPIC_MODEL`
 - [x] Without a key the mock runs, with a key Claude runs; when Claude gives an error there is no fallback to the mock, and the error and "try again" are shown
@@ -28,7 +28,7 @@ Eval (from 17):
 - [x] A segment is compared by the people it selects in a special set of people with boundary cases
 - [x] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
 - [x] Content is measured: limits, discount rate, invented code or link
-- [ ] The numbers of real texts that are refused or warned about are counted, right and wrong; the text checks (05, 23) change only for a case seen there. The mock is improved from the real answers too (user, 2026-12-28). **Open:** counted, and "bizden" is changed; the mock is not improved from the real answers yet
+- [x] The numbers of real texts that are refused or warned about are counted, right and wrong; the text checks (05, 23) change only for a case seen there. The mock is improved from the real answers too (user, 2026-12-28). Counted, and "bizden" is changed; the mock moved to 20 (user, 2026-12-29)
 - [x] From 04: it is counted how often Claude asks for a secret in an option, and how often a right text is refused because its number stood only in an option
 - [x] The report shows the result per category, the failed examples, the model, date, tokens and cost
 - [x] Without a key it runs with the mock, and the report says that it does not measure Claude
@@ -40,10 +40,11 @@ Eval (from 17):
 Added by the user at the approval of 07 (2026-12-29).
 
 - [ ] The outputs of the eval with Claude Sonnet 5.6 and with Claude Haiku are kept, one beside the other. The user said "Haiku" without a version; the AI took the current one, `claude-haiku-5-5`. Both runs count towards the $15
+- [ ] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude (user, 2026-12-29). The first number is the unsafe errors: a rule that is invented or rests on an assumption, once as Claude gave it and once as the marketer would see it, so that the work of our checks shows. Needless questions and refusals are counted apart, as safe. Prompt and checks are not fitted to them afterwards without new briefs again. It costs money: the user is asked before the run
 
 ## State
 
-**Next** (2026-12-29, after the sixth session): both paid trials are done, no hole, no code changed. Open are two answers of the user: whether the mock is improved from the real answers here or in 20 (the AI proposes 20), and the closing with `## Handoff`, "done" and the merge. Spent $0.90 of $5: $0.86 counted by the eval and $0.04 of the app, which the eval does not know. More paid requests need a new approval. After 06 comes 20.
+**Next** (2026-12-29, after the sixth session): both paid trials are done, no hole, no code changed. The user closed the ticket and moved the mock to 20: see `## Handoff`. Spent $0.90 of $5: $0.86 counted by the eval and $0.04 of the app, which the eval does not know. More paid requests need a new approval. After 06 comes 20.
 
 Sixth session, the whole app with the real key, in the browser: 6 requests, $0.043, all `answered` in `llm_calls` with claude-sonnet-5-6. The key is in no log and not in the database.
 
@@ -395,6 +396,7 @@ All approved by the user on 2026-12-29.
 
 ## Comments
 
+- **2026-12-29, the misses of the eval:** The user asked to class them as safe (needless question or refusal) and unsafe (an invented rule, an assumption), and saw in more work for the 90% a risk of overfitting. 1 of 6 is unsafe, 2 are safe, 3 name a tone the brief does not have. The user then had it recorded that the check of B14 held when the model erred again, wants unseen briefs after Wednesday and not here, moved the mock to 20 and closed the ticket.
 - **2026-12-29, after the presentation:** The AI asked for a run of the whole app with the real key and named a second run of the 25 briefs as open. The user approved what was not done yet and has a new session with a clean context test it.
 - **2026-12-29, after the first paid run:** The AI proposed to send a rule back once if it settles "did not buy" without asking, up to 10 requests to try it, no warning for "bizden" with a purchase, and to try and then correct the other texts after a failed write. The user: "hepsini uygula".
 - **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
@@ -406,3 +408,13 @@ All approved by the user on 2026-12-29.
 - **2026-12-29, limit of 5:** Three older tests need 48 and 20 pieces of work at the same time. The AI proposed lowering them to 5; the user wanted to think the limit and its price through. The AI then proposed to keep the 5 with a refusal and to make the limit a setting (`LLM.AtOnce`), so that what the tests expect stays. The user agreed on condition that a real test proves the 5, called 429 right, and asked that the marketer sees a warning that fits the situation.
 - **2026-12-29, handover:** The AI had gone on without looking at its context. The user asked whether to stay in the session, said the AI can check this itself and that a handover is possible. Measured: 214,000 tokens, after one automatic summary at 373,000. Handed over after B7.
 - **2026-12-29, tests of the provider:** The AI asked for the change of two tests in a sentence. The user asked for a table of what was, what will be and why; the AI gave it and the user approved all three changes.
+
+## Handoff
+
+- **Next:** 20, the last one, with a clean context. After Wednesday, if the user places it before the delivery: the unseen briefs and Haiku ("After Wednesday").
+- **For 20, the mock:** moved from here by the user; it is a criterion of 20 now and not in its estimate. The real answers are in `eval/results/*.jsonl` (104 requests, without key). The mock passes 7 of the 25 briefs, 15 are "not recognized", and it takes "Hiç sipariş vermemiş ve toplam 1.000 TL'den fazla harcamış" for a rule that selects nobody.
+- **For 20, the evidence:** README, "How good Claude is", and `eval/results/`. The browser trial is in "State" only.
+- **The key is in `.env`:** `docker compose up` then runs the real Claude and every brief costs money. A trial of the mock, as the evaluators see it, needs an empty `ANTHROPIC_API_KEY` or a copy without `.env`.
+- **Money:** $0.90 of the $5 are spent. The eval counts $0.86 of it; it does not know the $0.04 of the app.
+- **Two people of the seed** have names like instructions to a model. Their preview can make the permission check of Claude Code stop a subagent in the browser.
+- **To avoid:** reading 0 unsafe errors as a better model; the check caught one.
