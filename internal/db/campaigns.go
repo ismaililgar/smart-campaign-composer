@@ -52,6 +52,30 @@ type Campaign struct {
 	// Progress is where the messages of an approved campaign stand, read by
 	// Campaign only.
 	Progress *Progress
+	// ByChannel is the same for each channel, with the speed.
+	ByChannel *ByChannel
+	// SendState is where the sending stands; empty before the approval.
+	SendState SendState
+}
+
+// SendState is where the sending of an approved campaign stands.
+type SendState string
+
+const (
+	SendRunning   SendState = "sending"
+	SendStopping  SendState = "stopping" // stopped, but not every message is final
+	SendStopped   SendState = "stopped"  // with at least one message cancelled
+	SendCompleted SendState = "completed"
+)
+
+// ByChannel is where the messages of a campaign stand on each channel.
+type ByChannel struct{ SMS, Email ChannelProgress }
+
+// ChannelProgress counts the messages of one channel by their state.
+type ChannelProgress struct {
+	Queued, Sending, Sent, Failed, Skipped, Uncertain, Cancelled int
+
+	PerSecond float64 // accepted by the provider, the mean of the last speedWindow
 }
 
 // Progress counts the messages of a campaign by their state.
