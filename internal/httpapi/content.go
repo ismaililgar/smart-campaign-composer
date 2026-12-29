@@ -296,12 +296,21 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, err := c.store.ClaimContent(ctx, n, body.Version)
+	var campaign db.Campaign
+	var err error
+	if !c.inPlace(ctx, func() *job {
+		if campaign, err = c.store.ClaimContent(ctx, n, body.Version); err != nil {
+			return nil
+		}
+		return &job{run: func() { c.produce(campaign) }, cut: func() { c.endContent(campaign) }}
+	}) {
+		writeError(w, http.StatusTooManyRequests, busy)
+		return
+	}
 	if err != nil {
 		refused(w, err, "İçerik yeniden üretilemedi.")
 		return
 	}
-	c.background(func() { c.produce(campaign) }, func() { c.endContent(campaign) })
 	writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 }
 

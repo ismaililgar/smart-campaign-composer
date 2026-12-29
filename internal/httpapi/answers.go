@@ -176,8 +176,26 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, started, err := c.store.AnswerQuestions(ctx, n, round, answers)
+	var campaign db.Campaign
+	var started bool
+	var err error
+	taken := c.inPlace(ctx, func() *job {
+		campaign, started, err = c.store.AnswerQuestions(ctx, n, round, answers)
+		if err != nil || !started {
+			return nil
+		}
+		return c.preparation(campaign)
+	})
+	// Without a place, answers that are stored already still get their answer.
+	if !taken {
+		var open bool
+		if campaign, open, err = c.store.CheckAnswers(ctx, n, round, answers); err == nil && open {
+			err = errFull
+		}
+	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busy)
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
 	case errors.Is(err, db.ErrBadAnswers):
@@ -192,7 +210,6 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 	case !started:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 	}
 }

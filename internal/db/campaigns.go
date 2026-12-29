@@ -170,15 +170,24 @@ func (s *Store) CreateCampaignOnce(ctx context.Context, brief, key string) (c Ca
 	case !errors.Is(err, pgx.ErrNoRows):
 		return Campaign{}, false, fmt.Errorf("create campaign: %w", err)
 	}
-	c, err = scanCampaign(s.pool.QueryRow(ctx,
-		"SELECT "+campaignColumns+" FROM campaigns WHERE request_key = $1", stored))
+	c, err = s.CampaignOfKey(ctx, brief, key)
+	return c, false, err
+}
+
+// CampaignOfKey is the campaign that a request with key has stored for brief:
+// ErrNoCampaign if the key has none, ErrKeyReused if it has another brief.
+func (s *Store) CampaignOfKey(ctx context.Context, brief, key string) (Campaign, error) {
+	c, err := scanCampaign(s.pool.QueryRow(ctx,
+		"SELECT "+campaignColumns+" FROM campaigns WHERE request_key = $1", key))
 	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Campaign{}, ErrNoCampaign
 	case err != nil:
-		return Campaign{}, false, fmt.Errorf("read the campaign of a key: %w", err)
+		return Campaign{}, fmt.Errorf("read the campaign of a key: %w", err)
 	case c.Brief != brief:
-		return Campaign{}, false, ErrKeyReused
+		return Campaign{}, ErrKeyReused
 	}
-	return c, false, nil
+	return c, nil
 }
 
 // speedWindow is the time the speed of a channel is the mean of.

@@ -74,7 +74,7 @@ const answerRound = `WITH given AS (
 // same answers again start nothing: started is then false.
 func (s *Store) AnswerQuestions(ctx context.Context, id int64, round int, answers []Answer) (c Campaign, started bool, err error) {
 	// The questions never change, so the answers may be checked before the write.
-	c, open, err := s.openRound(ctx, id, round, answers)
+	c, open, err := s.CheckAnswers(ctx, id, round, answers)
 	if err != nil || !open {
 		return c, false, err
 	}
@@ -93,16 +93,17 @@ func (s *Store) AnswerQuestions(ctx context.Context, id int64, round int, answer
 		return Campaign{}, false, fmt.Errorf("answer campaign %d: %w", id, err)
 	}
 	// Other answers came first.
-	c, open, err = s.openRound(ctx, id, round, answers)
+	c, open, err = s.CheckAnswers(ctx, id, round, answers)
 	if err == nil && open {
 		err = ErrNoQuestion
 	}
 	return c, false, err
 }
 
-// openRound reads the campaign and says whether round waits for these answers.
-// If it has them already, open is false without an error.
-func (s *Store) openRound(ctx context.Context, id int64, round int, answers []Answer) (c Campaign, open bool, err error) {
+// CheckAnswers reads the campaign and says whether round waits for these
+// answers, storing nothing. If it has them already, open is false without an
+// error.
+func (s *Store) CheckAnswers(ctx context.Context, id int64, round int, answers []Answer) (c Campaign, open bool, err error) {
 	c, err = scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+" FROM campaigns WHERE id = $1", id))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

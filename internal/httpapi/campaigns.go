@@ -22,6 +22,7 @@ import (
 // CampaignStore is the data of the campaigns.
 type CampaignStore interface {
 	CreateCampaignOnce(ctx context.Context, brief, key string) (db.Campaign, bool, error)
+	CampaignOfKey(ctx context.Context, brief, key string) (db.Campaign, error)
 	Campaign(ctx context.Context, id int64) (db.Campaign, error)
 	Campaigns(ctx context.Context) ([]db.Campaign, error)
 	CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (db.RecipientCounts, error)
@@ -29,6 +30,7 @@ type CampaignStore interface {
 	FinishAttempt(ctx context.Context, id int64, attempt int, o db.Outcome) error
 	EndAttempt(ctx context.Context, id int64, attempt int) error
 	AnswerQuestions(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
+	CheckAnswers(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
 	ClaimContent(ctx context.Context, id int64, version int) (db.Campaign, error)
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
@@ -232,8 +234,28 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, created, err := c.store.CreateCampaignOnce(ctx, brief, key)
+	var campaign db.Campaign
+	var created bool
+	var err error
+	taken := c.inPlace(ctx, func() *job {
+		campaign, created, err = c.store.CreateCampaignOnce(ctx, brief, key)
+		if err != nil || !created {
+			return nil
+		}
+		return c.preparation(campaign)
+	})
+	// Without a place, a brief that is stored already still gets its answer.
+	if !taken {
+		err = errFull
+		if key != "" {
+			if campaign, err = c.store.CampaignOfKey(ctx, brief, key); errors.Is(err, db.ErrNoCampaign) {
+				err = errFull
+			}
+		}
+	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busy)
 	case errors.Is(err, db.ErrKeyReused):
 		writeError(w, http.StatusConflict, "Bu istek anahtarı başka bir brief için kullanılmış.")
 	case err != nil:
@@ -242,7 +264,6 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 	case !created:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusCreated, map[string]int64{"id": campaign.ID})
 	}
 }
@@ -296,7 +317,17 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, err := c.store.ClaimAttempt(ctx, n)
+	var campaign db.Campaign
+	var err error
+	if !c.inPlace(ctx, func() *job {
+		if campaign, err = c.store.ClaimAttempt(ctx, n); err != nil {
+			return nil
+		}
+		return c.preparation(campaign)
+	}) {
+		writeError(w, http.StatusTooManyRequests, busy)
+		return
+	}
 	switch {
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
@@ -306,7 +337,6 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 		log.Print(err)
 		writeError(w, http.StatusInternalServerError, "Kampanya yeniden denenemedi.")
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 	}
 }

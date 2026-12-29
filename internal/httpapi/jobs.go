@@ -33,6 +33,7 @@ type Campaigns struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	mu     sync.Mutex // guards the start of a preparation against Stop
+	places *places
 
 	live liveTexts
 }
@@ -40,7 +41,8 @@ type Campaigns struct {
 // NewCampaigns returns the campaigns of store, prepared with model.
 func NewCampaigns(store CampaignStore, model LLM) *Campaigns {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel, live: newLiveTexts()}
+	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel,
+		places: newPlaces(model.AtOnce), live: newLiveTexts()}
 }
 
 // Stop cancels the preparations that are running, ends their attempts and waits
@@ -50,11 +52,6 @@ func (c *Campaigns) Stop() {
 	c.cancel()
 	c.mu.Unlock()
 	c.wg.Wait()
-}
-
-// prepare starts the work on the attempt of campaign.
-func (c *Campaigns) prepare(campaign db.Campaign) {
-	c.background(func() { c.attempt(campaign) }, func() { c.end(campaign) })
 }
 
 // background runs work, or stopped if the process is stopping.
