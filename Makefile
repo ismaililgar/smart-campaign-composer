@@ -48,13 +48,14 @@ AUDIT_COMPOSE := docker compose -p campaign-composer-audit -f compose.test.yaml 
 
 .PHONY: audit
 # Looks for known vulnerabilities in the Go and npm packages. It needs the
-# network, so it is not part of `make test`. Both checks run, and it fails if
-# either of them fails or cannot ask.
+# network, so it is not part of `make test`. All checks run, and it fails if
+# one of them fails or cannot ask.
 audit:
 	@trap '$(AUDIT_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
 	trap 'exit 130' INT TERM; \
-	$(AUDIT_COMPOSE) build go-audit web-audit || exit 1; \
+	$(AUDIT_COMPOSE) build go-audit web-audit e2e-audit || exit 1; \
 	$(AUDIT_COMPOSE) run --rm go-audit; go=$$?; \
 	$(AUDIT_COMPOSE) run --rm web-audit; npm=$$?; \
-	echo "govulncheck: exit $$go, npm audit: exit $$npm"; \
-	[ $$go -eq 0 ] && [ $$npm -eq 0 ]
+	$(AUDIT_COMPOSE) run --rm e2e-audit; e2e=$$?; \
+	echo "govulncheck: exit $$go, npm audit: exit $$npm (web), $$e2e (e2e)"; \
+	[ $$go -eq 0 ] && [ $$npm -eq 0 ] && [ $$e2e -eq 0 ]

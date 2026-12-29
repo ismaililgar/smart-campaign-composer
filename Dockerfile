@@ -71,6 +71,11 @@ USER nobody
 EXPOSE 8080
 ENTRYPOINT ["/app/api"]
 
+FROM node:24.24.0-alpine AS e2e-audit
+WORKDIR /src/e2e
+COPY e2e/package.json e2e/package-lock.json e2e/.npmrc ./
+CMD ["npm", "audit", "--audit-level=high"]
+
 # The browser test: Node, Playwright and the headless Chromium it is made for.
 FROM node:24.24.0-bookworm-slim AS browser-test
 WORKDIR /src/e2e
