@@ -24,7 +24,7 @@ var (
 	tiedNoun = regexp.MustCompile(`^(?:alisveris|siparis|satin|sepet|harca|kayit|uye|musteri|kullanici)`)
 	// "kampanya müşterileri" are the people of something.
 	theirPeople  = regexp.MustCompile(`^(?:musteri|kullanici|uye)(?:leri|lari)(?:ni|ne|na|nin)?$`)
-	saysWhich    = regexp.MustCompile(`^(?:urun|urunu|urunler)$`)
+	saysWhich    = regexp.MustCompile(`^(?:urun|urunu|urunler|(?:hos)?geldin|turkce|sans|olsun)$`)
 	customerForm = regexp.MustCompile(`^(?:musteri|uye|kullanici)(?:imiz)(?:e|i)?$`)
 )
 
