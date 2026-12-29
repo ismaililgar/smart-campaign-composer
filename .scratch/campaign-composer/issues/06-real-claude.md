@@ -43,7 +43,7 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; third session): the review is finished, README and `## Test report` are written. Nothing of the eval (B10-B12) is begun: it waits for the user, who decides what is cut and allows the first paid request. After 06 comes 20.
+**Next** (2026-12-29, night; third session): the review is finished, README and `## Test report` are written. Nothing of the eval (B10-B12) is begun: a clean session goes on with "Left", in the order there. After 06 comes 20.
 
 Done:
 
@@ -56,7 +56,18 @@ Done:
 
 Left:
 
-- B10-B12, after the user has decided. Proposal: B10 is cut first, then the run with Haiku waits. Cost of a run, reckoned and not measured: 25 briefs with about 3 requests at about $0.01 are $0.75 to $1.10; the limit of $2 a run stops it. Sonnet 5.6 costs $2 and $10 a million tokens (documentation, 2026-12-29).
+- Decided by the user on 2026-12-29, nothing of it is written. In this order:
+  1. **The text after a failed write.** If the database fails, `api` does not know whether the write was stored, and the page must not say that it was not. The change of the tests is approved, `Test-Change-Approved` in a commit of its own:
+
+     | Test | Was | Becomes | Why |
+     |---|---|---|---|
+     | `cmd/api/lost_answer_test.go:113`, `cmd/api/lost_connection_test.go:233` | "Kampanya kaydedilemedi." | "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın." | In the first the campaign is stored |
+     | `cmd/api/lost_answer_test.go:166` | "Kampanya yeniden denenemedi." | "Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın." | The attempt is stored |
+
+     The status 500 stays. The user approved the kind of text ("bilinmiyor; listeye bakın"), the words are of the AI. "Cevaplar kaydedilemedi." and "İçerik yeniden üretilemedi." have the same fault and no test: new tests, then the same kind of text.
+  2. **B11 and B12,** first with the mock. B12 also writes the raw answers to a file without key or headers.
+  3. **B10 in a small form:** no recording client and no warning about a changed prompt. A few of those answers, above all texts, go into `internal/composer/recorded_test.go`. No request is made for it alone.
+  The run with Haiku waits ("After Wednesday"). The eval may pass the 195 minutes. Cost of a run, reckoned and not measured: 25 briefs with about 3 requests at about $0.01 are $0.75 to $1.10; it stops at $2. Sonnet 5.6 costs $2 and $10 a million tokens (documentation, 2026-12-29). The user is asked again before the first paid request.
 - The four questions of the review are answered by the user and done:
   1. Without a place "Tekrar dene" and "Yeniden üret" look at the campaign first and give the 404 or 409 they give otherwise (`280edb6`).
   2. The test that checked nothing is replaced (`4b8716b`).
@@ -317,6 +328,7 @@ All approved by the user on 2026-12-29.
 
 - **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
 - **2026-12-29, the four questions of the review:** The user: 1 is to be fixed, the marketer must not see a wrong state, test first; 2 replace the test; 3 give an error that does not show the key; 4 say something like a temporary problem, and of course not that there are many people when the database is down. For 4 the AI had proposed to leave it as a limitation; the user rejected that.
+- **2026-12-29, before the eval:** The AI proposed to cut B10; the user wanted to think about it first. The AI then proposed the small form (the eval keeps its raw answers, a few enter the existing test) and the user agreed. The user also approved the new text after a failed write, the eval beyond the 195 minutes in a new session, and let Haiku wait.
 - **2026-12-29, fault lists:** The list of `internal/db` missed four faults, because their tests stood in `internal/httpapi`, and one of the stream was caught only when the reader was slow. `model_test.go` and `stream_end_test.go` close them.
 - **2026-12-29, scope:** The AI had listed a valid but wrong rule as something only the marketer and the eval can catch. The user called this path important; the AI then tried the comparison of brief and rule (P10, P11) and proposed it as B13. The user had the AI settle the label of the origin, which had only been read from the schema; the trial (P9) showed that deriving it from the last call would be wrong. The user approved everything.
 - **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
