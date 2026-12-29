@@ -7,9 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"campaign-composer/internal/composer"
@@ -110,82 +108,6 @@ func settingsOf(c db.Campaign) []settingView {
 		{Name: "Ton", Value: tone, Default: c.Stated.Tone == ""},
 		{Name: "Dil", Value: "Türkçe", Default: !c.Stated.Turkish},
 	}
-}
-
-var (
-	apiKey = regexp.MustCompile(`sk-[A-Za-z0-9_-]{20}`)
-	// digitGroups is a run of digits, with what may separate the groups of a card between them.
-	digitGroups = regexp.MustCompile(`[0-9]+(?:[\s\p{Zs}\p{Pd}./_]+[0-9]+)*`)
-	digits      = regexp.MustCompile(`[0-9]+`)
-
-	// date is 2026-01-09, 09.01.2026 or 09/01/2026.
-	date = regexp.MustCompile(strings.NewReplacer("Y", `(?:19|20)[0-9]{2}`,
-		"M", `(?:1[0-2]|0?[1-9])`, "D", `(?:3[01]|[12][0-9]|0?[1-9])`).Replace(`Y-M-D|D\.M\.Y|D/M/Y`))
-)
-
-// withoutDates takes the dates out of text: together their digits can pass for a
-// card number. A date with a digit right before or after it is none.
-func withoutDates(text string) string {
-	digit := func(i int) bool { return i >= 0 && i < len(text) && text[i] >= '0' && text[i] <= '9' }
-	var out strings.Builder
-	kept := 0
-	for _, at := range date.FindAllStringIndex(text, -1) {
-		if digit(at[0]-1) || digit(at[1]) {
-			continue
-		}
-		out.WriteString(text[kept:at[0]])
-		out.WriteByte('|') // so that what stood around it does not join
-		kept = at[1]
-	}
-	out.WriteString(text[kept:])
-	return out.String()
-}
-
-// holdsSecret reports whether text holds an API key or a card number. Characters
-// that show nothing do not hide one.
-func holdsSecret(text string) bool {
-	text = strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, text)
-	if apiKey.MatchString(text) {
-		return true
-	}
-	for _, run := range digitGroups.FindAllString(withoutDates(text), -1) {
-		// Any whole groups, so that a number beside a card does not hide it.
-		groups := digits.FindAllString(run, -1)
-		for i := range groups {
-			number := ""
-			for _, group := range groups[i:] {
-				number += group
-				if len(number) > 19 {
-					break
-				}
-				if len(number) >= 13 && luhn(number) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-// luhn is the check digit rule of card numbers.
-func luhn(number string) bool {
-	sum := 0
-	for i := range len(number) {
-		d := int(number[len(number)-1-i] - '0')
-		if i%2 == 1 {
-			d *= 2
-			if d > 9 {
-				d -= 9
-			}
-		}
-		sum += d
-	}
-	return sum%10 == 0
 }
 
 const (

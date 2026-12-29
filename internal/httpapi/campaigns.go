@@ -174,7 +174,8 @@ func readJSON(w http.ResponseWriter, r *http.Request, into any) (status int, mes
 const unreadable = "İstek okunamadı."
 
 // readBrief reads and checks the brief of a request. If it cannot be taken, it
-// returns the status and what the screen says.
+// returns the status and what the screen says. No key and no card number of it
+// goes further than here.
 func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int, message string) {
 	var body struct {
 		Brief string `json:"brief"`
@@ -193,7 +194,7 @@ func readBrief(w http.ResponseWriter, r *http.Request) (brief string, status int
 	case utf8.RuneCountInString(body.Brief) > maxBrief:
 		return "", http.StatusBadRequest, "Brief en fazla 2.000 karakter olabilir."
 	}
-	return body.Brief, 0, ""
+	return masked(body.Brief), 0, ""
 }
 
 func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
