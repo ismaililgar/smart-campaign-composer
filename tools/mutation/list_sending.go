@@ -61,6 +61,7 @@ var listedSending = []mutant{
 
 	// The sender.
 	{"a late slot is used", sendingFile, "if time.Since(slot.Read) > slot.Wait+db.SlotLate || ends.begin.Err() != nil {", "if slot.Read.IsZero() || ends.begin.Err() != nil {"},
+	{"a question leaves on a late slot", sendingFile, "if time.Since(slot.Read) > slot.Wait+db.SlotLate || ends.begin.Err() != nil {", "if verdict != db.Ask && time.Since(slot.Read) > slot.Wait+db.SlotLate || ends.begin.Err() != nil {"},
 	// Not listed: no wait for a slot that was given. The next one is given at most
 	// 25 ms ahead anyway, so a request leaves 25 ms early at worst and the limit holds.
 	{"sent without a check when the database fails", sendingFile, "\t\tif err != nil {\n\t\t\tlog.Print(err)\n\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\ttime.Sleep(pause)\n\t\t\tcontinue\n\t\t}\n", "\t\tif err != nil {\n\t\t\tverdict = db.MaySend\n\t\t}\n"},
@@ -141,6 +142,7 @@ var listedSending = []mutant{
 	{"no record is told as sent", askFile, "\t\tclosed := d.Final\n", "\t\tclosed := d.Final\n\t\tclosed.State = \"sent\"\n"},
 	{"a refusal in the records is told as sent", askFile, "db.Result{State: \"failed\", Outcome: \"found\"", "db.Result{State: \"sent\", Outcome: \"found\""},
 	{"questions keep their connection", askFile, ", DisableKeepAlives: true", ""},
+	{"questions follow redirects", askFile, "\t\tCheckRedirect: noRedirect,\n", ""},
 	{"the questions do not wait longer", askFile, "growingWait(d.Questions)", "growingWait(0*d.Questions)"},
 	{"a question is sent as a message", sendingFile, "request, after = s.ask, afterQuestion", "request, after = s.post, afterQuestion"},
 
