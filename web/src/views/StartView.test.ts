@@ -140,7 +140,7 @@ describe('start page', () => {
     await app.get('textarea').setValue('brief metni')
     await app.get('form').trigger('submit')
     await flushPromises()
-    expect(app.get('[role="alert"]').text()).toContain('Kampanya gönderilemedi.')
+    expect(app.get('[role="alert"]').text()).toContain('Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.')
     expect((app.get('textarea').element as HTMLTextAreaElement).value).toBe('brief metni')
     expect(router.currentRoute.value.path).toBe('/')
   })
@@ -261,7 +261,7 @@ describe('the list of campaigns after a failed send', () => {
   }
 
   it.each([
-    ['the answer is lost', lost, 'Kampanya gönderilemedi.'],
+    ['the answer is lost', lost, 'Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.'],
     ['the brief is refused', json({ error: 'Brief boş olamaz.' }, 400), 'Brief boş olamaz.'],
     ['the key is refused', json({ error: 'Anahtar kullanılmış.' }, 409), 'Anahtar kullanılmış.'],
     ['the server fails', json({ error: 'Kampanya kaydedilemedi.' }, 500), 'Kampanya kaydedilemedi.'],
@@ -310,7 +310,7 @@ describe('the list of campaigns after a failed send', () => {
     expect(alerts(app)).toEqual(['Kampanyalar okunamadı.'])
     await send(app)
     expect(rows(app)).toHaveLength(1)
-    expect(alerts(app)).toEqual(['Kampanya gönderilemedi.'])
+    expect(alerts(app)).toEqual(['Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.'])
   })
 
   it.each([
@@ -331,7 +331,7 @@ describe('the list of campaigns after a failed send', () => {
     arrive(older)
     await flushPromises()
     expect(rows(app)).toHaveLength(1)
-    expect(alerts(app)).toEqual(['Kampanya gönderilemedi.'])
+    expect(alerts(app)).toEqual(['Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.'])
   })
 
   it('is not read again after a success', async () => {
@@ -376,13 +376,13 @@ describe('an older read of the list that succeeds after a newer one failed', () 
     await app.get('textarea').setValue('bir brief')
     await app.get('form').trigger('submit')
     await flushPromises()
-    expect(alerts()).toEqual(['Kampanya gönderilemedi.', 'Kampanyalar okunamadı.'])
+    expect(alerts()).toEqual(['Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.', 'Kampanyalar okunamadı.'])
 
     older(Response.json({ campaigns: [{ id: 4, brief: 'eski brief', state: 'ready', state_text: 'Hazır' }] }))
     await flushPromises()
     expect(app.findAll('[data-test="campaign"]').map((r) => r.text())).toHaveLength(1)
     expect(app.get('[data-test="campaign"]').text()).toContain('eski brief')
-    expect(alerts()).toEqual(['Kampanya gönderilemedi.'])
+    expect(alerts()).toEqual(['Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.'])
   })
 })
 

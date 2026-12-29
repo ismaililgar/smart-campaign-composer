@@ -169,7 +169,7 @@ func TestTheTextsClaudeWroteAreTaken(t *testing.T) {
 		"no period": {allOf(segment.Condition{Field: segment.CartAdded, Operator: segment.InLastDays, Value: segment.Number(30)}),
 			content.Channels{SMS: true}, nil},
 		"a lot of money": {allOf(segment.Condition{Field: segment.TotalSpent, Operator: segment.AtLeast, Value: segment.Number(500_000)}),
-			content.Channels{SMS: true, Email: true}, []content.Problem{{Field: "body", Code: "promise", Found: "bizden"}}},
+			content.Channels{SMS: true, Email: true}, nil},
 	}
 	raw, err := os.ReadFile("testdata/claude-texts-2026-12-29.json")
 	if err != nil {

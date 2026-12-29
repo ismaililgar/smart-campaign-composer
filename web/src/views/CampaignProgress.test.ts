@@ -308,7 +308,7 @@ describe('the page after an approval whose outcome it could not read', () => {
 // campaign again.
 describe('the message about an approval', () => {
   const conflict = () => Response.json({ error: 'Kampanya değişti.' }, { status: 409 })
-  const failed = () => Response.json({ error: 'Kampanya onaylanamadı.' }, { status: 500 })
+  const failed = () => Response.json({ error: 'Kampanyanın onaylanıp onaylanmadığı bilinmiyor; kampanyanın durumuna bakın.' }, { status: 500 })
   const sent = approved(progress({ sent: 5, completed: true }))
   const sendingOn = approved(progress({ queued: 5 }))
   const unapproved = () => Response.json(campaign())
@@ -344,7 +344,7 @@ describe('the message about an approval', () => {
     const { app, alerts } = await approve(post, read, true)
     for (const millis of [0, 3000]) {
       await pass(millis)
-      expect(alerts()).not.toContain('onaylanamadı')
+      expect(alerts()).not.toContain('onaylanmadığı')
       expect(app.get('[data-test="receipt"]').text()).toContain('1.234')
       expect(app.get('[data-test="progress"]').text()).toContain(words)
     }
@@ -357,7 +357,7 @@ describe('the message about an approval', () => {
     const { app, alerts } = await approve(post, unapproved, false)
     for (const millis of [0, 3000]) {
       await pass(millis)
-      expect(alerts()).toContain('Kampanya onaylanamadı.')
+      expect(alerts()).toContain('Kampanyanın onaylanıp onaylanmadığı bilinmiyor; kampanyanın durumuna bakın.')
       expect(app.find(offered).exists()).toBe(true)
       expect(app.find('[data-test="receipt"]').exists()).toBe(false)
     }
