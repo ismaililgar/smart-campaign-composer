@@ -259,6 +259,7 @@ void load()
       v-if="campaign.state === 'question' && campaign.questions"
       :key="campaign.questions.round"
       :questions="campaign.questions"
+      :answered="campaign.answered"
       :sending="sending"
       @answer="answer"
     />

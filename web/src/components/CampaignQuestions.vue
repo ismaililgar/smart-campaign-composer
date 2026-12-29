@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Answer, Questions } from '../api'
+import type { Answer, Answered, Questions } from '../api'
 
 // One instance serves one round: the parent keys it by the round.
-const props = defineProps<{ questions: Questions; sending: boolean }>()
+const props = defineProps<{ questions: Questions; answered?: Answered[]; sending: boolean }>()
 const emit = defineEmits<{ answer: [round: number, answers: Answer[]] }>()
 
 // The number of the chosen option, from 1, or the marketer's own text.
@@ -34,6 +34,7 @@ function submit() {
     <p>Seçenekleri LLM önerdi.</p>
     <fieldset v-for="(question, i) in questions.items" :key="i" data-test="question">
       <legend>{{ question.text }}</legend>
+      <p v-if="answered?.some((a) => a.question === question.text)">Önceki cevabınız anlaşılamadı.</p>
       <label v-for="(option, j) in question.options" :key="j">
         <input v-model="chosen[i]" type="radio" :name="`question-${i}`" :value="j + 1" />
         {{ option }}
