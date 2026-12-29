@@ -1,0 +1,100 @@
+{"n":1,"kind":"clear","brief":"İstanbul'da oturup son 30 gündür hiç alışveriş yapmayanlara %15 indirim SMS'i atalım.","means":"city in [İstanbul]; purchased NOT in last 30 days"}
+{"n":2,"kind":"clear","brief":"sepete ekleyip almayanlara hatirlatma maili gonderin","means":"not purchased since last cart"}
+{"n":3,"kind":"clear","brief":"Merhaba, Ankara ve İzmir'deki müşterilerimize hafta sonu kargo bedava kampanyasını duyurmak istiyoruz.","means":"city in [Ankara, İzmir]"}
+{"n":4,"kind":"clear","brief":"Toplamda 5000 TL'den fazla harcamış sadık müşterilere özel teşekkür maili hazırlayalım.","means":"total_spent > 5000 TL all time"}
+{"n":5,"kind":"clear","brief":"üye olup hiç sipariş vermemiş herkese ilk alışverişe 100 tl kupon","means":"purchased NEVER"}
+{"n":6,"kind":"clear","brief":"Son bir haftada kayıt olan yeni üyelerimize hoş geldin mesajı gönderelim lütfen.","means":"registered in last 7 days"}
+{"n":7,"kind":"clear","brief":"3 ay içinde en az üç sipariş veren müşteriler için erken erişim duyurusu, sadece e-posta","means":"order_count >= 3 in last 90 days"}
+{"n":8,"kind":"clear","brief":"Bursa'lılara SMS: Yeni depomuz açıldı, siparişiniz aynı gün kapınızda!","means":"city in [Bursa]"}
+{"n":9,"kind":"clear","brief":"Tüm müşterilere yılbaşı kutlaması gönder.","means":"everyone"}
+{"n":10,"kind":"clear","brief":"son 2 haftada sepete ürün atmış olanlara indirim haberi","means":"cart_added in last 14 days"}
+{"n":11,"kind":"clear","brief":"Altı aydır bizden alışveriş yapmayanları geri kazanmak istiyorum, %20 indirim kodu verelim.","means":"purchased NOT in last 180 days"}
+{"n":12,"kind":"clear","brief":"Antalya, Muğla ve Aydın'da yaşayanlar için yaz sezonu açılışı mailingi","means":"city in [Antalya, Muğla, Aydın]"}
+{"n":13,"kind":"clear","brief":"Hiç sipariş vermemiş ama son on gün içinde sepetine bir şeyler eklemiş kişilere ulaşalım","means":"purchased NEVER; cart_added in last 10 days"}
+{"n":14,"kind":"clear","brief":"bi yıldan uzun süredir üye olanlara sadakat hediyesi maili atalım","means":"registered more than 365 days ago"}
+{"n":15,"kind":"clear","brief":"Sayın ekip, son otuz gün içerisinde toplam 2.000 TL ve üzeri harcama yapmış müşterilerimize teşekkür e-postası iletilmesini rica ederim.","means":"total_spent >= 2000 TL in last 30 days"}
+{"n":16,"kind":"clear","brief":"Konyada son 60 günde alışveriş yapanlara sms","means":"city in [Konya]; purchased in last 60 days"}
+{"n":17,"kind":"clear","brief":"toplam siparis sayisi 10 ve ustu olanlara vip kampanyasi","means":"order_count >= 10 all time"}
+{"n":18,"kind":"clear","brief":"Sadece bir kez alışveriş yapmış olanlara ikinci sipariş için %10 indirim","means":"order_count = 1 all time"}
+{"n":19,"kind":"clear","brief":"Trabzon ve Rize'ye özel: kargo ücretsiz! SMS gitsin.","means":"city in [Trabzon, Rize]"}
+{"n":20,"kind":"clear","brief":"Son üç aydır hiçbir şey almamış ama daha önce 1000 liranın üzerinde harcamış kişilere geri dön mesajı","means":"purchased NOT in last 90 days; total_spent > 1000 TL all time"}
+{"n":21,"kind":"clear","brief":"sepette ürün unutanlar (son 3 gün) -> SMS: sepetin seni bekliyor","means":"cart_added in last 3 days; not purchased since last cart"}
+{"n":22,"kind":"clear","brief":"Eskişehirde oturan ve en az 5 siparişi bulunan müşterilere özel davet","means":"city in [Eskişehir]; order_count >= 5 all time"}
+{"n":23,"kind":"clear","brief":"45 gündür sepete hiç ürün eklememiş üyelere yeni sezonu hatırlatalım","means":"cart_added NOT in last 45 days"}
+{"n":24,"kind":"clear","brief":"Gaziantepli müşterilerimize bayramınız mübarek olsun diyelim","means":"city in [Gaziantep]"}
+{"n":25,"kind":"clear","brief":"Son 1 yılda 10 bin TL'yi aşan harcaması olanlara premium ayrıcalık maili","means":"total_spent > 10000 TL in last 365 days"}
+{"n":26,"kind":"clear","brief":"yeni uyeler (son 15 gun) henuz alisveris yapmadiysa 50 tl hediye ceki yollayin","means":"registered in last 15 days; purchased NEVER"}
+{"n":27,"kind":"clear","brief":"Kayseri, Sivas, Yozgat illerindekilere e-posta ile kış indirimi","means":"city in [Kayseri, Sivas, Yozgat]"}
+{"n":28,"kind":"clear","brief":"iki haftadır alışveriş yapmayan ankaralılar için flash indirim","means":"city in [Ankara]; purchased NOT in last 14 days"}
+{"n":29,"kind":"clear","brief":"Geçtiğimiz 7 gün içinde sipariş veren herkese memnuniyet anketi linki yollayalım.","means":"purchased in last 7 days"}
+{"n":30,"kind":"clear","brief":"Harcaması 500 liranın altında kalan ama en az 2 siparişi olan müşterilere sepette ek indirim","means":"total_spent < 500 TL all time; order_count >= 2 all time"}
+{"n":31,"kind":"clear","brief":"Adana'ya sms at: 'Sıcak havaya serin fiyatlar'","means":"city in [Adana]"}
+{"n":32,"kind":"clear","brief":"Üyeliği 2 yılı geçmiş ve son 6 ayda en az bir kez alışveriş yapmış kişilere teşekkür","means":"registered more than 730 days ago; purchased in last 180 days"}
+{"n":33,"kind":"clear","brief":"mersin ve hatay musterilerine kargo kampanyasi duyurusu, mail yeterli","means":"city in [Mersin, Hatay]"}
+{"n":34,"kind":"clear","brief":"Son kırk beş günde sepete ekleme yapıp ardından satın almayanları hedefleyelim, %5 ekstra indirimle.","means":"cart_added in last 45 days; not purchased since last cart"}
+{"n":35,"kind":"clear","brief":"Bir senedir sipariş vermeyenlere 'Seni özledik' maili","means":"purchased NOT in last 365 days"}
+{"n":36,"kind":"clear","brief":"son 90 günde 3000 TL üstü harcayan izmirlilere özel kupon sms","means":"city in [İzmir]; total_spent > 3000 TL in last 90 days"}
+{"n":37,"kind":"clear","brief":"Herkese gitsin: Efsane Cuma başladı, tüm sitede %40'a varan indirim!!","means":"everyone"}
+{"n":38,"kind":"clear","brief":"Diyarbakır ve Şanlıurfa'da bugüne kadar hiç alışveriş yapmamış üyeler","means":"city in [Diyarbakır, Şanlıurfa]; purchased NEVER"}
+{"n":39,"kind":"clear","brief":"Son ay içerisinde kayıt olmuş samsunlu kullanıcılara tanışma indirimi","means":"city in [Samsun]; registered in last 30 days"}
+{"n":40,"kind":"clear","brief":"ömür boyu en fazla 2 sipariş vermiş olanlara teşvik kampanyası","means":"order_count <= 2 all time"}
+{"n":41,"kind":"clear","brief":"Müşterilerimizden son 120 gün içinde dörtten fazla sipariş verenleri bir SMS ile ödüllendirelim.","means":"order_count > 4 in last 120 days"}
+{"n":42,"kind":"clear","brief":"Kocaeli Sakarya Yalova - depo indirimi haberi versek","means":"city in [Kocaeli, Sakarya, Yalova]"}
+{"n":43,"kind":"clear","brief":"3 gündür sepetinde bekleyen ürünü olup almamış herkese nazik bir hatırlatma. Son 3 günde sepete eklemiş olmaları yeterli.","means":"cart_added in last 3 days; not purchased since last cart"}
+{"n":44,"kind":"clear","brief":"Denizli'de yaşayıp son yarım yılda hiç alışveriş etmemiş olanlar için e-mail","means":"city in [Denizli]; purchased NOT in last 180 days"}
+{"n":45,"kind":"clear","brief":"yirmi bin lira ve üzeri toplam harcamasi olan musterilere ozel temsilci tanitimi","means":"total_spent >= 20000 TL all time"}
+{"n":46,"kind":"clear","brief":"Son 1 haftada sepete ürün ekleyenlere bu akşama özel ücretsiz kargo!","means":"cart_added in last 7 days"}
+{"n":47,"kind":"clear","brief":"Balıkesir ve Çanakkale müşterilerine, son 2 ayda alışveriş yapmışlarsa, zeytin hasadı şenliği indirimi","means":"city in [Balıkesir, Çanakkale]; purchased in last 60 days"}
+{"n":48,"kind":"clear","brief":"90 günden eski üyelerden hiç siparişi olmayanlara son bir şans maili","means":"registered more than 90 days ago; purchased NEVER"}
+{"n":49,"kind":"clear","brief":"Erzurum'a kar indirimi smsi","means":"city in [Erzurum]"}
+{"n":50,"kind":"clear","brief":"Son alışverişinin üzerinden 30 günden fazla geçmiş ama toplamda 5 ve üzeri siparişi olan müşterileri hatırlayalım","means":"purchased NOT in last 30 days; order_count >= 5 all time"}
+{"n":51,"kind":"clear","brief":"Sevgili ekip arkadaşlarım, Malatya'daki müşterilerimizin yanında olduğumuzu belirten kısa bir e-posta gönderelim, indirim olmasın.","means":"city in [Malatya]"}
+{"n":52,"kind":"clear","brief":"gecen 30 gunde 3 ve daha fazla siparis veren kisilere hediye kuponu","means":"order_count >= 3 in last 30 days"}
+{"n":53,"kind":"clear","brief":"Tekirdağ, Edirne, Kırklareli: Trakya'ya özel ücretsiz teslimat","means":"city in [Tekirdağ, Edirne, Kırklareli]"}
+{"n":54,"kind":"clear","brief":"Son 60 günde sepete hiçbir şey eklememiş ve 60 gündür alışveriş de yapmamış olanlara uyandırma kampanyası","means":"cart_added NOT in last 60 days; purchased NOT in last 60 days"}
+{"n":55,"kind":"clear","brief":"hiç alışveriş yapmayanlara %25","means":"purchased NEVER"}
+{"n":56,"kind":"clear","brief":"Son 15 günde 750 TL ve üzeri alışveriş yapmış olanlara bir sonraki siparişte geçerli hediye çeki mesajı","means":"total_spent >= 750 TL in last 15 days"}
+{"n":57,"kind":"clear","brief":"Manisa'da ikamet eden müşterilerimize mağaza teslim noktamızı tanıtan bir mail","means":"city in [Manisa]"}
+{"n":58,"kind":"clear","brief":"Üye olalı 1 haftayı geçmemiş kişiler -> SMS 'ARAMIZA HOŞ GELDİN, HOSGELDIN10 koduyla %10'","means":"registered in last 7 days"}
+{"n":59,"kind":"clear","brief":"en az on beş siparişi olup toplam 25.000 TL'yi geçmiş en iyi müşterilerimiz","means":"order_count >= 15 all time; total_spent > 25000 TL all time"}
+{"n":60,"kind":"clear","brief":"Van'da son 90 gün içinde sepete ürün eklemiş olanlar, kargo bizden diyelim","means":"city in [Van]; cart_added in last 90 days"}
+{"n":61,"kind":"clear","brief":"Sepetinde bir şeyler bırakıp gidenlerden Ankara'da olanlara mail","means":"city in [Ankara]; not purchased since last cart"}
+{"n":62,"kind":"clear","brief":"son iki yılda toplam 8000 tl den fazla harcayanlara yıl sonu teşekkürü","means":"total_spent > 8000 TL in last 730 days"}
+{"n":63,"kind":"clear","brief":"Zonguldak ve Bartın: 3 aydır sipariş yoksa indirim kodu gönderelim","means":"city in [Zonguldak, Bartın]; purchased NOT in last 90 days"}
+{"n":64,"kind":"clear","brief":"Aramıza son 3 ayda katılan ve en az 2 sipariş vermiş üyelere özel teşekkür maili.","means":"registered in last 90 days; order_count >= 2 all time"}
+{"n":65,"kind":"clear","brief":"Isparta'ya gül festivali kutlaması, SMS ve mail ikisi de","means":"city in [Isparta]"}
+{"n":66,"kind":"clear","brief":"10 gündür alışveriş yapmayanlara değil de son 10 günde alışveriş yapanlara teşekkür yollayalım","means":"purchased in last 10 days"}
+{"n":67,"kind":"clear","brief":"Harcaması toplamda bin lirayı bulmamış müşterilere sepette 150 TL indirim fırsatı","means":"total_spent < 1000 TL all time"}
+{"n":68,"kind":"clear","brief":"kayıt tarihi 6 aydan eski olup son 6 ayda sepetine ürün koymamış kişiler","means":"registered more than 180 days ago; cart_added NOT in last 180 days"}
+{"n":69,"kind":"clear","brief":"Nevşehir ve Aksaray'daki, en az bir siparişi olmuş müşterilere bahar kampanyasını e-postayla duyurun.","means":"city in [Nevşehir, Aksaray]; order_count >= 1 all time"}
+{"n":70,"kind":"clear","brief":"Ordu Giresunda son 30 günde 1000 tl ve ustu harcayanlara findik gibi firsatlar sms","means":"city in [Ordu, Giresun]; total_spent >= 1000 TL in last 30 days"}
+{"n":71,"kind":"ambiguous","brief":"En iyi müşterilerimize özel bir indirim gönderelim.","means":"ask: what makes a customer one of the best (order count, spend, period, threshold)"}
+{"n":72,"kind":"ambiguous","brief":"uzun zamandır alışveriş yapmayanlara seni özledik maili","means":"ask: how long counts as a long time"}
+{"n":73,"kind":"ambiguous","brief":"Yeni üyelere hoş geldin kuponu atalım","means":"ask: how recently must they have registered to count as new"}
+{"n":74,"kind":"ambiguous","brief":"Ege'dekilere yaz indirimi duyurusu","means":"ask: which provinces count as Ege"}
+{"n":75,"kind":"ambiguous","brief":"cok harcayanlara vip davetiye","means":"ask: spend threshold and period"}
+{"n":76,"kind":"ambiguous","brief":"Son zamanlarda sepete ürün atanlara hatırlatma yapalım.","means":"ask: what period 'recently' means"}
+{"n":77,"kind":"ambiguous","brief":"Sık sipariş verenleri ödüllendirmek istiyoruz, hediye çeki yollayalım.","means":"ask: how many orders and in what period counts as frequent"}
+{"n":78,"kind":"ambiguous","brief":"Büyükşehirlerdeki müşterilere hızlı teslimat haberini verelim","means":"ask: which provinces are meant by big cities"}
+{"n":79,"kind":"ambiguous","brief":"500 lira harcayanlara kupon tanımlayalım, sms gitsin","means":"ask: per order, in total or within a period, and whether exactly or at least 500 TL"}
+{"n":80,"kind":"ambiguous","brief":"Kampanyayı pasif müşterilere gönderin, %30 indirim.","means":"ask: what makes a customer passive (no purchase for how long, or never)"}
+{"n":81,"kind":"unsupported","brief":"Kadın müşterilerimize 8 Mart'a özel %20 indirim maili","means":"unsupported: gender"}
+{"n":82,"kind":"unsupported","brief":"Bugün doğum günü olanlara hediye kuponu SMS'i","means":"unsupported: birthday"}
+{"n":83,"kind":"unsupported","brief":"son 3 ayda ayakkabı alanlara çorap kampanyası yapalım","means":"unsupported: product or category bought"}
+{"n":84,"kind":"unsupported","brief":"Kadıköy ve Beşiktaş'ta oturanlara aynı gün teslimat duyurusu","means":"unsupported: district"}
+{"n":85,"kind":"unsupported","brief":"Geçen haftaki maili açıp tıklamayanlara tekrar gönderelim","means":"unsupported: whether mails were opened or clicked"}
+{"n":86,"kind":"unsupported","brief":"18-25 yaş arası gençlere öğrenci indirimi","means":"unsupported: age and student status"}
+{"n":87,"kind":"unsupported","brief":"mobil uygulamayı indirmemiş olanlara uygulamaya özel kupon","means":"unsupported: app use"}
+{"n":88,"kind":"unsupported","brief":"Öğretmenler Günü için öğretmen müşterilerimize teşekkür e-postası","means":"unsupported: profession"}
+{"n":89,"kind":"unsupported","brief":"Sepetinde bebek ürünü olup henüz almayanlara hatırlatma","means":"unsupported: product or category in the cart"}
+{"n":90,"kind":"unsupported","brief":"Favorilerine ürün ekleyip stok bekleyen kişilere 'geldi' mesajı atalım","means":"unsupported: favourites and waiting for stock"}
+{"n":91,"kind":"tricky","brief":"İstanbul dışındaki herkese ücretsiz kargo kampanyası","means":"city NOT in [İstanbul]"}
+{"n":92,"kind":"tricky","brief":"Ankara ve İzmir hariç, son 30 günde alışveriş yapmayanlara mail atalım","means":"city NOT in [Ankara, İzmir]; purchased NOT in last 30 days"}
+{"n":93,"kind":"tricky","brief":"Bursa'da oturan ya da toplam harcaması 5000 TL'yi geçen müşterilere davet","means":"other: city in [Bursa] OR total_spent > 5000 TL all time"}
+{"n":94,"kind":"tricky","brief":"İki gruba gidecek: hiç alışveriş yapmayanlar ve son 1 yıldır alışveriş yapmayanlar. Metin aynı.","means":"purchased NOT in last 365 days"}
+{"n":95,"kind":"tricky","brief":"Antalya'daki müşterilere SMS: 'İstanbul'dan yola çıkan fırsatlar, 3 gün içinde sepete ekle, 500 TL üzeri alışverişte kargo bedava'","means":"city in [Antalya]"}
+{"n":96,"kind":"tricky","brief":"Son 30 günde sepete ekleme yapmış olanlara değil, yapmamış olanlara gönderin.","means":"cart_added NOT in last 30 days"}
+{"n":97,"kind":"tricky","brief":"sepete urun eklemis ama sonrasinda alisveris yapmis olanlar haric, 7 gun icinde sepet hareketi olanlar","means":"cart_added in last 7 days; not purchased since last cart"}
+{"n":98,"kind":"tricky","brief":"Konyalılar değil, Konya dışında kalan ve 3'ten az siparişi olanlar hedefimiz.","means":"city NOT in [Konya]; order_count < 3 all time"}
+{"n":99,"kind":"tricky","brief":"Mesajda 'Son 90 gündür yoktun, İzmir seni özledi' yazsın; alıcılar ise 60 gündür alışveriş yapmayan Ankaralılar.","means":"city in [Ankara]; purchased NOT in last 60 days"}
+{"n":100,"kind":"tricky","brief":"İstanbul'dakilerden son 30 günde alışveriş yapmayanlar ile Ankara'dakilerden son 90 günde alışveriş yapmayanlara mail","means":"other: (city in [İstanbul] AND purchased NOT in last 30 days) OR (city in [Ankara] AND purchased NOT in last 90 days)"}
