@@ -159,10 +159,13 @@ func readable(input json.RawMessage) json.RawMessage {
 // be asked is there too.
 func Run(ctx context.Context, m *Meter, selected Selected, cases []Case) ([]Outcome, error) {
 	outcomes := make([]Outcome, 0, len(cases))
-	for _, c := range cases {
+	for i, c := range cases {
 		m.name = c.Name
 		o, err := Measure(ctx, m, selected, c)
 		if err != nil {
+			for _, left := range cases[i:] {
+				outcomes = append(outcomes, Outcome{Case: left, NotMeasured: "the run failed: " + err.Error()})
+			}
 			return outcomes, err
 		}
 		outcomes = append(outcomes, o)
