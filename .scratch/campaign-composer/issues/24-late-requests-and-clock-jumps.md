@@ -13,7 +13,7 @@
 
 ## State
 
-2026-12-30: scope, design, test changes 1-20 and the question before a stop (row 25) approved, no code yet. Change 21 has been tried and rewritten and **waits for the approval of the user**. **Next:** the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`, and with changes 15 and 21 `/private/tmp/claude-501/s/575133640702/scratchpad/try21w`; both can be gone after a reboot.
+2026-12-30: scope, design, test changes 1-21 and the question before a stop (row 25) approved, no code yet. **Next:** the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`, and with changes 15 and 21 `/private/tmp/claude-501/s/575133640702/scratchpad/try21w`; both can be gone after a reboot.
 
 ## Prototypes
 
@@ -137,7 +137,7 @@ Shown to the user on 2026-12-30 (see `## Comments`). **P**: failed against the p
 | 14 | `stop_test.go:83` | After the stop 1 "sending", also with an earlier lost answer | 1 "uncertain" there, not completed; 1 "sending" for the others | R |
 | 15 | `internal/chaos` | Every record of the provider is a delivery; events "found", "no record"; questions by GET | Records "cancelled" are none; events of the cancel. The six rules stay | P |
 
-Found on 2026-12-30 with the tests that had been left out and design 1a in the prototype. 16-20 approved by the user on 2026-12-30; 21 is **not approved yet**.
+Found on 2026-12-30 with the tests that had been left out and design 1a in the prototype. 16-21 approved by the user on 2026-12-30, 21 in the form below that came out of its trial.
 
 | # | Test | Was | Becomes | Found |
 |---|---|---|---|---|
