@@ -17,11 +17,13 @@ const (
 )
 
 var (
-	// The first group is the key; what is before it is not. "desk-lambasi-..." in
-	// a link is none.
-	apiKey = regexp.MustCompile(`(?:^|[^\p{L}\p{N}])(sk-[A-Za-z0-9_-]{20,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|` +
-		`(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,}|` +
-		`xox[abeprs]-[A-Za-z0-9-]{10,})|(sk-ant-[A-Za-z0-9_-]{10,})`)
+	// The first group is the key; what is before it is not. A key may stand right
+	// after a word, but "desk-lambasi-..." in a link is none: after a letter,
+	// "sk-" needs a known beginning or a long piece without a dash.
+	apiKey = regexp.MustCompile(`(sk-(?:ant|proj|svcacct|admin|or)-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{20,}[A-Za-z0-9_-]*|` +
+		`(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|` +
+		`gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,}|xox[abeprs]-[A-Za-z0-9-]{10,})|` +
+		`(?:^|[^\p{L}\p{N}])(sk-[A-Za-z0-9_-]{20,})`)
 
 	// digitGroups is a run of digits, with what may separate the groups of a card between them.
 	digitGroups = regexp.MustCompile(`[0-9]+(?:(?:[\s\p{Zs}\p{Pd}./_]+|[^\p{L}\p{N}]{1,3})[0-9]+)*`)
