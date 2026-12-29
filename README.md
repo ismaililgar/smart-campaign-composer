@@ -131,6 +131,7 @@ make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=3
 make audit           # govulncheck and npm audit; needs the network
 make eval            # with a key in .env: shows what the eval with Claude costs and sends nothing; without one: the mock
 make eval SPEND=yes  # runs it, $0.35 the last time; stops before $2 a run and $5 in all
+make eval BRIEFS=unseen   # the same with 20 briefs that nothing was tuned for; ANTHROPIC_MODEL=claude-haiku-5-5 before it takes Haiku
 ```
 
 `make test` runs the chaos test with one fixed seed: the real processes, two campaigns from the brief to the end, a killed worker, withdrawn permissions, a stop and raised error rates; then every message is compared with the records of the provider. The seed fixes what the test does, not how the processes take turns, so a seed that failed may pass the next time.
