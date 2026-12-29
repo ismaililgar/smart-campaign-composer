@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -63,6 +64,15 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		return err
 	}
 	defer pool.Close()
+	// The clock of the waits is kept until the server has ended, and ends while
+	// the pool is still open.
+	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
+	var clock sync.WaitGroup
+	clock.Go(func() { db.KeepTime(keeping, pool) })
+	defer func() {
+		stopKeeping()
+		clock.Wait()
+	}()
 	store := db.NewStore(pool)
 	store.Model = model.Name
 	campaigns := httpapi.NewCampaigns(store, model)

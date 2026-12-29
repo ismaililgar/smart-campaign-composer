@@ -122,12 +122,19 @@ func (s *Sender) Run(ctx context.Context) {
 	finish, cancelFinish := delayed(ctx, finishGrace)
 	defer cancelFinish()
 	ends := ends{begin, finish}
+	// The waits are measured by the steady clock, also those of what is finished
+	// after ctx has ended.
+	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
+	var clock sync.WaitGroup
+	clock.Go(func() { s.queue.KeepTime(keeping) })
 	var work sync.WaitGroup
 	for _, channel := range channels {
 		work.Go(func() { s.runChannel(ctx, ends, channel) })
 	}
 	work.Go(func() { s.freeLost(ctx) })
 	work.Wait()
+	stopKeeping()
+	clock.Wait()
 }
 
 var channels = []string{"sms", "email"}
