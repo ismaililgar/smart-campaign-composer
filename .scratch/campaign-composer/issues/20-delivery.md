@@ -12,14 +12,14 @@
 - [ ] The README covers setup, a short architecture, the flows to try and the known limitations; it explains why the case's brief starts with a question
 - [ ] `make audit` is run again and the images are looked at once more by hand; the remaining findings are written in the README's known limitations (see `DECISIONS.md`, "`npm audit` findings" and "Third-party packages and images")
 - [ ] The README links to the evidence of the trial with the real Claude
-- [ ] The mock is improved from the real answers of Claude in `eval/results/` (moved from 06; user, 2026-12-29). Settled with the scope: A, B and C below
+- [x] The mock is improved from the real answers of Claude in `eval/results/` (moved from 06; user, 2026-12-29). Settled with the scope: A, B and C below
 - [ ] `README.md`, `DECISIONS.md`, `GLOSSARY.md`, the ADR, `CLAUDE.md` and `docs/agents/` are compared with the code; every command in them is run
 - [ ] Finished tickets are `done`; those not done are stated in the README
 - [ ] The skills in use really support the project; unused ones are removed
 - [ ] `ai-sessions/` contains the masked raw records of all sessions; every line is valid JSON
 - [ ] The repository and its history are scanned for keys, emails and personal data
 - [ ] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude, and the 25 briefs with Claude Haiku (moved from 06, "After Wednesday"). The user sees the cost before each paid run
-- [ ] `go.opentelemetry.io/otel` is at a version without GO-2026-6975
+- [x] `go.opentelemetry.io/otel` is at a version without GO-2026-6975
 
 ## Test scope
 
@@ -42,6 +42,38 @@
 | 9 | The 450 briefs of `mock-briefs/`, old and new mock (by hand) | The same decisions | No regression |
 
 By hand: the installation from a clean copy, every command in the documents, the images, the records of the sessions.
+
+## State
+
+2026-12-29, 22:25. On `ticket/20`, not pushed; `main` was pushed to the private repository at `505a663`.
+
+- **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed at `c0b32d1`; after it one pinning test in `internal/mockllm` and the list of faults changed, and that package was run again with its 47 faults.
+- **Next 1, the unseen briefs and Haiku:** `.scratch/campaign-composer/unseen-briefs.jsonl`, committed before any run; its author, a subagent, saw neither prompt nor code nor earlier briefs. The user has not read the expected meanings yet. The eval has to learn a second list of briefs and the people for its boundaries, and `eval.Prices` the price of Haiku, from the documentation. The first number is the unsafe errors, as Claude gave them and after our checks. Neither prompt nor checks are fitted to these briefs. The user is asked with the cost before each paid run; $0.90 of the $15 for the API are spent
+- **Next 2:** ticket 24, a session of its own, critical.
+- **Next 3, the rest of 20:** the other criteria. Found with the scope, not fixed yet: `internal/content` is missing in "Structure" of `CLAUDE.md`; the skill `setup-matt-pocock-skills` was never called; the README says of the clock jumps "will be solved together"; `docker compose up` without a build cache was not tried; the images were not looked at; the key-like texts in the history and in `ai-sessions/` look like examples and test data, each is still to be looked at. The whole mutation list runs once before the presentation.
+
+## Test report
+
+**Not covered**
+
+| Case | What the marketer would experience | Tried |
+|---|---|---|
+| A contradiction of another kind, "son 7 günde alışveriş yapan ve son 30 günde hiç alışveriş yapmayan" | The mock stops too, but does not say what contradicts what | Eval: no rule |
+| "Teşekkür" or "yeni yıl" in a brief that means something else by it | A needless friendly sentence, seen before the approval | Not looked for one by one; 450 briefs: every text passes the checks |
+
+**Covered** (`internal/mockllm`; red run in a copy at each `test:` commit, and the planted faults)
+
+| Case and result | Breaks with | Where |
+|---|---|---|
+| "Hiç sipariş vermemiş" beside a sum or a purchase, also from an answer: no rule | the contradiction is not looked at | `contradiction_test.go:16`, `:29` |
+| The same beside an upper limit or alone: a rule | an upper limit counts as a contradiction | `contradiction_test.go:40` |
+| "Son 30 günde sepetine ürün ekleyenler" as an answer: a rule; with "İzmir'de" or about others: asked again | an answer about other people is taken | `whole_answers_test.go:11`, `:40` |
+| "Yeni yıl kutlaması" is a greeting; "yeni yıl müşterileri" gives no rule | every "yeni yıl" is a greeting | `whole_answers_test.go:59` |
+| "Samimi": "sen"; "samimi ve resmi" or nothing: "siz" | the tone is not looked at | `tone_test.go:16` |
+| A sentence for cart, thanks, welcome, new year; none for people without a cart | the cart condition is not looked at | `tone_test.go:39`, `:57` |
+| At most 160 characters; the sentence gives way to code and link | the length is not looked at | `tone_test.go:70`, `:104` |
+
+`make test-mutation PKG=internal/mockllm`: 47 of 47. By hand: 450 briefs, the same decision in each. Eval of the mock: 10 of 25 (was 7), wrong people without a question 0 (was 1).
 
 ## Comments
 
