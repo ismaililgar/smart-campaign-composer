@@ -38,8 +38,9 @@ func (e *InvalidContent) Error() string {
 }
 
 // Write asks client for the texts of brief for the channels that are on. A bad
-// answer is asked for once more, with its problems.
-func Write(ctx context.Context, client llm.Client, brief string, on content.Channels) (content.Texts, error) {
+// answer is asked for once more, with its problems. answers are those the marketer
+// has given about this brief.
+func Write(ctx context.Context, client llm.Client, brief string, on content.Channels, answers ...Answer) (content.Texts, error) {
 	var channels, fields []string
 	if on.SMS {
 		channels, fields = append(channels, "sms"), append(fields, "sms")

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"campaign-composer/internal/calendar"
+	"campaign-composer/internal/content"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
 	"campaign-composer/internal/visible"
@@ -36,7 +37,14 @@ const (
 type Result struct {
 	Kind Kind
 	Rule segment.Rule
-	Text string
+	Text string // why it is unsupported, as the marketer reads it
+
+	Questions []Asked // of a Question
+	// Of a Rule: the channels the brief names, nil if it names none, whether it
+	// asks for Turkish, and its words about the tone.
+	Channels *content.Channels
+	Turkish  bool
+	Tone     string
 }
 
 // maxSteps is the number of responses a brief may take.
@@ -47,7 +55,8 @@ var ErrNoRule = errors.New("no valid rule within the steps of the loop")
 
 // Compose asks client for the segment of brief, written on the day today. The
 // first rule that segment accepts is final: the client is not called again.
-func Compose(ctx context.Context, client llm.Client, brief string, today calendar.Date) (Result, error) {
+// answers are those the marketer has given about this brief, in order.
+func Compose(ctx context.Context, client llm.Client, brief string, today calendar.Date, answers ...Answer) (Result, error) {
 	// The brief goes in as one string of a JSON object, apart from the instructions.
 	first, err := json.Marshal(map[string]string{
 		"today":  fmt.Sprintf("%04d-%02d-%02d", today.Year, today.Month, today.Day),
