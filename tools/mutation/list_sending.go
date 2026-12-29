@@ -9,15 +9,19 @@ const (
 	placeFile   = "internal/db/place.go"
 	placesSQL   = "internal/db/migrations/008_send_places.sql"
 	postFile    = "internal/sending/post.go"
+	askFile     = "internal/sending/ask.go"
+	blockFile   = "internal/db/block.go"
+	stopFile    = "internal/db/stop.go"
+	retrySQL    = "internal/db/migrations/009_retry.sql"
 )
 
 // listedSending are the faults of the queue, the slots and the sender.
 var listedSending = []mutant{
 	// What was approved stays.
 	{"one send key for all campaigns", sendingSQL, "send_key uuid NOT NULL UNIQUE DEFAULT gen_random_uuid()", "send_key uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001'"},
-	{"the text of an approved message can change", sendingSQL, "NEW.subject, NEW.body, NEW.created_at)", "NEW.subject, OLD.body, NEW.created_at)"},
-	{"the address of an approved message can change", sendingSQL, "NEW.channel, NEW.address,", "NEW.channel, OLD.address,"},
-	{"a final state can be left", sendingSQL, "OR OLD.state = 'sending' AND NEW.state IN", "OR NEW.state IN"},
+	{"the text of an approved message can change", retrySQL, "NEW.subject, NEW.body, NEW.created_at)", "NEW.subject, OLD.body, NEW.created_at)"},
+	{"the address of an approved message can change", retrySQL, "NEW.channel, NEW.address,", "NEW.channel, OLD.address,"},
+	{"a final state can be left", retrySQL, "OR OLD.state = 'sending' AND NEW.state IN", "OR NEW.state IN"},
 	{"approved messages can be deleted", sendingSQL, "CREATE TRIGGER messages_no_delete BEFORE DELETE ON messages\n    FOR EACH ROW EXECUTE", "CREATE TRIGGER messages_no_delete BEFORE DELETE ON messages\n    FOR EACH ROW WHEN (false) EXECUTE"},
 	{"approved messages can be emptied", sendingSQL, "IF TG_OP = 'TRUNCATE' AND NOT EXISTS (SELECT FROM messages) THEN", "IF TG_OP = 'TRUNCATE' THEN"},
 	{"a message can be added while the approval commits", sendingSQL, "WHERE id IN (SELECT campaign_id FROM added) FOR SHARE;", "WHERE id IN (SELECT campaign_id FROM added);"},
@@ -60,14 +64,13 @@ var listedSending = []mutant{
 	// Not listed: no wait for a slot that was given. The next one is given at most
 	// 25 ms ahead anyway, so a request leaves 25 ms early at worst and the limit holds.
 	{"sent without a check when the database fails", sendingFile, "\t\tif err != nil {\n\t\t\tlog.Print(err)\n\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\ttime.Sleep(pause)\n\t\t\tcontinue\n\t\t}\n", "\t\tif err != nil {\n\t\t\tverdict = db.MaySend\n\t\t}\n"},
-	{"uncertain is told as skipped", sendingFile, `State: "uncertain"`, `State: "skipped"`},
 	{"a stop leaves the requests", sendingFile, "\tdefer requests.Wait()\n", ""},
 	{"a result is written once at most", sendingFile, "\t\tif !time.Now().Before(until) {\n", "\t\tif true {\n"},
 	{"100 requests at once", sendingFile, "atOnce  = 10 ", "atOnce  = 100 "},
 	{"redirects are followed", postFile, "return http.ErrUseLastResponse }", "return nil }"},
 	{"the proxy of the environment", postFile, "Proxy: nil, DialContext", "Proxy: http.ProxyFromEnvironment, DialContext"},
 	{"every 200 is accepted", postFile, ` || answer.State != "accepted"`, ""},
-	{"429 is final", postFile, `return db.Result{Outcome: "rate_limited", Reason: status}`, `return db.Result{State: "failed", Outcome: "rate_limited", Reason: status}`},
+	{"429 is final", postFile, `return db.Result{Outcome: "rate_limited", Reason: status, Wait`, `return db.Result{State: "failed", Outcome: "rate_limited", Reason: status, Wait`},
 	{"an unknown result is final", postFile, `return db.Result{Outcome: "unknown", Reason: reason}`, `return db.Result{State: "failed", Outcome: "unknown", Reason: reason}`},
 	{"the requests share one message", sendingFile, "\t\tfor _, m := range batch {\n", "\t\tfor range batch {\n\t\t\tm := batch[0]\n"},
 
@@ -90,11 +93,69 @@ var listedSending = []mutant{
 	{"cut requests are always late", sendingFile, "if c.away ||", "if c.away || !c.away ||"},
 	{"many cut at once are not late", sendingFile, " || cuts[c.channel] > fewCut", ""},
 	{"a place is kept after an answer", sendingFile, "\t\t\t\tcase over:\n\t\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n", "\t\t\t\tcase over:\n"},
-	{"a place is kept without permission", sendingFile, "if verdict != db.MaySend {", "if verdict == db.LeaseOver {"},
+	{"a place is kept without permission", sendingFile, "if verdict != db.MaySend && verdict != db.Ask {", "if verdict == db.LeaseOver {"},
 	{"a late slot keeps its place", sendingFile, "\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\t\tcontinue", "\t\t\t\tcontinue"},
 	{"a failed check keeps its place", sendingFile, "\t\t\ts.giveBack(ends.finish, m.Channel, slot)\n\t\t\ttime.Sleep(pause)", "\t\t\ttime.Sleep(pause)"},
 	{"an old holder frees a place", placeFile, "WHERE channel = $1 AND place = $2 AND token = $3`, channel", "WHERE channel = $1 AND place = $2 AND $3 >= 0`, channel"},
 	{"an old holder makes a place late", placeFile, "AND token = $3 AND held_until > '-infinity'", "AND $3 >= 0 AND held_until > '-infinity'"},
 	{"a place given back is made late", placeFile, "AND token = $3 AND held_until > '-infinity'", "AND token = $3"},
 	{"a connection given up is closed, not reset", postFile, "tcp.SetLinger(0)", "tcp.SetLinger(-1)"},
+
+	// The wait before the next try.
+	{"the wait does not grow", postFile, "wait *= 2", "wait *= 1"},
+	{"the wait is not random", postFile, "wait+rand.N(wait/2)", "wait+0*rand.N(wait/2)"},
+	{"the wait passes the hour", postFile, "min(growingWait(d.Tries), d.SendLeft-since)", "growingWait(d.Tries)"},
+	{"a waiting message looks like a lease of a clock set back", queueFile, "OR next_at > clock_timestamp() + $4::interval AND NOT waiting", "OR next_at > clock_timestamp() + $4::interval"},
+	{"a waiting message of a clock set back is left", queueFile, "OR next_at > clock_timestamp() + $5::interval\n", "\n"},
+	{"the result does not say that it waits", queueFile, "waiting = $7::interval > '0'", "waiting = false AND $7::interval > '0'"},
+
+	// A 429 makes its channel wait.
+	{"a slot during the wait", slotFile, "AND (seen.blocked_until > seen.at) IS NOT TRUE", "AND ($1 <> '')"},
+	{"a waiting channel is taken from", queueFile, "AND s.blocked_until > clock_timestamp() AND s.blocked_at <= clock_timestamp()", "AND false"},
+	{"the shorter wait counts", blockFile, "blocked_until = greatest(seen.at + $2::interval, CASE", "blocked_until = coalesce(seen.at + $2::interval, CASE"},
+	{"a clock set back prolongs the wait", blockFile, "WHEN s.blocked_at > seen.at THEN", "WHEN false THEN"},
+	{"the wait is not started again", slotFile, "if err == nil && setBack {", "if err == nil && setBack && !setBack {"},
+	{"a wait too large is short", postFile, "\t\t\treturn db.LongestWait\n", "\t\t\treturn defaultWait\n"},
+	{"Retry-After 0 does not wait", postFile, "max(time.Duration(seconds)*time.Second, leastWait)", "time.Duration(seconds)*time.Second"},
+	{"a date is measured by the clock of the worker", postFile, "\tif err != nil {\n\t\tfrom = time.Now()\n\t}", "\tif err != nil || !from.IsZero() {\n\t\tfrom = time.Now()\n\t}"},
+	{"the result is written though the wait is not", sendingFile, "\t\t\t\t\t}) {\n\t\t\t\t\t\treturn\n\t\t\t\t\t}", "\t\t\t\t\t}) {\n\t\t\t\t\t}"},
+	{"what is held stays held", sendingFile, "\t\tif slot.Blocked {", "\t\tif slot.Blocked && slot.Given {"},
+	{"given back unsent may have arrived", verdictFile, "NOT IN\n\t\t\t\t\t('rate_limited', 'no_permission', 'not_sent', 'found', 'no_record', 'no_answer')), false)", "NOT IN\n\t\t\t\t\t('rate_limited', 'no_permission', 'found', 'no_record', 'no_answer')), false)"},
+
+	// The end.
+	{"no end after an hour", verdictFile, "hourToSend = time.Hour", "hourToSend = 100 * time.Hour"},
+	{"the hour begins with a lease that sent nothing", verdictFile, "a.outcome IS NULL OR a.sent_at IS NOT NULL AND a.outcome NOT IN", "a.outcome IS NULL OR a.sent_at IS NULL OR a.outcome NOT IN"},
+	{"a 4xx is tried again", postFile, "response.StatusCode >= 400 && response.StatusCode < 500", "response.StatusCode == 400"},
+	{"a refusal after a lost answer is final", postFile, "case r.Outcome == \"refused\" && d.MayHaveArrived:", "case r.Outcome == \"refused\" && d.MayHaveArrived && r.State == \"\":"},
+	{"a refused message is sent again", verdictFile, "case h.refused:", "case h.refused && sendLeft <= 0:"},
+
+	// The question whether it arrived.
+	{"closed without a question", verdictFile, "case !d.MayHaveArrived:", "case !d.MayHaveArrived || d.MayHaveArrived:"},
+	{"asked at once", verdictFile, "AskAfter = 10 * time.Second", "AskAfter = time.Millisecond"},
+	{"no record counts after 10 s", verdictFile, "silentFor = 60 * time.Second", "silentFor = 10 * time.Second"},
+	{"a crashed request left with its lease", verdictFile, "latestSend = LeaseTime - leaseNeeded", "latestSend = 0 * LeaseTime"},
+	{"no record closes too early", verdictFile, "case certainIn > 0:", "case certainIn > time.Hour:"},
+	{"given up at once", verdictFile, "askFor = 70 * time.Minute", "askFor = time.Minute"},
+	{"a limited question never ends", askFile, "if d.AskLeft-since <= 0 {", "if d.AskLeft-since <= -1000*time.Hour {"},
+	{"any 404 is no record", askFile, " && answer.Error == noRecordOfIt", ""},
+	{"no record is told as sent", askFile, "\t\tclosed := d.Final\n", "\t\tclosed := d.Final\n\t\tclosed.State = \"sent\"\n"},
+	{"a refusal in the records is told as sent", askFile, "db.Result{State: \"failed\", Outcome: \"found\"", "db.Result{State: \"sent\", Outcome: \"found\""},
+	{"questions keep their connection", askFile, ", DisableKeepAlives: true", ""},
+	{"the questions do not wait longer", askFile, "growingWait(d.Questions)", "growingWait(0*d.Questions)"},
+	{"a question is sent as a message", sendingFile, "request, after = s.ask, afterQuestion", "request, after = s.post, afterQuestion"},
+
+	// Stopping.
+	{"the check does not see the stop", verdictFile, "\tcase stopped:", "\tcase stopped && !permitted:"},
+	{"no permission comes before the stop", verdictFile, "case !d.MayHaveArrived && !stopped && !permitted:", "case !d.MayHaveArrived && !permitted:"},
+	{"the stop cancels what is being sent", retrySQL, "CASE WHEN state = 'queued' THEN 'cancelled' ELSE state END", "CASE WHEN state IN ('queued', 'sending') THEN 'cancelled' ELSE state END"},
+	{"the stop leaves what waits", retrySQL, "next_at = CASE WHEN state = 'sending' THEN clock_timestamp() ELSE next_at END", "next_at = next_at"},
+	{"the stop takes the lease of a held message", retrySQL, "(state = 'queued' OR state = 'sending' AND waiting)", "(state = 'queued' OR state = 'sending')"},
+	{"the stop is of all campaigns", retrySQL, "WHERE campaign_id = NEW.campaign_id AND (", "WHERE NEW.campaign_id > 0 AND ("},
+	{"a campaign that is not approved is stopped", retrySQL, "IF NOT EXISTS (SELECT FROM campaigns WHERE id = NEW.campaign_id AND approved_at IS NOT NULL) THEN", "IF false THEN"},
+	{"a stop can be removed", retrySQL, "CREATE TRIGGER campaign_stops_are_final BEFORE UPDATE OR DELETE", "CREATE TRIGGER campaign_stops_are_final BEFORE UPDATE"},
+	{"the stops can be emptied", retrySQL, "IF TG_OP = 'TRUNCATE' AND NOT EXISTS (SELECT FROM campaign_stops) THEN", "IF TG_OP = 'TRUNCATE' THEN"},
+	{"a completed campaign is stopped", stopFile, "SELECT $1 WHERE EXISTS (SELECT FROM messages WHERE campaign_id = $1 AND state IN ('queued', 'sending'))", "SELECT $1::bigint"},
+	{"a second stop is an error", stopFile, "\n\t\tON CONFLICT (campaign_id) DO NOTHING", ""},
+	{"a failed send of a stopped campaign waits on", queueFile, "AND a.outcome IN ('unknown', 'unavailable')", "AND a.outcome = 'none'"},
+	{"a stopped campaign asks in a loop", queueFile, "AND a.outcome IN ('unknown', 'unavailable')", "AND a.outcome IS NOT NULL"},
 }
