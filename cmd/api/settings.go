@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -64,6 +65,10 @@ func readSettings(getenv func(string) string) (settings, error) {
 	s.llmKey = strings.TrimSpace(getenv("ANTHROPIC_API_KEY"))
 	s.llmModel = strings.TrimSpace(getenv("ANTHROPIC_MODEL"))
 	s.llmBaseURL = strings.TrimSpace(getenv("LLM_BASE_URL"))
+	// It could never be sent, and the refusal of the request would quote it.
+	if strings.ContainsFunc(s.llmKey, unicode.IsControl) {
+		return s, errors.New("ANTHROPIC_API_KEY has a control character inside")
+	}
 	// Without a key the model is neither asked nor logged, so it stops nothing.
 	// A name that begins like a key is one, put in the wrong setting.
 	if s.llmKey != "" && s.llmModel != "" &&
