@@ -65,7 +65,7 @@ func readSettings(getenv func(string) string) (settings, error) {
 	s.llmKey = strings.TrimSpace(getenv("ANTHROPIC_API_KEY"))
 	s.llmModel = strings.TrimSpace(getenv("ANTHROPIC_MODEL"))
 	s.llmBaseURL = strings.TrimSpace(getenv("LLM_BASE_URL"))
-	// It could never be sent, and the refusal of the request would quote it.
+	// No header takes a line break: every request would fail as if Claude were busy.
 	if strings.ContainsFunc(s.llmKey, unicode.IsControl) {
 		return s, errors.New("ANTHROPIC_API_KEY has a control character inside")
 	}

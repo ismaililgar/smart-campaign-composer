@@ -43,6 +43,11 @@ var listedClaude = []mutant{
 	{"a place is not given back without work", placesFile, "\t\t\tc.places.count(-1, 0)\n", ""},
 	{"the first text runs outside the place of its segment", jobsFile, "\t\tc.firstContent(campaign)", "\t\tc.background(func() { c.firstContent(campaign) }, func() {})"},
 	{"a place is not given back at the end of the process", placesFile, "func() { defer free(); j.cut() }", "func() { _ = free; j.run() }"},
+	{"no place hides the state of a campaign", placesFile, "err = check(); isAnswer(err)", "err = errFull; isAnswer(err)"},
+	{"a wait that ends is many campaigns", placesFile, "return ctx.Err()", "return errFull"},
+	{"a failed read without a place is a failed write", placesFile, "\treturn err == nil\n}", "\treturn true\n}"},
+	{"a try without a place is not looked at", "internal/httpapi/campaigns.go", "if err := c.store.CheckAttempt(ctx, n); err != nil {", "if err := c.store.CheckAttempt(ctx, n); err != nil && false {"},
+	{"a new text without a place is not looked at", "internal/httpapi/content.go", "if err := c.store.CheckContent(ctx, n, body.Version); err != nil {", "if err := c.store.CheckContent(ctx, n, body.Version); err != nil && false {"},
 
 	// The records.
 	{"a call that failed costs nothing", recordFile, "call.Usage = failed.Usage", "_ = failed.Usage"},
