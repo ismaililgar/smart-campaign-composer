@@ -76,7 +76,7 @@ var people = []somebody{
 	{name: "van registered 10d", city: "Van", registered: first(10)},
 	{name: "antalya order 26 November", city: "Antalya", orders: spent(100_00, on(time.November, 26))},
 	{name: "antalya order 27 November", city: "Antalya", orders: spent(100_00, on(time.November, 27))},
-	{name: "antalya order 30 November", city: "Antalya", orders: spent(100_00, on(time.November, 30))},
+	{name: "antalya order 29 November", city: "Antalya", orders: spent(100_00, first(30))},
 	{name: "kocaeli 3000 at 200d", city: "Kocaeli", orders: spent(3_000_00, first(200))},
 	{name: "eskisehir 5 carts", city: "Eskişehir", carts: carts(first(1), first(2), first(3), first(4), first(5))},
 	{name: "trabzon order 400d", city: "Trabzon", orders: spent(100_00, first(400))},
