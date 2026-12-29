@@ -3,6 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -18,7 +21,15 @@ type settings struct {
 
 	staticDir string
 	seed      bool // add the fake people to an empty database
+
+	llmKey     string // empty: the mock answers
+	llmModel   string // empty: the default of the client
+	llmBaseURL string // empty: the real API
 }
+
+// A name that goes into the log. A line break or a space would let it write
+// lines of its own there.
+var modelName = regexp.MustCompile(`^[A-Za-z0-9._@:-]{1,100}$`)
 
 // readSettings reads and checks the environment. Its errors start with the name
 // of the setting and never show a password.
@@ -48,6 +59,22 @@ func readSettings(getenv func(string) string) (settings, error) {
 	case "", "false":
 	default:
 		return s, errors.New(`SEED_PEOPLE must be "true", "false" or empty`)
+	}
+	// A value read from a file often ends with a line break.
+	s.llmKey = strings.TrimSpace(getenv("ANTHROPIC_API_KEY"))
+	s.llmModel = strings.TrimSpace(getenv("ANTHROPIC_MODEL"))
+	s.llmBaseURL = strings.TrimSpace(getenv("LLM_BASE_URL"))
+	// Without a key the model is neither asked nor logged, so it stops nothing.
+	if s.llmKey != "" && s.llmModel != "" && !modelName.MatchString(s.llmModel) {
+		return s, errors.New("ANTHROPIC_MODEL is not the name of a model")
+	}
+	if s.llmBaseURL != "" {
+		// Neither the value nor the error of url.Parse, which quotes it, is
+		// shown: it may hold a password, or a key put in the wrong setting.
+		u, err := url.Parse(s.llmBaseURL)
+		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" {
+			return s, errors.New("LLM_BASE_URL must be an http or https URL with a host")
+		}
 	}
 	return s, nil
 }
