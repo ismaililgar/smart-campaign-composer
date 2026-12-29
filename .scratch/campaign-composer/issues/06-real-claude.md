@@ -50,15 +50,18 @@ Done:
 - B1-B9 and B13 are written. The three approved changes of tests are in; `make test` as a whole, alone: exit 0.
 - The whole diff is read, code and tests: no fault in the code.
 - Every `Red-Test` commit was run in a copy and fails on assertions, the browser test of `22b5eec` too. The page tests of `9a3fc8e` pass from the start, as its message says.
-- Blind check of B1-B5: 168 tests and subtests, no failure against the scope.
+- Blind check of B1-B5: 168 tests and subtests, no failure against the scope. Of B5-B7 through the process: 20 tests, no failure, one finding (question 1).
 - Seven faults planted between the parts: five caught. "The first text runs outside the place" was missed, because `TestTheFirstTextKeepsThePlaceOfItsSegment` asks while the old calls are still counted; `first_text_place_test.go` closes it and the fault is in the list. "The wait for a place does not end with the request" changes nothing: whoever stores holds a place for at most 5 s.
 - `## Matrix` is complete.
 
 Left:
 
-- Blind check of B6-B7: see `## Comments` for whether its report is in.
 - Fault lists `internal/httpapi`, `internal/db`, then the whole one (alone); `make audit`; `make test` again, because a test was added.
-- Questions to the user: (1) `TestTheFirstTextKeepsThePlaceOfItsSegment` checks nothing: remove or repair? (2) A key with a line break inside gives "Claude şu anda yanıt vermiyor", although trying again cannot help. (3) While the database is silent, some requests at the four doors are told that many campaigns are being prepared (7 of 40; nothing is lost).
+- Questions to the user, not answered yet; nothing of it is written:
+  1. **Untrue text (reproduced):** with all 5 places taken, "Tekrar dene" or "Yeniden üret" sent again for a campaign whose work runs gets 429 and "yeni bir deneme başlamadı" / "Yeni metin üretilmedi"; with 4 taken it gets the right 409. Nothing starts twice. The page disables its button; a second tab or a lost answer gets there. Also 429 instead of 404 for a campaign that does not exist, and instead of 409 for an old version. Proposal: without a place both doors look at the campaign first, as the brief and the answers do, and give the same 404 or 409 as otherwise. Not tried.
+  2. `TestTheFirstTextKeepsThePlaceOfItsSegment` checks nothing. Proposal: remove it, `TestFiveFirstTextsTakeAllPlaces` stands for it; but its doors "try again" and "answers" are then to be added there.
+  3. A key with a line break inside gives "Claude şu anda yanıt vermiyor" for ever. Proposal: `api` does not start, as with a wrong `ANTHROPIC_MODEL`. Not tried.
+  4. While the database is silent, 7 of 40 requests were told that many campaigns are being prepared; nothing was lost. Proposal: leave it, under "Not covered".
 - For "Not covered": a connection lost before the answer begins is sent up to 3 times by the SDK, and only the last one is recorded; what the real API charges for the others shows only there. A stream that names its end and goes on is taken at `message_stop`.
 - Fault lists run before: `internal/claude` 18 of 18, `internal/composer` 71 of 71.
 - Time: 126 minutes at the first handover; the second session began at about 18:30. 130% of the estimate is 195 minutes.
@@ -210,6 +213,7 @@ All approved by the user on 2026-12-29.
 
 ## Comments
 
+- **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
 - **2026-12-29, scope:** The AI had listed a valid but wrong rule as something only the marketer and the eval can catch. The user called this path important; the AI then tried the comparison of brief and rule (P10, P11) and proposed it as B13. The user had the AI settle the label of the origin, which had only been read from the schema; the trial (P9) showed that deriving it from the last call would be wrong. The user approved everything.
 - **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
 - **2026-12-29, limit of 5:** Three older tests need 48 and 20 pieces of work at the same time. The AI proposed lowering them to 5; the user wanted to think the limit and its price through. The AI then proposed to keep the 5 with a refusal and to make the limit a setting (`LLM.AtOnce`), so that what the tests expect stays. The user agreed on condition that a real test proves the 5, called 429 right, and asked that the marketer sees a warning that fits the situation.
