@@ -4,3 +4,6 @@ docs/case.md
 !.env.example
 node_modules/
 web/dist/
+e2e/node_modules/
+# Screenshots of a browser test that failed.
+e2e/results/

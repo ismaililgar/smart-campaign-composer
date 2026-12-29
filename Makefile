@@ -1,5 +1,10 @@
 TEST_COMPOSE := docker compose -p campaign-composer-test -f compose.test.yaml
 
+# The browser test. It writes the screenshot of a failure into e2e/results, as
+# the user who runs make.
+BROWSER_TEST := mkdir -p e2e/results && $(TEST_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" \
+	-v "$(CURDIR)/e2e/results:/results" browser-test
+
 .PHONY: test
 # Runs every test in Docker and removes the containers, networks and images it
 # made, whether the tests pass or not.
@@ -8,7 +13,8 @@ test:
 	trap 'exit 130' INT TERM; \
 	$(TEST_COMPOSE) build && \
 	$(TEST_COMPOSE) run --rm web-test && \
-	$(TEST_COMPOSE) run --rm go-test
+	$(TEST_COMPOSE) run --rm go-test && \
+	$(BROWSER_TEST)
 
 MUTATION_COMPOSE := docker compose -p campaign-composer-mutation -f compose.test.yaml
 

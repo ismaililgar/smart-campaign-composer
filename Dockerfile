@@ -70,3 +70,13 @@ ENV STATIC_DIR=/app/web
 USER nobody
 EXPOSE 8080
 ENTRYPOINT ["/app/api"]
+
+# The browser test: Node, Playwright and the headless Chromium it is made for.
+FROM node:24.24.0-bookworm-slim AS browser-test
+WORKDIR /src/e2e
+COPY e2e/package.json e2e/package-lock.json e2e/.npmrc ./
+RUN npm ci
+ENV PLAYWRIGHT_BROWSERS_PATH=/browsers HOME=/tmp
+RUN npx playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
+COPY e2e/ ./
+CMD ["npx", "playwright", "test"]
