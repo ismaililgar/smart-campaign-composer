@@ -27,7 +27,7 @@ The mock for people without an API key (approved by the user on 2026-12-27; meas
 - [x] If the audience is understood but a word is not, it asks whether the word changes who is meant, and the question shows the conditions it understood
 - [x] A leftover word that may say who is meant ("hariç", "çıkarıp", "veya", "kadın", a number, a verb in the negative) stops the brief; the screen names the word
 - [x] The example briefs can be clicked into the text field
-- [ ] **Not met (47%):** Measured with a third set of briefs that nobody working on the mock has seen: no wrong rule without a question, and a rule or a question for at least 75% of the clear briefs; the result is written in the README
+- [ ] **Not met (47%), accepted by the user on 2026-12-29, the mock is fed with real answers in 06:** Measured with a third set of briefs that nobody working on the mock has seen: no wrong rule without a question, and a rule or a question for at least 75% of the clear briefs; the result is written in the README
 
 Contradictions and a choice of tones moved to `22-leftovers.md`.
 
@@ -148,7 +148,7 @@ Not tried before the approval (the schema was tried after it, P12): the schema w
 
 ## Test report
 
-`make test` passes at `750f6f8` (245 tests of the page, all Go packages, the chaos test with its fixed seed); an earlier run failed in two tests of 12, see Comments. The whole mutation list: 714 of 714 faults caught, 8 min 44 s. Blind check: 21 tests, 20 passed, the failure was a hole and is fixed. Tried in the browser with the real server and the mock.
+`make test` passes at `545c714` (249 tests of the page, all Go packages, the chaos test with its fixed seed); an earlier run failed in two tests of 12, see Comments. The whole mutation list: 723 of 723 faults caught, run in parts by package, those of `internal/httpapi` again after the last fix. Blind check: 21 tests, 20 passed, the failure was a hole and is fixed. Tried in the browser with the real server and the mock; the masking and the count of characters came later and were run by tests only, not in the browser.
 
 `red`: the main session saw the test fail on an assertion at its `test:` commit. `planted`: it passes from the start and fails with that fault put into the code. Files without a folder of `internal/` in front are of the page (`*.test.ts`) or `cmd/api`.
 
@@ -156,14 +156,14 @@ Not tried before the approval (the schema was tried after it, P12): the schema w
 
 | Case | What the marketer / the person would experience | Tried | Why no test |
 |---|---|---|---|
-| **The criterion of 75% is missed:** the mock and briefs nobody has seen | Every second clear brief stops with "Anlaşılamadı" and the word that stopped it | Fourth set, once: 16 rules, 17 questions, 37 stops of 70 clear briefs (47%); no wrong rule in 100. Third set before the last widening: 33% | The sets are in `mock-briefs/`; a set that was used for widening measures nothing |
+| **The criterion of 75% is missed (accepted by the user, 2026-12-29):** the mock and briefs nobody has seen | Every second clear brief stops with "Anlaşılamadı" and the word that stopped it | Fourth set, once: 16 rules, 17 questions, 37 stops of 70 clear briefs (47%); no wrong rule in 100. Third set before the last widening: 33% | The sets are in `mock-briefs/`; a set that was used for widening measures nothing |
 | A wording that nobody thought of gives a wrong rule of the mock | The conditions on the page differ from the brief; the marketer has to notice before the approval | 4 sets (450 briefs) and about 130 misleading ones of mine. Those found 5 after the tests passed ("kampanya müşterilerine" = everyone of the city); all fixed | The language is open; what is known is in the tests |
 | An option of the LLM asks for a secret in a paraphrase, or as "Paro1a" | The marketer reads the request as an option under our sentence, beside the note that no password is needed | P11: 2 of 4 wordings passed | A list of words cannot close it; the eval of 06 counts it |
 | A careless "Hayır" to the question about a word that does matter ("davetli müşteriler") | The wider audience; the option names it, and so does the page before the approval | "davetli", "VIP", "puan sahibi": asked, the option shows the audience | The answer is the marketer's |
-| A brief that itself holds a key or a card number | It is stored, shown on the page and sent to the LLM | A brief with "sk-ant-api03-..." and 4111 1111 1111 1111: 201, stored, and the first message to the LLM holds both | Only answers are asked for by us; the briefs are a question to the user |
+| A secret of another form: a password, a key with an unknown beginning, a card with letters between its digits | It is stored and sent like any other word | "4111a1111a1111a1111" and an IBAN: unchanged. 60,000 cards in 16 ways of writing: all masked | Nothing tells a password from a word; the known limitation in the README |
+| A harmless long number that has the check digit of a card | "[kart numarası gizlendi]" in the brief; the marketer sees it and writes it differently | 450 briefs and 20,000 amounts, phone numbers and lists of days: none masked | One in ten numbers of 13 to 19 digits has it |
 | A right text is refused because its number stood only in an option | An error, "yeniden üret" | A text with the number of an option: refused twice, then the error (composer/source_test.go). The mock never writes such a text | How often Claude does it is counted in 06 (criterion added) |
 | What was typed is gone after a reload before "Cevapla", and in the second tab after the first has answered | The marketer writes it again, or finds the other answer | In the browser: field empty, no word about it; "Bu sorular başka cevaplarla yanıtlanmış." | Small; nothing wrong is stored |
-| A typed answer of emoji ends at 250, not 500 | The field takes no more, without a word | 250 of 500 fitted in the browser | The browser counts emoji twice |
 | The clock jumps while the attempt after an answer runs | The attempt is "Yarıda kaldı"; the answer stays | The end of the attempt moved by 80 s: "interrupted", answer kept, "Tekrar dene" gives the rule with it, one call paid for nothing. Moved by an hour the other way: the result is taken | The user decides on all clock cases together |
 | A real phone of 400 px | Something may be cut off | The browser stopped at 492 px: nothing cut off | 19 has the browser test |
 
@@ -260,6 +260,13 @@ Not tried before the approval (the schema was tried after it, P12): the schema w
 | httpapi/answers_repeat_test.go:85 | An answer waits for a slow database | red |
 | httpapi/answers_repeat_test.go:116 | A ready or approved campaign takes no answers | red |
 | httpapi/answers_warnings_test.go:16 | The warnings know what was typed | planted: the warnings do not know the answers |
+| httpapi/masked_brief_test.go:16 | A key or a card number in a brief is masked | red |
+| httpapi/masked_brief_test.go:78 | A brief without a secret is not changed | passed from the start; planted: 13 digits are a card without the check digit |
+| httpapi/masked_brief_test.go:98 | A masked brief keeps its limit and its key | red |
+| httpapi/masked_brief_test.go:115 | More secrets in an answer are refused | red |
+| httpapi/masked_brief_test.go:127 | Amounts are no card and wide digits are one | red |
+| httpapi/masked_brief_test.go:141 | A list of days is no card | planted: any groups count as a card |
+| httpapi/masked_brief_test.go:154 | A key right after a word is masked | red |
 | httpapi/settings_test.go:32 | The settings say what is a default | red |
 | httpapi/settings_test.go:71 | The channel setting follows the marketer | red |
 | httpapi/settings_test.go:100 | A tone phrase is of the marketer | red |
@@ -335,6 +342,9 @@ Not tried before the approval (the schema was tried after it, P12): the schema w
 | CampaignQuestions.test.ts:520 | opens the start page with the brief in the field and sends nothing | red |
 | CampaignQuestions.test.ts:537 | says that the answer to it was not understood, and only there | red |
 | CampaignQuestions.test.ts:544 | is not claimed in the first round | red |
+| CampaignQuestions.test.ts:558 | is 500 characters of %s | red |
+| CampaignQuestions.test.ts:570 | says what is too much, keeps the text and does not send it | red |
+| CampaignQuestions.test.ts:586 | is not shown before something is typed | passed from the start; planted: the count is always shown |
 | StartExamples.test.ts:73 | are put into the empty field by a click, and nothing is sent | red |
 | StartExamples.test.ts:82 | replace one another at once | red |
 | StartExamples.test.ts:105 | ask again for an example that was changed | red |
@@ -380,3 +390,5 @@ All answered by the user on 2026-12-29 as proposed; for S5 the user has written 
 - **2026-12-29, review:** Found by the main session and fixed with a test first: phrases that cut a word ("alışveriş yap" of "alışveriş yapmayan"), secrets spelled apart, disguised links ("sahte[.]com"), date ranges refused as card numbers, five wordings the mock read as a wider audience. Found by the blind check (21 tests, 20 passed): card numbers with slashes or underscores. Found in the browser: a question came again without saying that the answer was not understood.
 - **2026-12-29, deviation from the TDD rules:** `94805f1` and `78430e9` do not compile by themselves: helpers of their test files came with `a79586f`. With these files added the tests fail on assertions, and pass at the next `feat:` commits. Found after later commits, so the history stays.
 - **2026-12-29, `make test`:** The first run failed in two tests of 12, both by the way they measure under load: one counts the look at `/readyz` half a second after a cut connection as a repeated message, the other reckons the moment a request left after the wait of the channel was written. Alone 15 of 15 and with little processor time 25 of 25 passed; the next whole run passed. The tests are unchanged.
+- **2026-12-29, after the presentation:** The user accepted 47%. A key or card number in a brief must not be stored: masked now, not in 06 as the AI had proposed. Emoji count as characters. While writing the masking the AI found that a card with commas passed the check of the answers and that a link such as "desk-lambasi-..." was refused as a key; both are fixed. A key right after a word ("anahtarımsk-proj-...") was not masked at first; fixed as well.
+- **2026-12-29, changed expectations of earlier tests:** The AI had named only the commits and the approved design as the reason; the user asked what each was, what it became and why, so that nothing is overlooked. The AI read every changed line again: no expectation about safety is gone.

@@ -17,6 +17,7 @@
 - [ ] A percentage or amount typed by hand that is not in the brief only produces a warning
 - [ ] The segment cannot be edited; the screen points to changing the brief and producing a new campaign
 - [ ] The text is shown as plain text; HTML does not run
+- [ ] From 04: a text typed by hand that holds an API key or a card number is neither stored nor sent
 
 Streaming (from 05):
 
