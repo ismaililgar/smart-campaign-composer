@@ -38,6 +38,7 @@ Metrics (from 18):
 | 8 | A hidden tab; a server that stands still | S1, S2 | Criterion 1 |
 | 9 | `/metrics`: empty database, all states, a worker that died, a database that cannot be reached | Right totals; 503 without the database | Metrics 1, 2 |
 | 10 | `/metrics`: format and labels | Valid for Prometheus; only channel and state, no personal data | Metrics 3, 4 |
+| 14 | The list stays open while a campaign is prepared or sent | Read again every 5 s; not when all is done, the tab is hidden or the page is left | User, 2026-12-29, after the presentation |
 
 ## Questions
 
@@ -71,7 +72,7 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 |---|---|---|---|
 | 7 or more windows with campaigns being sent, all visible at once | From the 7th on the window stays empty until another is closed or hidden | 8 windows: 7 and 8 did not load | A limit of the browser over HTTP/1.1; in the README |
 | The dashboard on a phone | The speed and the first numbers are visible, the rest after scrolling the table sideways | 400 px: the table has 579 px in 368 | Only the width of a computer is tested (19) |
-| The list of campaigns while it is open | It keeps the state it was opened with | Read in the code: one read when it is opened | Shown to the user before the approval |
+| The list while `api` cannot be reached | It keeps the last states and does not say that they are old | Test: after a failed read the old state stays and the next read puts it right | The page of the campaign tells it; that the list says nothing is in the README |
 | `/metrics` on far more messages | A read takes longer, over 4 s perhaps none comes | 667,000 messages: 0.46 to 0.9 s | Time depends on the computer |
 
 **Covered**
@@ -99,6 +100,8 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 | CampaignWatch.test.ts:213 | No stream before the approval, after the end or after leaving | planted: stream and listener stay |
 | CampaignWatch.test.ts:230 | After a stop no older numbers | red |
 | CampaignWatch.test.ts:251, 273 | A cut and a silent connection: notice with the time of the last summary, then watched again | red |
+| httpapi/list_sending_test.go:12 | The list says which campaigns are being sent or stopped | red |
+| CampaignList.test.ts | An open list is read every 5 s while something is prepared or sent; not when all is done, hidden or left | red; planted |
 | CampaignWatch.test.ts:299, 316, 327 | A hidden tab holds no connection, is right when shown, and reports no lost one | red |
 
 23 faults were planted into the page by hand, four more after the stream client was simplified; all were caught but one of the first round: opening a stream for a tab that has one. It changes nothing, because the old one is closed first. Two others of that round were not caught either; the double closing they removed was needless and is gone, and the four faults of the second round stand in its place.
@@ -108,3 +111,7 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 - The speed was cut off at the edge of the page at 640 px; seen in a real browser only. Fixed; the browser test of 19 checks the width. The `Red-Test` line of that fix (`90884c9`) names a test that did not see the fault, which was a mistake; the check in `697ce6b` does.
 - The first run of the new list missed 9 faults, because their tests stood in another package. Each has a test beside its code now.
 - `TestLoginOfTheProcessStoppedWithAReaderThatStandsStill` (07, `cmd/api/stream_blocked_test.go:35`) fails always on macOS outside Docker, also without this ticket. Its text of 30,000 letters has been stopped by the limit of 4,000 since 07, so it no longer fills the connection as its comment says. In `make test` it passed. **The user approved** the change the AI proposed (2026-12-29): three texts of 4,000 letters, the most that is allowed. It now passes 4 of 4 on macOS and 4 of 4 in the test image, and fails 2 of 2 when a stop does not shorten the wait for the reader (4.2 and 4.7 s).
+
+## Comments
+
+- **User, 2026-12-29, at the presentation:** asked whether a list that keeps old states meets the case. It does (`docs/case.md:205` and `:228` ask for the live state of the sending, which the campaign page has), but an open list could go on saying "Gönderiliyor" after the end. The AI proposed to read it again every 5 s while something changes; the user approved, and also one merge for 13 and 19, whose commits stand on one branch.

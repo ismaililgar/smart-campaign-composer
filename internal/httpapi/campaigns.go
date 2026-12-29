@@ -104,6 +104,7 @@ type campaignView struct {
 	Message    string         `json:"message"`
 	CanRetry   bool           `json:"can_retry"`
 	CreatedAt  time.Time      `json:"created_at"`
+	Sending    bool           `json:"sending,omitempty"` // not every message is final
 	Conditions *conditionView `json:"conditions,omitempty"`
 	Questions  *questionsView `json:"questions,omitempty"` // of the open round
 	Answered   []answeredView `json:"answered,omitempty"`
@@ -134,6 +135,7 @@ func view(c db.Campaign) campaignView {
 	}
 	if c.SendState != "" {
 		v.StateText = sendTexts[c.SendState]
+		v.Sending = c.SendState == db.SendRunning || c.SendState == db.SendStopping
 	}
 	switch state {
 	case "unsupported":

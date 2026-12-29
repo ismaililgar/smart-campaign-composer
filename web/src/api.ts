@@ -48,6 +48,8 @@ export interface CampaignSummary {
   brief: string
   state: string
   state_text: string
+  // Not every message is final.
+  sending?: boolean
 }
 
 export interface LLMInfo {

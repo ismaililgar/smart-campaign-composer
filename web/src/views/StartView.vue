@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { createCampaign, fetchCampaign, fetchCampaigns, fetchLLM, type CampaignSummary, type LLMInfo } from '../api'
 import HomeView from './HomeView.vue'
@@ -59,8 +59,33 @@ async function loadCampaigns() {
     listError.value = ''
   } catch (error) {
     if (!campaigns.value && read === readsStarted) listError.value = (error as Error).message
+  } finally {
+    readLater()
   }
 }
+
+// The list is read again while a campaign in it is being prepared or sent and
+// somebody looks at it.
+const rereadMillis = 5000
+let timer: ReturnType<typeof setTimeout> | undefined
+let left = false
+const changing = () => !!campaigns.value?.some((c) => c.state === 'preparing' || c.sending)
+
+function readLater() {
+  clearTimeout(timer)
+  if (!left && !document.hidden && changing()) timer = setTimeout(loadCampaigns, rereadMillis)
+}
+
+function shownOrHidden() {
+  clearTimeout(timer)
+  if (!document.hidden && changing()) void loadCampaigns()
+}
+document.addEventListener('visibilitychange', shownOrHidden)
+onUnmounted(() => {
+  left = true
+  clearTimeout(timer)
+  document.removeEventListener('visibilitychange', shownOrHidden)
+})
 
 // The text last sent and its key: the same text sent again may already be
 // stored. Only opening the page anew forgets it.

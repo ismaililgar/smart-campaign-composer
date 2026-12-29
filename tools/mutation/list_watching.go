@@ -22,6 +22,8 @@ var listedWatching = []mutant{
 	{"the list calls a campaign with a message on its way completed", campaignSQL, "SELECT DISTINCT campaign_id FROM messages WHERE state IN ('queued', 'sending')", "SELECT DISTINCT campaign_id FROM messages WHERE state = 'queued'"},
 	{"the list calls every stop a cancellation", campaignSQL, " AND s.cancelled)", ")"},
 	{"an approved campaign is called ready", summaryFile, `if c.SendState != "" {`, "if false {"},
+	{"the list calls no campaign being sent", summaryFile, "v.Sending = c.SendState == db.SendRunning || c.SendState == db.SendStopping", ""},
+	{"a campaign that is being stopped is not followed", summaryFile, " || c.SendState == db.SendStopping", ""},
 	{"the app reads the reasons", readFile, "ended_at, outcome)", "ended_at, outcome, reason)"},
 
 	// The stream.
