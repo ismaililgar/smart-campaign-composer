@@ -39,21 +39,27 @@ func Differences(brief string, rule segment.Rule, answers ...Answer) []Differenc
 	for _, a := range answers {
 		known += " ; " + a.Text
 	}
-	cities, days := map[string]bool{}, map[int]bool{}
+	cities, days := map[string]side{}, map[int]bool{}
 	if root, ok := rule.Root(); ok {
 		valuesOf(root, cities, days)
 	}
 	var all []Difference
 	inBrief := citiesOf(stated)
 	for _, city := range slices.Sorted(maps.Keys(inBrief)) {
-		if !cities[city] {
+		if _, ok := cities[city]; !ok {
 			all = append(all, Difference{CityNotInRule, city})
 		}
 	}
-	inBrief = citiesOf(known)
+	inOptions := citiesOf(known)
 	for _, city := range slices.Sorted(maps.Keys(cities)) {
-		if !inBrief[city] {
+		if _, ok := inOptions[city]; !ok {
 			all = append(all, Difference{CityNotInBrief, city})
+		}
+	}
+	for _, city := range slices.Sorted(maps.Keys(cities)) {
+		// One that stands on both sides says nothing.
+		if s, ok := inBrief[city]; ok && s != both && cities[city] != both && s != cities[city] {
+			all = append(all, Difference{CityReversed, city})
 		}
 	}
 	periods := periodsOf(known)
@@ -65,8 +71,17 @@ func Differences(brief string, rule segment.Rule, answers ...Answer) []Differenc
 	return all
 }
 
+// side says whether a province is wanted, left out, or both in different places.
+type side int
+
+const (
+	wanted side = 1 << iota
+	leftOut
+	both = wanted | leftOut
+)
+
 // valuesOf collects the provinces and the numbers of days below g.
-func valuesOf(g segment.Group, cities map[string]bool, days map[int]bool) {
+func valuesOf(g segment.Group, cities map[string]side, days map[int]bool) {
 	for _, child := range g.Children {
 		switch n := child.(type) {
 		case segment.Group:
@@ -77,8 +92,12 @@ func valuesOf(g segment.Group, cities map[string]bool, days map[int]bool) {
 			}
 			switch v := n.Value.(type) {
 			case segment.Cities:
+				on := wanted
+				if n.Operator == segment.NotIn {
+					on = leftOut
+				}
 				for _, city := range v {
-					cities[city] = true
+					cities[city] |= on
 				}
 			case segment.Number:
 				if n.Operator == segment.InLastDays || n.Operator == segment.NotInLastDays {
@@ -122,13 +141,40 @@ var provinceWord = regexp.MustCompile(`^(` + strings.Join(slices.Sorted(maps.Key
 
 var words = regexp.MustCompile(`[\p{L}\p{N}']+|[^\s]`)
 
-func citiesOf(text string) map[string]bool {
-	cities := map[string]bool{}
-	for _, word := range words.FindAllString(plainLetters(text), -1) {
-		if m := provinceWord.FindStringSubmatch(word); m != nil {
-			cities[provinceNames[m[1]]] = true
+// leavesOut are the words after a province that leave it out: "Ankara hariç",
+// "Konya'da yaşamayan".
+var leavesOut = regexp.MustCompile(`^(?:haric|disinda|disari|(?:ol|yasa|otur|bulun)ma(?:yan|z))`)
+
+// citiesOf reads the provinces of text, each with the side it is on.
+func citiesOf(text string) map[string]side {
+	cities := map[string]side{}
+	all := words.FindAllString(plainLetters(text), -1)
+	var list []string // provinces that share what follows: "Ankara, İzmir ve Bursa dışında"
+	end := func(s side) {
+		for _, city := range list {
+			cities[city] |= s
+		}
+		list = nil
+	}
+	ended := false // the last province has an ending, so another one starts a new list
+	for i, word := range all {
+		m := provinceWord.FindStringSubmatch(word)
+		switch {
+		case m != nil:
+			if ended {
+				end(wanted)
+			}
+			list, ended = append(list, provinceNames[m[1]]), word != m[1]
+		case len(list) == 0:
+		case leavesOut.MatchString(word) && !(i+1 < len(all) && strings.HasPrefix(all[i+1], "degil")):
+			end(leftOut)
+			ended = false
+		case !slices.Contains([]string{",", "/", "-", "ve", "veya", "ya", "da", "de", "ile", "hem", "il", "ili", "illeri", "sehri"}, word):
+			end(wanted)
+			ended = false
 		}
 	}
+	end(wanted)
 	return cities
 }
 
