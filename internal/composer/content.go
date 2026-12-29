@@ -41,6 +41,13 @@ func (e *InvalidContent) Error() string {
 // answer is asked for once more, with its problems. answers are those the marketer
 // has given about this brief.
 func Write(ctx context.Context, client llm.Client, brief string, on content.Channels, answers ...Answer) (content.Texts, error) {
+	return Stream(ctx, client, brief, nil, on, answers...)
+}
+
+// Stream is Write that calls show, unless it is nil, with the texts as far as
+// they are written: empty at the start of each try, then after every piece. They
+// are not checked.
+func Stream(ctx context.Context, client llm.Client, brief string, show func(content.Texts), on content.Channels, answers ...Answer) (content.Texts, error) {
 	var channels, fields []string
 	if on.SMS {
 		channels, fields = append(channels, "sms"), append(fields, "sms")
@@ -67,9 +74,12 @@ func Write(ctx context.Context, client llm.Client, brief string, on content.Chan
 	messages := []llm.Message{{Text: string(first)}}
 	var problems []content.Problem
 	for range 2 {
-		response, err := client.Respond(ctx, llm.Request{
-			System: writeSystem, Output: output, Messages: slices.Clone(messages),
-		})
+		request := llm.Request{System: writeSystem, Output: output, Messages: slices.Clone(messages)}
+		if show != nil {
+			show(content.Texts{})
+			request.Piece = shown(show, on)
+		}
+		response, err := client.Respond(ctx, request)
 		if err == nil {
 			err = ctx.Err() // an answer after the time limit is not taken
 		}
@@ -87,12 +97,6 @@ func Write(ctx context.Context, client llm.Client, brief string, on content.Chan
 		messages = append(messages, llm.Message{Assistant: &response}, again(problems))
 	}
 	return content.Texts{}, &InvalidContent{Problems: problems}
-}
-
-// Stream is Write that calls show with the texts as far as they are written:
-// empty at the start of each try, then after every piece. They are not checked.
-func Stream(ctx context.Context, client llm.Client, brief string, show func(content.Texts), on content.Channels, answers ...Answer) (content.Texts, error) {
-	return Write(ctx, client, brief, on, answers...)
 }
 
 // readTexts reads an answer strictly. A text that is missing stays empty, which

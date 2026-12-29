@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"campaign-composer/internal/llm"
 )
@@ -21,13 +22,19 @@ var Examples = []string{
 	"Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.",
 }
 
-type mock struct{}
+type mock struct {
+	pause time.Duration // between the pieces of an answer
+}
 
-// New returns the mock.
+// New returns the mock. It gives the pieces of an answer without a pause.
 func New() llm.Client { return mock{} }
 
+// Paced returns the mock that waits for pause between the pieces of an answer,
+// so that a screen can be seen being written.
+func Paced(pause time.Duration) llm.Client { return mock{pause} }
+
 // Respond answers the brief in the first message of r.
-func (mock) Respond(_ context.Context, r llm.Request) (llm.Response, error) {
+func (m mock) Respond(ctx context.Context, r llm.Request) (llm.Response, error) {
 	var first struct {
 		Brief          string          `json:"brief"`
 		Clarifications []clarification `json:"clarifications"`
@@ -40,13 +47,40 @@ func (mock) Respond(_ context.Context, r llm.Request) (llm.Response, error) {
 		return llm.Response{}, fmt.Errorf("mock: the first message: %w", err)
 	}
 	if r.Output != nil {
-		return write(first.Brief, first.Clarifications, first.Channels)
+		response, err := write(first.Brief, first.Clarifications, first.Channels)
+		if err == nil && r.Piece != nil {
+			err = m.pieces(ctx, response.Text, r.Piece)
+		}
+		if err != nil {
+			return llm.Response{}, err
+		}
+		return response, nil
 	}
 	// The mock cannot correct itself: what the loop refused is not understood.
 	if len(r.Messages) > 1 {
 		return llm.Response{}, llm.ErrNotRecognized
 	}
 	return read(first.Brief, first.Clarifications)
+}
+
+// pieceLength is how many characters the mock gives at once.
+const pieceLength = 4
+
+// pieces hands text to piece a few characters at a time, until ctx ends.
+func (m mock) pieces(ctx context.Context, text string, piece func(string)) error {
+	for runes := []rune(text); len(runes) > 0; {
+		n := min(pieceLength, len(runes))
+		piece(string(runes[:n]))
+		runes = runes[n:]
+		if m.pause > 0 && len(runes) > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(m.pause):
+			}
+		}
+	}
+	return nil
 }
 
 func call(tool string, input any) (llm.Response, error) {

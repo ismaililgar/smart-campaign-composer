@@ -23,7 +23,7 @@ type Request struct {
 	// Piece, if set, gets the text of the answer to a request with Output piece by
 	// piece while it is written, in order and before Respond returns. The answer
 	// is the Response alone.
-	Piece func(string)
+	Piece func(string) `json:"-"` // no part of what is sent as data
 }
 
 // Tool is something the model may call. Schema is the JSON schema of its input.
