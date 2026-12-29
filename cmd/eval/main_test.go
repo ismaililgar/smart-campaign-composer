@@ -163,3 +163,40 @@ func TestARunThatMayNotStart(t *testing.T) {
 		}
 	}
 }
+
+// The unseen briefs have files of their own.
+func TestTheUnseenBriefsAreMeasuredApart(t *testing.T) {
+	address, asked := api(t)
+	dir := t.TempDir()
+	printed, files, err := start(t, dir, map[string]string{"LLM_BASE_URL": address, "EVAL_BRIEFS": "unseen"})
+	if err != nil || len(files) != 2 || !strings.Contains(files["mock-unseen.md"], "| all | ") ||
+		!strings.Contains(files["mock-unseen.md"], " | 20 | ") || !strings.Contains(files["mock-unseen.md"], "unseen briefs") ||
+		strings.Count(files["mock-unseen.jsonl"], "\n") < 20 {
+		t.Errorf("%v, %d files: %s", err, len(files), printed)
+	}
+	if _, files, err := start(t, t.TempDir(), map[string]string{"EVAL_BRIEFS": "unsen"}); err == nil || len(files) != 0 {
+		t.Errorf("a list that does not exist: %v, %d files", err, len(files))
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("%d requests to the API", n)
+	}
+}
+
+// What is said before a run fits the list and the model.
+func TestTheCostIsThatOfTheListAndTheModel(t *testing.T) {
+	address, asked := api(t)
+	for _, test := range []struct{ briefs, model, want string }{
+		{"", "claude-sonnet-5-6", "25 briefs with claude-sonnet-5-6: about $0.75 to $1.10"},
+		{"unseen", "claude-sonnet-5-6", "20 briefs with claude-sonnet-5-6: about $0.60 to $0.88"},
+		{"", "claude-haiku-5-5", "25 briefs with claude-haiku-5-5: about $0.04 to $0.06"},
+	} {
+		printed, files, err := start(t, t.TempDir(), map[string]string{"LLM_BASE_URL": address, "ANTHROPIC_API_KEY": key,
+			"EVAL_BRIEFS": test.briefs, "ANTHROPIC_MODEL": test.model})
+		if err != nil || len(files) != 0 || !strings.Contains(printed, test.want) {
+			t.Errorf("%+v: %v, %d files: %s", test, err, len(files), printed)
+		}
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("%d requests to the API", n)
+	}
+}
