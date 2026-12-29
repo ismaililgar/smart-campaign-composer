@@ -13,6 +13,7 @@ import (
 	"campaign-composer/internal/db/dbtest"
 	"campaign-composer/internal/eval"
 	"campaign-composer/internal/llm"
+	"campaign-composer/internal/segment"
 )
 
 // planted is a model that says what the test planted: steps in turn for the
@@ -183,3 +184,5 @@ func wrongParts(o eval.Outcome) string {
 func textsOf(sms, subject, body string) content.Texts {
 	return content.Texts{SMS: sms, Subject: subject, Body: body}
 }
+
+type segmentRule = segment.Rule
