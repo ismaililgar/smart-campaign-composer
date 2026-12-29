@@ -85,8 +85,21 @@ func afterQuestion(r db.Result, d db.Decision, since time.Duration) db.Result {
 		if left := d.AskLeft - since; left > 0 {
 			r.Wait = min(growingWait(d.Questions), left)
 		} else {
-			r.State, r.Reason = "uncertain", "not known whether it arrived: "+r.Reason
+			r = givenUp(r)
+		}
+	case "rate_limited":
+		// No answer either, but it is the channel that waits, not the message.
+		// Without an end here, a provider that limits every question would keep
+		// the message for ever.
+		if d.AskLeft-since <= 0 {
+			r = givenUp(r)
 		}
 	}
+	return r
+}
+
+// givenUp ends a message the provider was asked about for long enough.
+func givenUp(r db.Result) db.Result {
+	r.State, r.Reason = "uncertain", "not known whether it arrived: "+r.Reason
 	return r
 }
