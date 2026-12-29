@@ -530,3 +530,20 @@ describe('a new campaign from the brief of one that cannot go on', () => {
     expect(posts()).toEqual([])
   })
 })
+
+// Row 25: from the trial in the browser. The same question came back without a word.
+describe('a question that comes again', () => {
+  const again = 'Önceki cevabınız anlaşılamadı.'
+  it('says that the answer to it was not understood, and only there', async () => {
+    stub(asking(2, items, { answered: [{ question: items[1]!.text, answer: 'bilmiyorum', typed: true }] }))
+    const { app } = await open()
+    expect(fieldsets(app)[1]!.text()).toContain(again)
+    expect(fieldsets(app)[0]!.text()).not.toContain(again)
+  })
+
+  it('is not claimed in the first round', async () => {
+    stub(asking())
+    const { app } = await open()
+    expect(form(app).text()).not.toContain(again)
+  })
+})
