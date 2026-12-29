@@ -185,3 +185,25 @@ func TestMessagesOfAnotherBootHalfASecondOldStillShutTheChannel(t *testing.T) {
 		}
 	}
 }
+
+// The same second, to its end: the clock of the database stands still.
+func TestMessagesOfAnotherBootShutTheChannelForAWholeSecond(t *testing.T) {
+	for _, c := range []struct {
+		dated  string
+		status int
+	}{
+		{"-1 second", http.StatusTooManyRequests},
+		{"-1000001 microseconds", http.StatusOK},
+		{"0", http.StatusTooManyRequests},
+		{"1 microsecond", http.StatusOK}, // ahead: the clock was set back
+	} {
+		pool := database(t)
+		base := clocked(t, pool, `SELECT stands_at FROM public.clock`)
+		run(t, pool, `INSERT INTO requests (at, channel, passed, boot, outcome)
+			SELECT timestamptz '2030-01-01' + $1::interval, 'sms', true, 'another boot', 'accepted'
+			FROM generate_series(1, 100)`, c.dated)
+		if a := send(t, base, sms("after")); a.status != c.status {
+			t.Errorf("100 of another boot dated %s: %+v, want %d", c.dated, a, c.status)
+		}
+	}
+}
