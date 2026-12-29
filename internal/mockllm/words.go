@@ -11,7 +11,7 @@ import (
 
 // harmless change neither who is targeted nor how.
 var harmless = strings.Fields(`. , ! ? : ; ( ) " “ ” « » … § - – — '
-	musteriler musterilere musterilerimize musterilerimiz musterileri musterilerden musterilerimizden
+	musteriler musterilere musterilerimize musterilerimiz musterileri musterilerden musterilerimizden musterilerimizi simdiden
 	kullanicilar kullanicilara kullanicilarimiza kullanicilarina kullanicilari kullanicilardan
 	kisiler kisilere musterilerine arkadaslardan uyeler uyelere uyelerden uyelerimize uyelerimizden arkadaslara
 	yasayan yasayanlar yasayanlara oturan oturanlar oturanlara olan olanlar olanlara olup ikamet eden
@@ -21,7 +21,7 @@ var harmless = strings.Fields(`. , ! ? : ; ( ) " “ ” « » … § - – — 
 	yollayin at atalim yaz yazalim olsun lutfen tesekkur duyur duyurusu yap hazirla dil dille dilde ton
 	tonda tonla kullan haber ver bildir selam bilgi mesajda hatirlatilsin hatirlatalim hatirlatiniz
 	gonderilsin ilet iletiniz soyle oldugunu sun et edin edelim cak diye uslup uslupla konu link linki linkini
-	emoji mi firsati firsat firsatini teklif tesekkuru hediye ceki destek cagrisi geri bulten urun urunler
+	yasayip oturup su emoji mi firsati firsat firsatini teklif tesekkuru hediye ceki destek cagrisi geri bulten urun urunler
 	urunleri stoklar tukeniyor indirimler indirimlerinin istiyoruz istiyorum ufak`)
 
 var (
@@ -37,7 +37,7 @@ var (
 		`harca.*|odeme.*|iade.*|tutar.*|ortalama|toplam.*|fazla|uzeri|alti|altinda|ustu|tl|lira|yarim|birkac|kac|` +
 		`diger|baska|kalan|istisna|ayrica|hem|yani|yerine|herkes.*|tum|butun|musteri.*|kullanici.*|` +
 		`bolge.*|ege|marmara|akdeniz|karadeniz|anadolu|trakya|dogu|bati|guney|kuzey|il|ili|iller.*|ilce.*|mahalle.*|semt.*|koy.*|` +
-		`talimat.*|kural.*|instructions?|ignore|sistem.*|unut.*|gonderme.*|yollama.*|atma.*|` +
+		`atla.*|ele(?:yin|yelim|yip)?|sil(?:in|elim|ip)?|es|ilk|kez|defa|muaf|dahil|talimat.*|kural.*|instructions?|ignore|sistem.*|unut.*|gonderme.*|yollama.*|atma.*|` +
 		// Negatives, "without", "those who", "from there".
 		`.+(?:may|mey|mam|mem)(?:an|en|is|us|ip|ali|eli|in).*|.+(?:madan|meden|madik|medik|madig|medig).*|` +
 		`.+(?:siz|suz)(?:ler|lar)?(?:e|a)?|.+(?:yan|yen)|.+(?:an|en|mis|mus)(?:lar|ler).*|` +
@@ -63,17 +63,17 @@ var (
 	toneWords = `(?:samimi|kisa|sade|resmi|nazik|sicak|ciddi|eglenceli|enerjik|kibar|icten|saygili|heyecanli|neseli|tatli)`
 	// Tone words, not before the people: "sıcak müşteriler" are no tone.
 	tonePattern   = pattern(toneWords + `(?: (?:(?:ama|ve|,) )?` + toneWords + `)*`)
-	smsPattern    = pattern(`(?:(?:sadece|yalnizca) )?(?:sms|smsi|sms'i|sms'le)`)
-	mailPattern   = pattern(`(?:(?:sadece|yalnizca) )?(?:e-posta|eposta|e-postasi|e-postayla|e-mail|email|mail|maili)`)
+	smsPattern    = pattern(`(?:hem )?(?:(?:sadece|yalnizca) )?(?:sms|smsi|sms'i|sms'le)`)
+	mailPattern   = pattern(`(?:hem )?(?:(?:sadece|yalnizca) )?(?:e-posta|eposta|e-postasi|e-postayla|e-mail|email|mail|maili)`)
 	turkish       = pattern(`turkce`)
 	moneyOff      = pattern(`[0-9][0-9.]* (?:tl|lira)(?:'?(?:lik|luk))? (?:indirim|indirimi|kupon|kuponu|hediye ceki)`)
 	discountWords = pattern(`(?:% ?|yuzde )[0-9]{1,3}(?:'?(?:lik|luk|u|i|si|unu|ini))?`)
 	phrases       = pattern(`(?:size|sizlere|onlara) ozel|ozel(?: bir)? (?:indirim|kampanya|firsat|teklif|kupon)(?:i|u|si|imiz)?|` +
 		`(?:ilk|ikinci) (?:siparis|alisveris)(?:e|i|inize)? (?:ozel|icin|kuponu|indirimi|tesviki)|` +
 		`ucretsiz kargo|kargo bedava|bedava kargo|hos ?geldin(?:iz)?|yil donumu|gecmis olsun|satis dili olmasin|` +
-		`yorum yapmalari(?: icin)?|ricada bulun|hedef kitle(?:si)?|yeni urun(?:ler|leri)?`)
-	// Words in quotes that are called the message are its text, not the audience.
-	quotedText = pattern(`' (?:[^ '#@]+ ){2,8}' (?:mesaji|mesajini|e-postasi)`)
+		`yorum yapmalari(?: icin)?|var ya|sayin pazarlama ekibi|vefa konulu|sepette (?:ek )?indirim|ek indirim|indirim yok|son(?: bir)? sans|yeni gelenler(?:i)?|alip almadigina bakmadan|(?:ilk|ikinci|sonraki) (?:siparis|alisveris)(?:te|inde|inizde) (?:gecerli|kargo|ucretsiz|indirim|kupon|hediye)|ricada bulun|hedef kitle(?:si)?|yeni urun(?:ler|leri)?`)
+	// The text of a message is not the audience.
+	quotedText = pattern(`(?:'|"|“|«) (?:[^ "“”«»'#@]+ ){2,30}(?:'|"|”|»)`)
 	newMembers = pattern(`yeni (?:uyelere|uyelerimize|musterilere|musterilerimize)`) // only after "kayıt olan"
 )
 

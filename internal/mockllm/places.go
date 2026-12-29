@@ -27,7 +27,9 @@ var (
 	provinceEnding = `(?:'?(?:n?da|n?de|ta|te)(?: ?ki)?(?:(?:ler|lar)(?:e|a|imize)?)?|'?l[iu](?:(?:lar|ler)(?:a|e)?)?)`
 	provinceWord   = provinceName + provinceEnding + `?`
 	cityPattern    = pattern(`(?:hem )?(?P<list>` + provinceWord + `(?: (?:(?:,|ve|veya|ya da|ile|hem) )?` + provinceWord + `)*)` +
-		`(?P<out> (?:disinda(?:ki(?:ler(?:e)?)?)?|haric))?(?: (?:il|ilin|iller|illerin|sehrin)(?:de|den)(?:ki(?:ler(?:e)?)?)?)?`)
+		`(?: bu (?:[0-9]+ )?il(?:deki|de)(?:ler(?:e)?)?)?(?P<out> (?:disinda(?:ki(?:ler(?:e)?)?)?|haric))?(?: (?:il|ilin|iller|illerin|sehrin)(?:de|den)(?:ki(?:ler(?:e)?)?)?)?`)
+	// "Mersin'den olan" is from there; "Mersin'den sipariş veren" is not.
+	fromPattern = pattern(`(?P<list>` + provinceName + `)'?(?:dan|den|tan|ten) (?:olan|olup)`)
 	oneProvince = regexp.MustCompile(`^(` + provinceName + `)(` + provinceEnding + `)?$`)
 )
 
@@ -35,7 +37,7 @@ var (
 // condition.
 func cities(s *scan) (all []*condition, fine bool) {
 	fine = true
-	for _, m := range s.take(cityPattern, "@") {
+	for _, m := range append(s.take(fromPattern, "@"), s.take(cityPattern, "@")...) {
 		out := m.groups["out"] != ""
 		var names []string
 		for _, word := range strings.Fields(m.groups["list"]) {

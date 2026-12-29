@@ -179,9 +179,13 @@ func questions(s *scan, all []*condition) (asked []open, out []*condition, fine 
 // quoteOfPeople takes the text of the message in quotation marks. may is true for
 // one that may say who is meant, with the word that does.
 func quoteOfPeople(s *scan) (word string, may bool) {
-	for _, m := range s.take(quotedText, "#") {
-		for i := m.first + 1; i < m.last-1; i++ {
-			if s.decides(i) || oneProvince.MatchString(s.words[i].f) {
+	for _, m := range s.take(quotedText, "§") {
+		// Words in quotes before the people describe them.
+		if i := m.last + 1; i < len(s.words) && audienceNoun.MatchString(s.words[i].f) {
+			return s.quote(m.first, m.last), true
+		}
+		for i := m.first; i <= m.last; i++ {
+			if !strings.ContainsAny(s.words[i].f, marks) && s.words[i].f != "'" && s.decides(i) || oneProvince.MatchString(s.words[i].f) {
 				return s.quote(i, i), true
 			}
 		}
@@ -202,11 +206,13 @@ func read(brief string, answers []clarification) (llm.Response, error) {
 		return llm.Response{}, llm.NotRecognized{Word: word}
 	}
 	all, fine := conditions(s)
+	fine = apart(s, all) && fine
 	if slices.ContainsFunc(all, func(c *condition) bool { return c.values["field"] == "registered" }) {
 		s.take(newMembers, "#")
 	}
 	everyone := s.take(everyonePattern, "#")
 	set, saidOnce := message(s)
+	aside(s)
 	several := severalLists(s, all) || madeWith(s, all)
 
 	unknown := s.unknown()
@@ -219,7 +225,7 @@ func read(brief string, answers []clarification) (llm.Response, error) {
 	// Beside a condition, "everyone" may only be the noun it describes.
 	for _, m := range everyone {
 		at := m.first - 1
-		for at >= 0 && s.is(at, []string{"yasayan", "oturan", "olan"}) {
+		for at >= 0 && s.is(at, []string{"yasayan", "oturan", "olan", "yasayip", "oturup", "olup"}) {
 			at--
 		}
 		if len(all) > 0 && (at < 0 || s.left[at] != "#" && s.left[at] != "@") {

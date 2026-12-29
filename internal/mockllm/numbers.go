@@ -69,7 +69,7 @@ func numbers(words []token) []token {
 var unitAhead = regexp.MustCompile(`^(gun|hafta|ay|yil|sene|kez|defa)`)
 
 // periodBody is "son 2 haftada" or "6 aydır".
-const periodBody = `(?:son (?P<n>\d+) (?P<u>gun|hafta|ay|yil|sene|saat)(?:de|da|te|ta|dir|dur|du)?` +
+const periodBody = `(?:son (?P<half>yarim (?:yil|sene))(?:da|dir)?|(?:son|gectigimiz) (?P<n>\d+) (?P<u>gun|hafta|ay|yil|sene|saat)(?:de|da|te|ta|dir|dur|du)?` +
 	`(?: (?:icinde|icerisinde|boyunca|zarfinda))?|(?P<n2>\d+) (?P<u2>gun|hafta|ay|yil|sene)(?:dir|dur))`
 
 var unitDays = map[string]int{"gun": 1, "hafta": 7, "ay": 30, "yil": 365, "sene": 365}
@@ -86,12 +86,18 @@ func inDays(n, unit string) (days int, ok bool) {
 		return i / 24, i%24 == 0 && i/24 <= maxDays
 	}
 	days = i * unitDays[unit]
+	if unit == "ay" && (i == 12 || i == 24) { // said for a year or two
+		days = i / 12 * unitDays["yil"]
+	}
 	return days, days <= maxDays
 }
 
 // period is the number of days of a match; 0 if it names none.
 func period(m found) (days int, ok bool) {
 	n, unit := m.groups["n"]+m.groups["n2"], m.groups["u"]+m.groups["u2"]
+	if m.groups["half"] != "" {
+		return 180, true
+	}
 	if unit == "" {
 		return 0, true
 	}
