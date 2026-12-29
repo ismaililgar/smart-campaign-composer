@@ -13,15 +13,16 @@ import (
 	"campaign-composer/internal/mockllm"
 )
 
-// flood is the mock for the segment; its content is long, comes in pieces and
-// does not end by itself.
+// flood is the mock for the segment; its texts are as long as allowed, and its
+// answer goes on after them and does not end by itself.
 type flood struct{}
 
 func (flood) Respond(ctx context.Context, r llm.Request) (llm.Response, error) {
 	if r.Output == nil {
 		return mockllm.New().Respond(ctx, r)
 	}
-	r.Piece(`{"body":"` + strings.Repeat("ş", 30_000))
+	longest := strings.Repeat("ş", 4_000)
+	r.Piece(`{"sms":"` + longest + `","subject":"` + longest + `","body":"` + longest + `"`)
 	for ctx.Err() == nil {
 		r.Piece(" ")
 		time.Sleep(time.Millisecond)
@@ -29,7 +30,7 @@ func (flood) Respond(ctx context.Context, r llm.Request) (llm.Response, error) {
 	return llm.Response{}, ctx.Err()
 }
 
-// Row 7: every event has 60 KB, so what a browser that stands still does not
+// Row 7: every event has 24 KB, so what a browser that stands still does not
 // read soon fills the connection, and the write to it waits.
 func TestLoginOfTheProcessStoppedWithAReaderThatStandsStill(t *testing.T) {
 	dbtest.LockAppRole(t)
