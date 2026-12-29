@@ -172,7 +172,7 @@ func sentence(p content.Problem) string {
 func contentProblem(err error) string {
 	var invalid *composer.InvalidContent
 	if !errors.As(err, &invalid) {
-		return "İçerik hazırlanamadı."
+		return "İçerik hazırlanamadı." + callFailures[failureKind(err)]
 	}
 	all := []string{"Yazılan metin kurallara uymadı."}
 	for _, p := range invalid.Problems {

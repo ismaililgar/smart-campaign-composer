@@ -31,7 +31,7 @@ type Campaign struct {
 	Brief     string
 	State     State
 	Rule      segment.Rule // of a ready campaign
-	Message   string       // the question or the reason
+	Message   string       // the reason, or of a failed campaign the kind of the failure
 	Attempt   int
 	CreatedAt time.Time
 	// Interrupted: still preparing although its attempt has ended.

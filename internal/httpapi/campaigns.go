@@ -151,7 +151,7 @@ func view(c db.Campaign) campaignView {
 			v.Message = "Mock LLM “" + c.Message + "” sözcüğünü anlayamadı."
 		}
 	case "failed":
-		v.Message = "Segment hazırlanamadı."
+		v.Message = "Segment hazırlanamadı." + callFailures[llm.ErrorKind(c.Message)]
 	case "interrupted":
 		v.Message = "Hazırlık yarıda kaldı."
 	}

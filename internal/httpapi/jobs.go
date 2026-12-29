@@ -82,7 +82,7 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 		outcome = db.Outcome{State: db.NotRecognized}
 	case err != nil:
 		log.Printf("campaign %d: %v", campaign.ID, err)
-		outcome = db.Outcome{State: db.Failed}
+		outcome = db.Outcome{State: db.Failed, Message: string(failureKind(err))}
 	case result.Kind == composer.Rule:
 		outcome.State = db.Ready
 		outcome.Channels, outcome.Turkish, outcome.Tone = result.Channels, result.Turkish, result.Tone
