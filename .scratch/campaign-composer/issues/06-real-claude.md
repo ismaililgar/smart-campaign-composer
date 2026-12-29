@@ -43,12 +43,12 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. Next is the first paid run, after the user's word. After 06 comes 20.
+**Next** (2026-12-29, night; fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. `make test` as a whole afterwards: exit 0. Next is the first paid run: the user approved it on 2026-12-29 for the new session, `make eval SPEND=yes` once, with claude-sonnet-5-6, at most $2. A second run needs a new approval. After 06 comes 20.
 
 Fourth session:
 
 - **Texts after a failed write:** all four doors (`aff9fe9`, `b0685b0`, `2c6735a`, `4323ff4`). New: "Cevapların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın." and "Yeni metnin hazırlanmaya başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın."
-- UNTRIED: possible hole. The same fault is read, not run, in "Kampanya onaylanamadı.", "Gönderim durdurulamadı.", "Kanallar kaydedilemedi.", "Metinler kaydedilemedi." and in the texts of `web/src/api.ts` for an answer lost before the page. Not in the approved scope: a question to the user.
+- UNTRIED: possible hole. The same fault is read, not run, in "Kampanya onaylanamadı.", "Gönderim durdurulamadı.", "Kanallar kaydedilemedi.", "Metinler kaydedilemedi." and in the texts of `web/src/api.ts` for an answer lost before the page. Not in the approved scope. The AI proposed to fix them in this ticket in the same way; the user has not answered yet: ask again.
 - **Eval:** `internal/eval` (`people.go` 24 people, `cases.go` 25 briefs on the fixed day 2026-12-29, `measure.go`, `judge.go`, `meter.go`, `report.go`), `cmd/eval`, `compose.eval.yaml`, apart from the tests so that none gets the key. `make eval` with a key shows the cost and sends nothing; `make eval SPEND=yes` runs; `make eval MOCK=1` takes the mock. Raw answers without key or headers: `eval/results/<time>-<model>.jsonl`, beside the report `.md`; both are committed, those of the mock are not.
 - **Limits:** $2 a run, $5 for all runs in `eval/results` and the $0.08 of 04. Before each request the most it may cost has to fit; an error counts at its highest price. What the SDK sends again by itself is not seen: the Console has the real sum.
 - Three inputs of the new tests were wrong and changed with the user's approval (`953cb48`). A missing person at the limit of 30 days was found by a test and added.
