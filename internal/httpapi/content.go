@@ -35,6 +35,8 @@ type progressView struct {
 	Skipped   int  `json:"skipped"`
 	Uncertain int  `json:"uncertain"`
 	Completed bool `json:"completed"`
+	Cancelled int  `json:"cancelled,omitempty"`
+	Stopped   bool `json:"stopped,omitempty"`
 }
 
 type channelsView struct {

@@ -52,6 +52,8 @@ type Campaign struct {
 type Progress struct {
 	Queued, Sending, Sent, Failed, Skipped, Uncertain int
 	Completed                                         bool // every message is final
+	Cancelled                                         int
+	Stopped                                           bool
 }
 
 // Outcome is what an attempt ends with.
@@ -68,6 +70,8 @@ var (
 	ErrNotRetryable = errors.New("no new attempt for this campaign")
 	// ErrKeyReused: the key of a request belongs to a campaign of another brief.
 	ErrKeyReused = errors.New("the key belongs to another brief")
+	// ErrNotApproved: only an approved campaign can be stopped.
+	ErrNotApproved = errors.New("the campaign is not approved")
 	// ErrAttemptOver: the attempt has ended, so its result is not taken.
 	ErrAttemptOver = errors.New("the attempt is over")
 )

@@ -76,6 +76,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
 	mux.HandleFunc("POST /api/campaigns/{id}/approval", c.approve)
+	mux.HandleFunc("POST /api/campaigns/{id}/stop", c.stop)
 }
 
 type campaignView struct {
