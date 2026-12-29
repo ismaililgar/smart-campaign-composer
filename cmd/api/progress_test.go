@@ -50,3 +50,14 @@ func TestLoginOfTheProcessStoppedWhileACampaignIsWatched(t *testing.T) {
 		t.Errorf("the stream says that the campaign has ended: %s", rest)
 	}
 }
+
+// Row 9, with the code of the process.
+func TestLoginOfTheProcessServesTheMetrics(t *testing.T) {
+	dbtest.LockAppRole(t)
+	_, getenv := environment(t)
+	base, _ := serving(t, getenv, mockllm.New())
+	if status, body := request(t, "GET", base+"/metrics", ""); status != 200 ||
+		!strings.Contains(body, "\ncampaign_queue_length{channel=\"sms\"} 0\n") {
+		t.Errorf("/metrics = %d %.200s", status, body)
+	}
+}
