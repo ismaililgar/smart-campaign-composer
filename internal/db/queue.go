@@ -79,7 +79,7 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 					-- After a send that failed for the moment there is no next one
 					-- if the campaign is stopped. Read here, because the result
 					-- and the stop can commit at once and neither sees the other.
-					-- The waits before a question stay.
+					-- The waits after a cancel stay.
 					OR waiting
 						AND EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id)
 						AND EXISTS (SELECT FROM attempts a WHERE a.message_id = m.id AND a.number = m.attempt

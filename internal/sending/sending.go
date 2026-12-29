@@ -2,8 +2,8 @@
 //
 // For each message, in the loop of its channel: a free place among the requests,
 // a slot, the wait for it, the check of lease, permission and earlier attempts,
-// the request, the result. The request is the message, or the question whether
-// it arrived. No transaction is open while the provider answers.
+// the request, the result. The request is the message, or the cancel of its
+// key. No transaction is open while the provider answers.
 //
 // A slot holds one of the places all workers share. It is given back with the
 // answer. The place of a request without one is freed beside the loops, once the
@@ -52,12 +52,12 @@ type Options struct {
 
 // Sender sends the messages of a queue.
 type Sender struct {
-	queue    *db.Queue
-	url      string // of the messages
-	readyURL string
-	client   *http.Client // of the messages
-	asking   *http.Client // of the questions
-	cut      cutPlaces
+	queue      *db.Queue
+	url        string // of the messages
+	readyURL   string
+	client     *http.Client // of the messages
+	cancelling *http.Client // of the cancels
+	cut        cutPlaces
 }
 
 // cutPlaces are the places of requests whose connection ended without an answer.
@@ -110,7 +110,7 @@ func New(q *db.Queue, providerURL string, o Options) *Sender {
 		o.Timeout = db.RequestTime
 	}
 	base := strings.TrimRight(providerURL, "/")
-	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), asking: newAskingClient(o.Timeout)}
+	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), cancelling: newCancellingClient(o.Timeout)}
 }
 
 // Run sends until ctx ends. Then it takes nothing new, finishes what it holds
@@ -236,7 +236,7 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				sentAt := time.Now()
 				request, after := s.post, afterSend
 				if verdict == db.Ask {
-					request, after = s.ask, afterQuestion
+					request, after = s.cancel, afterCancel
 				}
 				result, left := request(m)
 				switch left {
@@ -269,11 +269,6 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 			return
 		case db.NotPermitted:
 			s.finish(ends.finish, m, db.Result{State: "skipped", Outcome: "no_permission", Reason: "no permission"},
-				time.Time{}, until)
-		case db.AskLater:
-			// Nothing is sent, so this attempt does not count as one that may have
-			// arrived.
-			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "asked about later", Wait: decision.Wait},
 				time.Time{}, until)
 		case db.Close:
 			s.finish(ends.finish, m, decision.Final, time.Time{}, until)

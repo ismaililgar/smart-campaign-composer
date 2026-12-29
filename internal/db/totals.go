@@ -23,8 +23,8 @@ type ChannelTotals struct {
 //
 // A retry is a request for a message that had one before. An attempt counts once
 // its result is known, or once a later one shows that it will not come: the
-// request of a worker that died may have left. Questions to the provider and
-// attempts that sent nothing are no requests, but a 429 to a question looks like
+// request of a worker that died may have left. Cancels at the provider and
+// attempts that sent nothing are no requests, but a 429 to a cancel looks like
 // one to a message and counts as a request.
 func (s *Store) Totals(ctx context.Context) ([]ChannelTotals, error) {
 	rows, err := s.pool.Query(ctx, `
