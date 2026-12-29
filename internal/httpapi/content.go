@@ -21,12 +21,14 @@ import (
 
 // readyView is what a campaign with a ready segment adds.
 type readyView struct {
-	Version  int           `json:"version"`
-	Channels channelsView  `json:"channels"`
-	Content  contentView   `json:"content"`
-	Settings []settingView `json:"settings"`
-	Approved *receiptView  `json:"approved,omitempty"`
-	Progress *progressView `json:"progress,omitempty"`
+	Version int `json:"version"`
+	// SegmentBy and Content.By are the LLM that made what is stored.
+	SegmentBy string        `json:"segment_by"`
+	Channels  channelsView  `json:"channels"`
+	Content   contentView   `json:"content"`
+	Settings  []settingView `json:"settings"`
+	Approved  *receiptView  `json:"approved,omitempty"`
+	Progress  *progressView `json:"progress,omitempty"`
 
 	ByChannel *byChannelView `json:"by_channel,omitempty"`
 }
@@ -76,6 +78,7 @@ type contentView struct {
 	Body     string          `json:"body"`
 	Warnings []string        `json:"warnings"`
 	Typed    bool            `json:"typed"` // by hand
+	By       string          `json:"by"`
 }
 
 type receiptView struct {
@@ -93,10 +96,10 @@ func fullView(c db.Campaign) campaignView {
 		return v
 	}
 	v.readyView = &readyView{
-		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
+		Version: c.Version, SegmentBy: c.SegmentBy, Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
-			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed,
+			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed, By: c.ContentBy,
 		},
 	}
 	// A channel without a text has nothing to warn about.

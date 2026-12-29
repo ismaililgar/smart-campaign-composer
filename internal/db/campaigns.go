@@ -130,7 +130,7 @@ const campaignColumns = `id, brief, state, message, attempt, created_at,
 	approved_at,
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'sms'),
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email'),
-	channels_stated, turkish_stated, tone, texts_typed, ` + roundsColumn
+	channels_stated, turkish_stated, tone, texts_typed, segment_by, content_by, ` + roundsColumn
 
 func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	var c Campaign
@@ -140,7 +140,7 @@ func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted,
 		&c.Version, &c.Channels.SMS, &c.Channels.Email, &c.Texts.SMS, &c.Texts.Subject, &c.Texts.Body,
 		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email,
-		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &c.Typed, &rounds}
+		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &c.Typed, &c.SegmentBy, &c.ContentBy, &rounds}
 	err := row.Scan(append(columns, more...)...)
 	if approved != nil {
 		c.Receipt = &Receipt{ApprovedAt: *approved, SMS: sms, Email: email}
@@ -325,16 +325,19 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 		on = *o.Channels
 	}
 	var rule []byte
+	by := ""
 	if o.State == Ready {
+		by = s.Model
 		var err error
 		if rule, err = encodeRule(o.Rule); err != nil {
 			return fmt.Errorf("finish campaign %d: %w", id, err)
 		}
 	}
 	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5,
-			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10
+			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10,
+			segment_by = $11
 		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`,
-		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone)
+		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone, by)
 	if err != nil {
 		return fmt.Errorf("finish campaign %d: %w", id, err)
 	}

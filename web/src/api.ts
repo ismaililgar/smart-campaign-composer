@@ -102,6 +102,8 @@ export interface Content extends Texts {
   warnings: string[]
   // Typed by hand, not written by the LLM.
   typed?: boolean
+  // The LLM that wrote it: "mock", the name of a model, or empty.
+  by?: string
 }
 
 // Receipt is what an approval did.
@@ -179,6 +181,8 @@ export interface Campaign extends Omit<CampaignSummary, 'sending'> {
   settings?: Setting[]
   // Of a campaign with a ready segment.
   version?: number
+  // The LLM that made the conditions, as in Content.
+  segment_by?: string
   channels?: Channels
   content?: Content
   approved?: Receipt

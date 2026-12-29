@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Campaign, Channels, Preview, Texts } from '../api'
-import { counted, limits } from '../texts'
+import { counted, limits, llmName } from '../texts'
 import CampaignEditor from './CampaignEditor.vue'
 import SendingNumbers from './SendingNumbers.vue'
 
@@ -42,6 +42,12 @@ const written = computed(
 const earlier = computed(
   () => !props.campaign.approved && written.value && content.value.state !== 'ready',
 )
+// Who wrote the stored texts, for the marketer to judge them by.
+const writer = computed(() => {
+  const { by, typed } = content.value
+  if (by) return `Metinleri yazan: ${llmName(by)}${typed ? ', sonra elle düzenlendi' : ''}`
+  return typed ? 'Metinler elle yazıldı' : ''
+})
 const produceText = computed(() =>
   written.value || content.value.problem ? 'Yeniden üret' : 'İçerik üret',
 )
@@ -262,6 +268,7 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
       <h4>E-posta metni</h4>
       <p class="text" data-test="body">{{ content.body }}</p>
     </template>
+    <p v-if="writer" data-test="content-by">{{ writer }}</p>
   </template>
   <ul v-if="content.warnings.length" data-test="warnings">
     <li v-for="warning in content.warnings" :key="warning">{{ warning }}</li>

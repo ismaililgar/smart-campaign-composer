@@ -27,6 +27,7 @@ import CampaignContent from '../components/CampaignContent.vue'
 import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
+import { llmName } from '../texts'
 
 // How often a campaign that is being prepared is read again, and one that is
 // being sent if it cannot be watched.
@@ -379,6 +380,9 @@ void load()
       <ul data-test="conditions">
         <ConditionList :condition="campaign.conditions" />
       </ul>
+      <p v-if="campaign.segment_by" data-test="segment-by">
+        Koşulları hazırlayan: {{ llmName(campaign.segment_by) }}
+      </p>
       <p v-if="!campaign.approved" data-test="segment-hint">
         Koşullar burada düzenlenemez. Değiştirmek için
         <RouterLink :to="`/?from=${campaign.id}`">brief'i değiştirip yeni bir kampanya</RouterLink> oluşturun.

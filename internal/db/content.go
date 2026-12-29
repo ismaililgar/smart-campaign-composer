@@ -56,9 +56,10 @@ func (s *Store) FinishContent(ctx context.Context, id int64, attempt int, t cont
 		    sms_text = CASE WHEN $3::text = '' THEN $4 ELSE sms_text END,
 		    email_subject = CASE WHEN $3::text = '' THEN $5 ELSE email_subject END,
 		    email_body = CASE WHEN $3::text = '' THEN $6 ELSE email_body END,
-		    texts_typed = CASE WHEN $3::text = '' THEN false ELSE texts_typed END
+		    texts_typed = CASE WHEN $3::text = '' THEN false ELSE texts_typed END,
+		    content_by = CASE WHEN $3::text = '' THEN $7 ELSE content_by END
 		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`,
-		id, attempt, problem, t.SMS, t.Subject, t.Body)
+		id, attempt, problem, t.SMS, t.Subject, t.Body, s.Model)
 	if err != nil {
 		return fmt.Errorf("finish the content of campaign %d: %w", id, err)
 	}
