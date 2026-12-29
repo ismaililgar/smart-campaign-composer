@@ -18,6 +18,10 @@ import (
 // streamWriteLimit ends a reader that no longer takes what is written to it.
 const streamWriteLimit = 5 * time.Second
 
+// lastWriteLimit is that once the process stops, well below the time it has for
+// all open responses.
+const lastWriteLimit = time.Second
+
 // liveTexts is the texts of the productions that run.
 type liveTexts struct {
 	mu      sync.Mutex // guards writing and the fields of every entry
@@ -99,9 +103,16 @@ func (c *Campaigns) stream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	response := http.NewResponseController(w)
+	// Where no deadline can be set, the write is tried without one.
+	limit := func(d time.Duration) { _ = response.SetWriteDeadline(time.Now().Add(d)) }
+	// Also for a write that waits already.
+	defer context.AfterFunc(c.live.ctx, func() { limit(lastWriteLimit) })()
 	send := func(event string, data any) bool {
-		// Where no deadline can be set, the write is tried without one.
-		_ = response.SetWriteDeadline(time.Now().Add(streamWriteLimit))
+		limit(streamWriteLimit)
+		// Looked at after the limit is set, so that the shorter one always stays.
+		if c.live.ctx.Err() != nil {
+			limit(lastWriteLimit)
+		}
 		encoded, err := json.Marshal(data)
 		if err != nil {
 			return false
