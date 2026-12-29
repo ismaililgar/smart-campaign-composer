@@ -35,11 +35,16 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** Claude itself (an API key has no effect; its tools were tried once with 8 briefs outside the app).
+- With an API key Claude Sonnet 5.6 prepares the segments and texts instead of the mock, through the same checks. An answer that is cut off, refused or does not fit counts as an error. After an error the mock never answers in its place: the page says whether trying again helps, and what was written stays.
+- At most 5 campaigns are prepared at the same time, by a brief, answers, "Tekrar dene" or "Yeniden üret". What comes on top is refused before anything is stored, and the page keeps what was typed. If the campaign itself is the reason, for example because it is being prepared already, the page says that instead; if the database does not answer, it says that there is a temporary problem.
+- The campaign page names who made the conditions and who wrote the texts: the mock, the model, or the marketer by hand. It warns beside the conditions and at the approval if a city or a number of days stands only in the brief or only in the conditions.
+- Every call of a model is recorded with its tokens and how it ended.
+
+**Not built yet:** the eval. So far Claude was tried against a fake server only, not with the real API: how good its segments and texts are has not been measured.
 
 ## Setup
 
-Docker and `make` are all you need. No `.env` file and no API key are required.
+Docker and `make` are all you need. No `.env` file and no API key are required: without a key the mock answers, and the screen says so.
 
 ```sh
 docker compose up --build
@@ -49,6 +54,8 @@ Open http://127.0.0.1:8080. `docker compose down` stops the app and keeps the da
 
 An older installation needs nothing more than `docker compose up --build`: missing roles and the database of the provider are added, and the data stays as it is. **Campaigns approved earlier are sent at that start:** their messages have been waiting in the queue.
 
+**With Claude:** `scripts/set-api-key.sh` asks for the key and writes it to `.env`, which git ignores; then `docker compose up --build`. From then on every brief, answer, "Tekrar dene" and "Yeniden üret" costs money. `docker compose logs api` names the model that answers. Without the line in `.env` the mock is back.
+
 `compose.yaml` sets what `api` reads from its environment:
 
 | Setting | Meaning |
@@ -57,6 +64,10 @@ An older installation needs nothing more than `docker compose up --build`: missi
 | `MIGRATION_DATABASE_URL` | The owner of the database. Used for the migrations and the seed, closed before the server listens. |
 | `WORKER_DATABASE_URL` | Optional. The user must be `campaign_worker`; on startup `api` gives that role the password written here. |
 | `SEED_PEOPLE` | `true` adds the 5,000 fake people to a database that has nobody; `false` or empty adds none. Anything else stops the startup. |
+| `ANTHROPIC_API_KEY` | Claude answers if it is set, else the mock. Spaces and line breaks around it are cut; one inside that no request could carry, such as a line break, stops the startup. The key is never shown, logged or stored. |
+| `ANTHROPIC_MODEL` | The model; empty is `claude-sonnet-5-6`. With a key, a value that cannot be the name of a model stops the startup. |
+
+Other `ANTHROPIC_...` variables have no effect. A proxy in the environment of `api` (`HTTPS_PROXY`) is used.
 
 `worker` reads `DATABASE_URL` (the user must be `campaign_worker`) and `PROVIDER_URL`. `deploy.replicas` in `compose.yaml` says how many run; the limit holds for any number.
 
@@ -91,6 +102,12 @@ To see the sending, approve the second brief: about 6,500 messages take about a 
 
 ```sh
 docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
+```
+
+What the calls of the model took (the mock has no tokens). `ended` is `answered`, an error (`busy`, `access`, `refused`, `broken`), `ended_by_us` for a text that grew too long or a stop of `api`, `time_over` after 60 seconds, or `brief_not_readable` for the mock:
+
+```sh
+docker compose exec postgres psql -U app -d campaign -c 'SELECT campaign_id, purpose, attempt, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, ended FROM llm_calls ORDER BY id DESC LIMIT 20'
 ```
 
 The provider has no published port. To hand it a message, twice for the same answer:
@@ -130,6 +147,7 @@ browser ── Vue app ──> api (Go, net/http) ──> PostgreSQL
                         ├─ internal/content   what a text may hold, warnings; pure
                         ├─ internal/llm       interface to a language model
                         ├─ internal/mockllm   the mock behind that interface
+                        ├─ internal/claude    Claude behind it; the only package that knows the SDK
                         ├─ internal/segment   segment rule; knows nothing of HTTP, SQL or Claude
                         ├─ internal/db        migrations, queries, segment rule to SQL
                         ├─ internal/person    rules for a person
@@ -169,11 +187,13 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
 - **Mock LLM.** It understands about half of what it was not written for. Of 70 clear briefs by someone who saw neither the mock nor its tests, 16 gave a segment, 17 a question and 37 a stop (47%; the goal was 75%). None of all 100 briefs of that set gave a wrong segment. An earlier such set gave 33%; the mock was then widened with it, so it no longer measures anything. Many of the questions are about harmless words ("Merhaba"). It knows no dates and no "or" between conditions, and never corrects a rule. A careless "Hayır" to a question about a word that does matter ("davetli müşteriler") gives a wider audience; the option shows which.
+- **Claude.** A valid rule can still mean something else than the brief. The comparison sees only cities and numbers of days: a dropped cart condition or a reversed "alışveriş yapmayan" gives no warning, nor do some short names of cities (Antep, Urfa, Afyon) or a city with a typing error. On 226 collected briefs it saw a dropped city in 117 of 123 and warned needlessly 4 times. The marketer has to read the conditions.
+- **Cost.** The limit of 5 bounds how much runs at once in one `api` process (compose runs one), not what is spent; set a spending limit in the Anthropic Console. A record can cost more than it says: of an answer that was cut off it has the tokens named until then, a request whose connection broke before the answer began is sent up to 3 times and recorded once, and a record that cannot be stored, or whose `api` was killed, is missing.
 - **Questions.** An option of the LLM can still ask for a secret in other words ("Hesaba girerken kullandığınız kelimeyi yazın") or as "Paro1a"; it stands under a sentence of the system and beside the note that no password is ever needed. Card numbers are recognized by their length, grouping and check digit, keys by the known beginnings (Anthropic, OpenAI, AWS, Google, GitHub, Stripe, Slack); a password, a key of another form or a card with letters between the digits is not recognized. A long number that happens to have the check digit of a card is masked too. Campaigns stored before this are not changed. Without an API key, the mock stops at the mask or asks about each of its words. A question cannot be skipped or tried again, only answered.
 - **Text checks.** They work by rules, so the marketer has to read the text. A promise without one of the listed words ("fiyatınız bir yıl sabit") and a code without a digit or the word "kod" next to it ("BAHAR ile alın") pass without a warning: in a trial 13 of 60 invented promises went unnoticed. Words of the brief that are also numbers, such as "altı" in "500 TL altı", allow that number in the text ("6 ürün"); the marketer gets a warning, but none if the brief has the number in digits as well ("son 6 ayda"), if both stand before the same word ("servise bin kampanyası" and "1000 kampanya") or if the text says it in words. "altı halı" and "6 halı" get a needless one. A % or ₺ with a space on both sides may be read with the wrong number ("20 % 3 gün" as 3 percent). "bitti.Hemen" without a space is taken for a link and "Posta kodunu" for a code, which costs a second call and at worst an error.
 - **Approval.** It cannot be taken back. A text that is too long for somebody has to be shortened by hand or produced again.
 - **Editing.** What was typed is lost if the page is left before "Kaydet". An emoji joined from several (👨‍👩‍👧) is refused. A card number divided between two texts is only warned about as two numbers. A text that is still being written is not checked: an invented discount can stand on the screen for a moment.
-- **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. If the database fails just after it has stored a brief or a new try, the page says that it was not stored although it was; the list and the campaign, read again, show it. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
 - **Dashboard.** Seven or more windows that show campaigns being sent, all visible at the same time, take all connections of the browser: the seventh does not load until one of them is closed or hidden (tabs behind others do not count). The list of campaigns is up to 5 seconds behind, and says nothing if it cannot be read again. Campaigns are sent in turn, so the speed of one that waits is 0. `/metrics` has no login, like the rest of the app; it counts all messages at every read, 0.5 to 0.9 seconds with 700,000 of them.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.

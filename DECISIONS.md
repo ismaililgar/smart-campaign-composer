@@ -645,6 +645,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Extended in 06 (2026-12-29):** The 5 places count all work that calls Claude, also "try again", answers and a new text; otherwise three of four ways would stay without a limit. The user accepted the AI's proposal.
 - **Limitation:** It bounds the pace, not the total: that is the spending limit in the Anthropic Console. It counts per process, two `api` have 10. The number 5 comes from no measurement; the eval will show what a brief takes and costs.
 - **User decided** (2026-12-29): the 5 and the refusal with 429 stay, after weighing 10-20, a queue and no limit, on condition that a real test proves it (40 briefs through the real process, 5 requests at the API) and that the marketer sees a warning that fits what was asked.
+- **What is no reason of the limit is not told as one** (2026-12-29): without a place every door looks at the campaign first and gives the refusal it gives otherwise (404, 409); if the database does not answer, 503 and "Şu anda geçici bir sorun var". User decided both: the marketer must not see a wrong state. The AI had proposed to leave the second as a limitation.
 
 ## Comments are not evidence
 

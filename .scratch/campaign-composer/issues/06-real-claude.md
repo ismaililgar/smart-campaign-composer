@@ -43,7 +43,7 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, evening; second handover, in the middle of the review): a clean session finishes the review (list below), then README and `## Test report`, and stops before the eval (B10-B12) with the time, its context and what to cut (B10 first). After 06 comes 20.
+**Next** (2026-12-29, night; third session): the review is finished, README and `## Test report` are written. Nothing of the eval (B10-B12) is begun: it waits for the user, who decides what is cut and allows the first paid request. After 06 comes 20.
 
 Done:
 
@@ -56,15 +56,14 @@ Done:
 
 Left:
 
-- Fault lists `internal/httpapi`, `internal/db`, then the whole one (alone); `make audit`; `make test` again, because a test was added.
-- Questions to the user, not answered yet; nothing of it is written:
-  1. **Untrue text (reproduced):** with all 5 places taken, "Tekrar dene" or "Yeniden üret" sent again for a campaign whose work runs gets 429 and "yeni bir deneme başlamadı" / "Yeni metin üretilmedi"; with 4 taken it gets the right 409. Nothing starts twice. The page disables its button; a second tab or a lost answer gets there. Also 429 instead of 404 for a campaign that does not exist, and instead of 409 for an old version. Proposal: without a place both doors look at the campaign first, as the brief and the answers do, and give the same 404 or 409 as otherwise. Not tried.
-  2. `TestTheFirstTextKeepsThePlaceOfItsSegment` checks nothing. Proposal: remove it, `TestFiveFirstTextsTakeAllPlaces` stands for it; but its doors "try again" and "answers" are then to be added there.
-  3. A key with a line break inside gives "Claude şu anda yanıt vermiyor" for ever. Proposal: `api` does not start, as with a wrong `ANTHROPIC_MODEL`. Not tried.
-  4. While the database is silent, 7 of 40 requests were told that many campaigns are being prepared; nothing was lost. Proposal: leave it, under "Not covered".
+- B10-B12, after the user has decided. Proposal: B10 is cut first, then the run with Haiku waits. Cost of a run, reckoned and not measured: 25 briefs with about 3 requests at about $0.01 are $0.75 to $1.10; the limit of $2 a run stops it. Sonnet 5.6 costs $2 and $10 a million tokens (documentation, 2026-12-29).
+- The four questions of the review are answered by the user and done:
+  1. Without a place "Tekrar dene" and "Yeniden üret" look at the campaign first and give the 404 or 409 they give otherwise (`280edb6`).
+  2. The test that checked nothing is replaced (`4b8716b`).
+  3. A key with a control character inside stops the start; the error does not show it (`4fbe86e`).
+  4. A request that got no place because the database did not answer gets 503 and "Şu anda geçici bir sorun var; biraz sonra yeniden deneyin." (`d85d767`).
 - For "Not covered": a connection lost before the answer begins is sent up to 3 times by the SDK, and only the last one is recorded; what the real API charges for the others shows only there. A stream that names its end and goes on is taken at `message_stop`.
-- Fault lists run before: `internal/claude` 18 of 18, `internal/composer` 71 of 71.
-- Time: 126 minutes at the first handover; the second session began at about 18:30. 130% of the estimate is 195 minutes.
+- Time: 186 minutes by the counter of the hook before the eval; 130% of the estimate is 195 minutes.
 - No request went to the real API. Before the first paid one the user sees the cost and is asked: $2 for a run, $5 in this ticket, $15 in all. The key is in `.env`: it is never printed, and no test gets it.
 - The list of UNTRIED is worked off. Tried and closed: the places are free after the 60 s (test, 61 s); a text shown live is taken back when the production fails (test); two calls with one id are not run (test); a refused "Tekrar dene" is in sight (browser test). The API takes `Authorization: Bearer <key>`: from its documentation, not tried; the first paid request shows it. A 429 of the spending limit is sent three times by the SDK: counted, 3 requests.
 - Hole in criterion 7, tried and closed: a panic whose value held the brief wrote it into the log. Now only the type of the value is logged, and the words of an error of Go itself.
@@ -92,6 +91,109 @@ The expected 429 and the limit of 100 stay. Shown in a copy, old and new tests w
 | A lost answer does not count, no machine time | fails | passes |
 
 `make test` as a whole, alone, afterwards: exit 0 (web 303, all Go packages, browser 4).
+
+## Test report
+
+Without the eval (B10-B12), which is not built. `red`: seen to fail on an assertion at its `test:` commit. `planted`: passes from the start and fails with that fault in the code. Files without a folder of `internal/` in front are of `cmd/api` or the page (`*.test.ts`).
+
+`make test` as a whole, alone: exit 0. The mutation list, whole and alone: 845 faults, 845 caught, 12 min 23 s. `make audit`: exit 0. No code or test was changed after them.
+
+**Not covered**
+
+| Case | What the marketer would experience | Tried | Why no test |
+|---|---|---|---|
+| The real API | Claude may answer in a way the fake server does not | No request was made. The fake server follows the documentation, also the header with the key | Costs money; by hand after the user's yes, then B10-B12 |
+| A valid rule that means something else, beyond cities and days | A dropped cart condition or a reversed "yapmayan" gives no warning; the wrong people get the message if the marketer does not read the conditions (outcome 5) | P10, P11: 117 of 123 dropped cities seen, 4 needless warnings in 226 briefs | Measured in B11 |
+| The write is stored and the database then fails | "Kampanya kaydedilemedi." or "Kampanya yeniden denenemedi." although it was; the list, read again, shows it. Sent again, the brief gives the same campaign | `lost_answer_test.go`, both doors, cut and silent: 500 with these words, nothing started twice | Those words are pinned by the tests of 03; a change needs the user |
+| Two `api` processes | 10 pieces of work at once | Two on one database: 5 and 5 at once | compose runs one; README |
+| A connection lost before the answer begins | Nothing; the API may charge for up to 3 requests, one is recorded | 3 requests at the fake server | What is charged shows only in the Console |
+| A stream that names its end and goes on | Nothing | Taken at `message_stop` | The answer is whole |
+| A key with a space or a letter such as "ü" inside | `api` starts, every campaign says that the key has a problem | "sk-ant-SECRET KEY" and "sk-ant-SECRETüKEY" against a server that answers 401: "Claude'a erişilemiyor: anahtarda, kredide ya da model ayarında bir sorun var" | The text says what helps |
+
+**Covered**
+
+| File:line | Case and expected result | Known by |
+|---|---|---|
+| claude/request_test.go:52 | Model, effort, `max_tokens`, strict tools, the schema unchanged | red |
+| claude/request_test.go:113 | The answer goes back with its thinking, a refused call as an error | red |
+| claude/request_test.go:177 | One call, two, none; text without the thinking; tokens | red |
+| claude/stream_test.go:43 | Every other stop reason, with a whole call or text, is an error | red |
+| claude/stream_test.go:70 | Cut after each event, cleanly or not: an error | red |
+| claude/stream_test.go:112 | Pieces in order and before the return, no thinking | red |
+| claude/stream_test.go:151 | The server sees the end within 1 s | red |
+| claude/malformed_test.go:12 | 11 streams that reach their end without a whole answer | red |
+| claude/pins_test.go:16 | An unknown piece is an error | planted: it is skipped |
+| claude/pins_test.go:27 | An answer we ended does not count | planted: the end of the context is not seen |
+| claude/pins_test.go:41 | Other settings of the SDK have no effect | planted: the environment is read |
+| claude/errors_test.go:45 | Each status, its kind, and whether it is sent again | red |
+| claude/errors_test.go:88 | No connection is "busy" | red |
+| claude/errors_test.go:94 | An `error` event is "busy", one request | red |
+| claude/errors_test.go:127 | 529 twice, then the answer | red |
+| claude/errors_test.go:144 | A wait of an hour ends with the attempt | red |
+| claude/secrets_test.go:70 | The API quotes key and brief: neither is in the error | red |
+| claude/secrets_test.go:96 | The same in a stream | red |
+| claude/secrets_test.go:124 | The same without a connection | red |
+| claude/secrets_test.go:129 | A key with spaces or a line break around it works | red |
+| claude/secrets_test.go:148 | No request, no key in the error | red |
+| claude/secrets_test.go:163 | The client logs nothing | red |
+| claude/secrets_test.go:201 | The brief goes to no other host | red |
+| claude_test.go:219 | No key, empty, spaces: the mock | planted: Claude without a key |
+| claude_test.go:247 | A key: Claude, the default or the set model | red |
+| claude_test.go:292 | Other `ANTHROPIC_...` variables have no effect | red |
+| claude_test.go:320 | The process does not start | red |
+| claude_test.go:342 | The error and "try again"; the mock is never asked | red |
+| claude_secrets_test.go:97 | Four errors that quote both: not in log, API or database | red |
+| settings_test.go:80 | A key in the setting of the model stops the start, unshown | red |
+| key_setting_test.go:44 | 7 characters inside a key stop the start; the error does not show the key | red |
+| key_setting_test.go:56 | The same around the key are cut | planted: not cut |
+| key_setting_test.go:67 | The process ends before it listens; no key in the log | red |
+| places_test.go:40 | 40 briefs at once through the process: 5 requests at the API, 35 refused, not stored | red |
+| httpapi/places_test.go:197 | 40 at once by each door and mixed: 5 run, the others change nothing | red |
+| httpapi/places_test.go:274 | A stored brief sent again while full: its campaign; a refused one later: one campaign | red |
+| httpapi/places_test.go:317 | One brief 40 times for the last place: one campaign | red |
+| httpapi/places_test.go:344 | Stored answers sent again while full: 200; others: 409 | red |
+| httpapi/first_text_place_test.go:15 | Five first texts, by three doors, keep a sixth brief out | planted: the text runs outside the place |
+| httpapi/places_state_test.go:29 | 11 refusals of "try again" and "new text" are the same with and without a free place; 5 valid requests get 429 and work later | red |
+| httpapi/places_silent_test.go:109 | Five starts hang: the sixth request gets 503 after 5 s, by each door | red |
+| httpapi/places_silent_test.go:158 | All places taken and the read fails or is silent: 503, by each door | red |
+| httpapi/places_silent_test.go:209 | 40 requests on a locked table: no 429, nothing starts, all places free afterwards | red |
+| httpapi/places_end_test.go:76 | Ten ends of the work, twice each: the places are free, and no more than five | red |
+| httpapi/places_end_test.go:123 | 20 failed starts by each door use none | red |
+| httpapi/places_end_test.go:146 | 18 refused requests, 20 times each, use none | red |
+| httpapi/places_end_test.go:200 | Every page can be read while full | planted: the list needs a place |
+| httpapi/places_end_test.go:216 | 20 panics use none | red |
+| httpapi/places_time_test.go:13 | Five answers that stand still: free after 60 s | planted: the work goes on for 90 s |
+| httpapi/busy_test.go:10 | A text of its own for each door | red |
+| httpapi/calls_test.go:58 | One row per call with model and tokens | red |
+| httpapi/calls_test.go:92 | An error with its kind and the tokens so far | red |
+| httpapi/calls_test.go:132 | A text that is too long | red |
+| httpapi/calls_test.go:157 | An orderly stop in the middle | red |
+| httpapi/calls_test.go:190 | A record that fails or hangs does not fail the campaign | red |
+| calls_test.go:15 | The same through the process | red |
+| db/model_test.go:13 | Every number of a call in its own column | planted: input and output swapped; no model |
+| db/model_test.go:33 | A failed text leaves the name of the earlier one | planted: it takes the new name; a segment without a name |
+| db/made_by_test.go:14 | Campaigns from before are of the mock, also approved ones | red |
+| httpapi/made_by_test.go:35 | Mock, Claude, mixed | red |
+| httpapi/made_by_test.go:83 | A second attempt; texts typed by hand | red |
+| httpapi/failure_texts_test.go:33 | A text for each kind of error | red |
+| httpapi/failure_texts_test.go:68 | The same for the text; the earlier text stays | red |
+| failure_texts_test.go:13 | The same through the process | red |
+| httpapi/panic_log_test.go:35 | A panic that holds the brief: only its type is logged | red |
+| httpapi/stream_end_test.go:11 | The live text ends only when the stored one can be read | planted: it ends before |
+| composer/same_id_test.go:26 | Two calls with one id: none is run | planted: the first is run |
+| composer/differences_test.go:40 | A city dropped, added, right, with endings, in "hariç", only in an answer | red |
+| composer/differences_test.go:75 | Days in digits, words, weeks, months, years | red |
+| composer/differences_test.go:126 | 226 collected briefs | red |
+| composer/reversed_test.go:15 | "hariç" read as "in" and the other way round | red |
+| composer/reversed_test.go:52 | The same on the collected briefs | red |
+| httpapi/differences_test.go:15 | The campaign has the warnings | red |
+| CampaignFull.test.ts | At all four doors the refusal is shown, nothing typed is lost, the button works again | planted: brief or answers cleared; the button stays off |
+| StartView.test.ts | The refused brief sent again has the same key | planted: a new key each time |
+| CampaignStream.test.ts | A half text is taken back when the production fails | planted: both guards off |
+| CampaignMadeBy.test.ts, CampaignDifferences.test.ts | The names and the warnings beside the conditions, at the approval and after it | red |
+| e2e/campaign.spec.ts | A refused "Yeniden üret" is seen at the button | red |
+
+Planted between the parts by the main session, all caught: the check of a try ignores the state or refuses an interrupted one; the check of a text ignores the version or refuses a left over one; a failed check counts as "not retryable"; a check uses a place up; only line breaks stop the start; the error shows the key. Seven more: "State" of the review.
 
 ## Prototypes
 
@@ -193,7 +295,7 @@ By hand: the example briefs with the real API, the screens.
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
 | A call to Claude | TestARepeatedRequestStartsNoNewAttempt, TestOneClaimOfTheSameVersionStartsOneAttempt | TestLoginOfTheProcessAsksClaudeForFiveBriefsAtOnce: 40 briefs, 5 requests | none: nothing repeats by itself; "try again" is a new attempt | TestACallCutByTheEndOfTheProcessIsRecorded | TestACampaignGoesOnWithoutTheRecord | TestLoginOfTheProcessAfterItWasKilled | none: the end is a time of the context, not of the clock | TestOnlyAResultInTimeOfTheLatestAttemptIsStored | TestThePlacesAreFreeAgainWhenTheTimeIsOver |
-| The four doors with the limit of 5: `POST /api/campaigns`, `POST /api/campaigns/{id}/segment`, `POST /api/campaigns/{id}/answers`, `POST /api/campaigns/{id}/content` | TestABriefSentAgainWhileAllPlacesAreTaken, TestAnswersSentAgainWhileAllPlacesAreTaken, TestOneClaimOfTheSameVersionStartsOneAttempt | TestAtMostFivePiecesOfWorkRunAtOnce: 40 by each door and mixed; TestOneBriefManyTimesAtOnceForTheLastPlace | TestABriefSentAgainWhileAllPlacesAreTaken, TestLoginOfTheProcessThatLosesTheAnswerToTryAgain | TestARequestThatPanicsUsesNoPlace, TestAStoreThatRefusesTheStartUsesNoPlace | tried: 40 requests by all doors, `campaigns` locked for 3 s: 5 taken, 35 get 429; for 12 s: 33 get 500 after 5.0 s and 7 get 429, nothing starts, then all 5 places are free | none: the places live in the process and are free after a start; TestABriefAfterStopIsStoredAndNotPrepared for the stop | none: places are counted, no time is compared | TestARequestRefusedForItsOwnReasonsUsesNoPlace | TestAtMostFivePiecesOfWorkRunAtOnce, TestThePlaceIsFreeAgainWhateverTheEnd |
+| The four doors with the limit of 5: `POST /api/campaigns`, `POST /api/campaigns/{id}/segment`, `POST /api/campaigns/{id}/answers`, `POST /api/campaigns/{id}/content` | TestABriefSentAgainWhileAllPlacesAreTaken, TestAnswersSentAgainWhileAllPlacesAreTaken, TestOneClaimOfTheSameVersionStartsOneAttempt | TestAtMostFivePiecesOfWorkRunAtOnce: 40 by each door and mixed; TestOneBriefManyTimesAtOnceForTheLastPlace | TestABriefSentAgainWhileAllPlacesAreTaken, TestLoginOfTheProcessThatLosesTheAnswerToTryAgain | TestARequestThatPanicsUsesNoPlace, TestAStoreThatRefusesTheStartUsesNoPlace | TestALockedTableIsNotManyCampaigns, TestAStartThatHangsIsNotManyCampaigns, TestAReadThatFailsWithNoPlaceFreeIsNotManyCampaigns | none: the places live in the process and are free after a start; TestABriefAfterStopIsStoredAndNotPrepared for the stop | none: places are counted, no time is compared | TestWithNoPlaceFreeARefusalStillSaysWhy, TestARequestRefusedForItsOwnReasonsUsesNoPlace | TestAtMostFivePiecesOfWorkRunAtOnce, TestThePlaceIsFreeAgainWhateverTheEnd |
 | `INSERT INTO llm_calls` | none: one call of the client is one row, nothing sends it again | none: rows of different calls share nothing | none: it is logged and nothing depends on the row, which may be missing or there | none: a killed process loses the row of its open call; an orderly end records it (TestACallCutByTheEndOfTheProcessIsRecorded) | TestACampaignGoesOnWithoutTheRecord | none: nothing reads the rows at a start | none: only `created_at` holds a time, and nothing compares it | none: it is only added | none: it has no limit |
 | `UPDATE campaigns` with `segment_by`, `content_by` | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | TestACampaignNamesWhoMadeItsSegmentAndItsTexts | none: the names hold no time | TestACampaignNamesWhoMadeItsSegmentAndItsTexts | none: a name has no limit but that of the setting |
 
@@ -214,6 +316,8 @@ All approved by the user on 2026-12-29.
 ## Comments
 
 - **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
+- **2026-12-29, the four questions of the review:** The user: 1 is to be fixed, the marketer must not see a wrong state, test first; 2 replace the test; 3 give an error that does not show the key; 4 say something like a temporary problem, and of course not that there are many people when the database is down. For 4 the AI had proposed to leave it as a limitation; the user rejected that.
+- **2026-12-29, fault lists:** The list of `internal/db` missed four faults, because their tests stood in `internal/httpapi`, and one of the stream was caught only when the reader was slow. `model_test.go` and `stream_end_test.go` close them.
 - **2026-12-29, scope:** The AI had listed a valid but wrong rule as something only the marketer and the eval can catch. The user called this path important; the AI then tried the comparison of brief and rule (P10, P11) and proposed it as B13. The user had the AI settle the label of the origin, which had only been read from the schema; the trial (P9) showed that deriving it from the last call would be wrong. The user approved everything.
 - **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
 - **2026-12-29, limit of 5:** Three older tests need 48 and 20 pieces of work at the same time. The AI proposed lowering them to 5; the user wanted to think the limit and its price through. The AI then proposed to keep the 5 with a refusal and to make the limit a setting (`LLM.AtOnce`), so that what the tests expect stays. The user agreed on condition that a real test proves the 5, called 429 right, and asked that the marketer sees a warning that fits the situation.
