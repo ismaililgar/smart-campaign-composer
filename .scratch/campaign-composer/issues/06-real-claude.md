@@ -43,13 +43,25 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, 18:30; handed over after B1-B9 and B13, before the review): a clean session does the review of the app: whole diff, blind check of B1-B7, the fault lists that have not run, README, `## Test report`. Then it stops before the eval (B10-B12) and shows the time, its context and what to cut (B10 first). After 06 comes 20.
+**Next** (2026-12-29, evening; second handover, in the middle of the review): a clean session finishes the review (list below), then README and `## Test report`, and stops before the eval (B10-B12) with the time, its context and what to cut (B10 first). After 06 comes 20.
 
-- Done and committed on `ticket/06`: B1-B9 and B13, with the page. New since the last handover: `llm_calls` (013), `segment_by` and `content_by` (014), `internal/httpapi/record.go`, `failures.go`, `differences.go`, `DifferenceList.vue`.
-- `make test` is NOT green as a whole. Everything but `internal/provider` passed: web 303, all other Go packages, and the browser test (4, run by itself, because `make test` stops before it).
-- `internal/provider`, which this ticket does not touch, failed in 2 of 2 runs of `make test`, once with nothing else running: `TestAMessageWhoseAnswerWasLostCountsForTheLimit` (both) and `TestTheSecondOfTheProcessIsAWholeOne` (one). The tests came too late for the window of a second (3.7 s, 1.9 s, 1.002 s), so the answers of the provider were right. The packages run side by side and that is enough load; alone the package passed, the first test 5 of 5. Not tried: whether `main` has it too, or the longer tests of this ticket add to it. The user approved the fix (2026-12-29), see "Approved changes of tests" below; it is not written yet.
-- Fault lists run: `internal/claude` 18 of 18 (3 were missed at first, `pins_test.go` closed them), `internal/composer` 71 of 71. NOT run: `internal/httpapi`, `internal/db`, the whole list; `make audit`.
-- Time: 126 minutes since 16:24, waiting for the user included; 130% of the estimate is 195 minutes.
+Done:
+
+- B1-B9 and B13 are written. The three approved changes of tests are in; `make test` as a whole, alone: exit 0.
+- The whole diff is read, code and tests: no fault in the code.
+- Every `Red-Test` commit was run in a copy and fails on assertions, the browser test of `22b5eec` too. The page tests of `9a3fc8e` pass from the start, as its message says.
+- Blind check of B1-B5: 168 tests and subtests, no failure against the scope.
+- Seven faults planted between the parts: five caught. "The first text runs outside the place" was missed, because `TestTheFirstTextKeepsThePlaceOfItsSegment` asks while the old calls are still counted; `first_text_place_test.go` closes it and the fault is in the list. "The wait for a place does not end with the request" changes nothing: whoever stores holds a place for at most 5 s.
+- `## Matrix` is complete.
+
+Left:
+
+- Blind check of B6-B7: see `## Comments` for whether its report is in.
+- Fault lists `internal/httpapi`, `internal/db`, then the whole one (alone); `make audit`; `make test` again, because a test was added.
+- Questions to the user: (1) `TestTheFirstTextKeepsThePlaceOfItsSegment` checks nothing: remove or repair? (2) A key with a line break inside gives "Claude şu anda yanıt vermiyor", although trying again cannot help. (3) While the database is silent, some requests at the four doors are told that many campaigns are being prepared (7 of 40; nothing is lost).
+- For "Not covered": a connection lost before the answer begins is sent up to 3 times by the SDK, and only the last one is recorded; what the real API charges for the others shows only there. A stream that names its end and goes on is taken at `message_stop`.
+- Fault lists run before: `internal/claude` 18 of 18, `internal/composer` 71 of 71.
+- Time: 126 minutes at the first handover; the second session began at about 18:30. 130% of the estimate is 195 minutes.
 - No request went to the real API. Before the first paid one the user sees the cost and is asked: $2 for a run, $5 in this ticket, $15 in all. The key is in `.env`: it is never printed, and no test gets it.
 - The list of UNTRIED is worked off. Tried and closed: the places are free after the 60 s (test, 61 s); a text shown live is taken back when the production fails (test); two calls with one id are not run (test); a refused "Tekrar dene" is in sight (browser test). The API takes `Authorization: Bearer <key>`: from its documentation, not tried; the first paid request shows it. A 429 of the spending limit is sent three times by the SDK: counted, 3 requests.
 - Hole in criterion 7, tried and closed: a panic whose value held the brief wrote it into the log. Now only the type of the value is logged, and the words of an error of Go itself.
@@ -59,7 +71,7 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ### Approved changes of tests
 
-Approved by the user on 2026-12-29, not written yet. Each is a commit of its own with `Test-Change-Approved`.
+Approved by the user on 2026-12-29 and written: `2c84e34`, `c805815`, `6013596`.
 
 | # | Test | Was | Becomes | Why |
 |---|---|---|---|---|
@@ -67,7 +79,16 @@ Approved by the user on 2026-12-29, not written yet. Each is a commit of its own
 | 2 | `internal/provider/window_test.go:341` | An answer after 1 s fails with "asked too late to tell" | Asked again in the same way, at most 5 times; an answer in time that is not 429 still fails at once | The margin is 40 ms; the answer came after 1.002 s |
 | 3 | `internal/httpapi/made_by_test.go:71` | A space at the end of the line | Removed | `gofmt` |
 
-The expected 429 and the limit of 100 stay. To show with 1 and 2: with the limit broken on purpose both tests fail; then `make test` as a whole, alone.
+The expected 429 and the limit of 100 stay. Shown in a copy, old and new tests with the same result:
+
+| Fault | Test 1 | Test 2 |
+|---|---|---|
+| Only the window of the process always has room | passes | passes: the time of the machine (`settled`) still refuses |
+| Neither window nor machine time counts | fails, 200 after 130 ms | fails |
+| Both seconds are 0.9 s | passes | fails |
+| A lost answer does not count, no machine time | fails | passes |
+
+`make test` as a whole, alone, afterwards: exit 0 (web 303, all Go packages, browser 4).
 
 ## Prototypes
 
@@ -168,11 +189,10 @@ By hand: the example briefs with the real API, the screens.
 
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
-| A call to Claude | one attempt at a time: `ClaimAttempt`, `ClaimContent` (03, 05) | `TestLoginOfTheProcessAsksClaudeForFiveBriefsAtOnce`: 40 briefs, 5 requests | nothing repeats by itself; "try again" is a new attempt | `TestACallCutByTheEndOfTheProcessIsRecorded` | `TestACampaignGoesOnWithoutTheRecord` | the attempt ends after 70 s (03) | none: the end is a time of the context, not of the clock | `ClaimContent` with the version (05) | `TestThePlacesAreFreeAgainWhenTheTimeIsOver` |
-| `INSERT INTO llm_calls` | none: one call of the client is one row, nothing sends it again | rows of different calls share nothing | logged, the row may be missing or there; nothing depends on it | a killed process loses the row of its open call | at most 2 s, `TestACampaignGoesOnWithoutTheRecord` | as "Cut off" | only `created_at` | none: it is only added | none: it has no limit |
-| `UPDATE campaigns` with `segment_by`, `content_by` | written with the result, which an attempt stores once (03, 05) | as the result | as the result | as the result | as the result | `TestACampaignNamesWhoMadeItsSegmentAndItsTexts` (another model after a restart) | as the result | a failed new text leaves the name, same test | none |
-
-Still to fill: the four doors with the limit of 5.
+| A call to Claude | TestARepeatedRequestStartsNoNewAttempt, TestOneClaimOfTheSameVersionStartsOneAttempt | TestLoginOfTheProcessAsksClaudeForFiveBriefsAtOnce: 40 briefs, 5 requests | none: nothing repeats by itself; "try again" is a new attempt | TestACallCutByTheEndOfTheProcessIsRecorded | TestACampaignGoesOnWithoutTheRecord | TestLoginOfTheProcessAfterItWasKilled | none: the end is a time of the context, not of the clock | TestOnlyAResultInTimeOfTheLatestAttemptIsStored | TestThePlacesAreFreeAgainWhenTheTimeIsOver |
+| The four doors with the limit of 5: `POST /api/campaigns`, `POST /api/campaigns/{id}/segment`, `POST /api/campaigns/{id}/answers`, `POST /api/campaigns/{id}/content` | TestABriefSentAgainWhileAllPlacesAreTaken, TestAnswersSentAgainWhileAllPlacesAreTaken, TestOneClaimOfTheSameVersionStartsOneAttempt | TestAtMostFivePiecesOfWorkRunAtOnce: 40 by each door and mixed; TestOneBriefManyTimesAtOnceForTheLastPlace | TestABriefSentAgainWhileAllPlacesAreTaken, TestLoginOfTheProcessThatLosesTheAnswerToTryAgain | TestARequestThatPanicsUsesNoPlace, TestAStoreThatRefusesTheStartUsesNoPlace | tried: 40 requests by all doors, `campaigns` locked for 3 s: 5 taken, 35 get 429; for 12 s: 33 get 500 after 5.0 s and 7 get 429, nothing starts, then all 5 places are free | none: the places live in the process and are free after a start; TestABriefAfterStopIsStoredAndNotPrepared for the stop | none: places are counted, no time is compared | TestARequestRefusedForItsOwnReasonsUsesNoPlace | TestAtMostFivePiecesOfWorkRunAtOnce, TestThePlaceIsFreeAgainWhateverTheEnd |
+| `INSERT INTO llm_calls` | none: one call of the client is one row, nothing sends it again | none: rows of different calls share nothing | none: it is logged and nothing depends on the row, which may be missing or there | none: a killed process loses the row of its open call; an orderly end records it (TestACallCutByTheEndOfTheProcessIsRecorded) | TestACampaignGoesOnWithoutTheRecord | none: nothing reads the rows at a start | none: only `created_at` holds a time, and nothing compares it | none: it is only added | none: it has no limit |
+| `UPDATE campaigns` with `segment_by`, `content_by` | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | none: part of the statement that stores the result, which an attempt does once (TestOnlyAResultInTimeOfTheLatestAttemptIsStored) | TestACampaignNamesWhoMadeItsSegmentAndItsTexts | none: the names hold no time | TestACampaignNamesWhoMadeItsSegmentAndItsTexts | none: a name has no limit but that of the setting |
 
 ## Questions
 
