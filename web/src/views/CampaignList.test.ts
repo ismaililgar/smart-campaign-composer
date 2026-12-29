@@ -106,6 +106,17 @@ describe('the list of campaigns', () => {
     expect(reads).toBe(2)
   })
 
+  it('opened in a hidden tab is read once until it is shown', async () => {
+    hidden = true
+    await open([sending])
+    await pass(60_000)
+    expect(reads).toBe(1)
+    list = [completed]
+    show(true)
+    await flushPromises()
+    expect(row()).toContain('Tamamlandı')
+  })
+
   it('is not read any more once the page is left', async () => {
     await open([sending])
     app!.unmount()
