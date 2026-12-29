@@ -100,6 +100,7 @@ func TestAResultTheDatabaseRefuses(t *testing.T) {
 	}
 	s.unstored(t, id, func() {
 		s.exec(t, `GRANT UPDATE (state, rule, message, attempt, attempt_ends_at, sms_on, email_on, unanswered,
+			segment_by,
 			channels_stated, turkish_stated, tone) ON campaigns TO campaign_app`)
 	})
 }
