@@ -175,6 +175,15 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
   - **Limitation:** a request that arrives later than 60 s after it was sent still reaches the person, though the marketer reads "cancelled", "skipped" or "failed". Not tried; looked at after Wednesday 2026-12-30.
   - **User decided:** accepted the AI's proposals and asked that this case be written down as a limitation; the 60 s change if the later trials say so.
 
+- **Changed in ticket 24 (2026-12-30), a message whose result is not known: two cases.** Until a definite answer it is shown as "belirsiz" in both, also while the worker goes on trying.
+  1. **It should still reach the person:** it is sent again with the same idempotency key. Permission and campaign are checked before every try.
+  2. **The permission was withdrawn or the campaign stopped:** the provider is told to cancel the key, instead of being asked about it. If the cancel and the request arrive together, the provider accepts only one of them. Its answer decides the state: accepted is "gönderildi", cancelled is "atlandı" or "iptal edildi", no definite answer is "belirsiz".
+  - **Why:** "No record" is only true at that moment. In a trial 5 of 5 requests that arrived after 75 s were delivered although the page said "atlandı"; with the cancel 0 of 5. No wait closes this, only a longer one moves it.
+  - **After the hour** a message of the first case is cancelled as well: "gönderilemedi" if the provider confirms it. Without a definite answer after 70 minutes the worker stops trying and the message stays "belirsiz". Proposed by the AI, approved by the user.
+  - **Assumptions about the provider:** it delivers a key once however often it is sent, and it can cancel a key it has not seen yet, in one step, for good. Our mock does both by our own design; a real provider has to be checked for them.
+  - **Limitation:** with a provider that cannot cancel, a message on its way cannot be called back after a withdrawal or a stop. It stays "belirsiz" and is never called "iptal edildi" or "atlandı".
+  - **User steered:** The AI had described both cases as one and named "belirsiz" only as an alternative. The user told them apart, set the rule for each and the limitation, and gave the reason: the page has to show the truth. An uncertain message called "iptal edildi", and a person without permission who gets a message the sender does not know of, are far worse than a sender who sees "belirsiz".
+
 ## Worker crashes: leases with a time limit
 
 - **Choice:** A worker leases a message for 60 seconds and closes the transaction at once; the timeout of the provider request is 10 seconds. Another worker takes a message whose lease has expired. A late result from a worker whose lease has expired is not accepted.
