@@ -9,10 +9,9 @@ import (
 const limit = 100
 
 // window is what this process knows about the messages it passed on one
-// channel, by its own monotonic clock. The database judges by the time of its
-// clock at the judging; that clock can be set forward, and a message is only
-// delivered when its commit ends. So a request passes only if the window has
-// room too.
+// channel, by its own monotonic clock. A record of another boot, or machine, is
+// judged by the clock of the database, which can be set forward. So a request
+// passes only if the window has room too.
 //
 // All of it, free and done included, is used in the turn: one judging at a time.
 type window struct {
