@@ -78,3 +78,10 @@ func TestANounOfTheMessageMaySayWhichPeople(t *testing.T) {
 func TestTooManyUnknownWordsNameOne(t *testing.T) {
 	stopped(t, "Bursa'daki müşterilere pembe mavi yeşil sarı mesaj gönder")
 }
+
+// Row 21, outcome 5: the same for a greeting and a language.
+func TestAGreetingOrALanguageMaySayWhichPeople(t *testing.T) {
+	for _, words := range []string{"hoş geldin", "hoşgeldin", "Türkçe", "son şans", "geçmiş olsun"} {
+		noRule(t, "Bursa'daki "+words+" müşterilerine mesaj gönder")
+	}
+}
