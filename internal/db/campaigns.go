@@ -42,7 +42,11 @@ type Campaign struct {
 	Content        ContentState
 	ContentProblem string
 	ContentAttempt int
-	Receipt        *Receipt // of an approved campaign
+	Stated         Stated
+	// Rounds are the questions asked so far with their answers. Read by Campaign,
+	// AnswerQuestions, ClaimAttempt and ClaimContent.
+	Rounds  []Round
+	Receipt *Receipt // of an approved campaign
 	// Progress is where the messages of an approved campaign stand, read by
 	// Campaign only.
 	Progress *Progress
@@ -61,6 +65,14 @@ type Outcome struct {
 	State   State
 	Rule    segment.Rule
 	Message string
+	// Of a Question. After MaxRounds rounds they are not stored and the campaign
+	// ends as Rewrite.
+	Questions []Asked
+	// Of a Ready one: the channels the brief names, nil for both, and what else it
+	// says about the texts.
+	Channels *content.Channels
+	Turkish  bool
+	Tone     string
 }
 
 var (

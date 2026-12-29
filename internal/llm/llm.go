@@ -58,3 +58,10 @@ type ToolResult struct {
 // ErrNotRecognized says that the model does not understand the brief. Only the
 // mock returns it.
 var ErrNotRecognized = errors.New("the brief is not recognized")
+
+// NotRecognized is ErrNotRecognized with the word of the brief that stopped it.
+type NotRecognized struct{ Word string }
+
+func (e NotRecognized) Error() string { return ErrNotRecognized.Error() }
+
+func (e NotRecognized) Is(target error) bool { return target == ErrNotRecognized }

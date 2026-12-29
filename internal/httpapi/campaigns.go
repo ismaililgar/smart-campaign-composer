@@ -28,6 +28,7 @@ type CampaignStore interface {
 	ClaimAttempt(ctx context.Context, id int64) (db.Campaign, error)
 	FinishAttempt(ctx context.Context, id int64, attempt int, o db.Outcome) error
 	EndAttempt(ctx context.Context, id int64, attempt int) error
+	AnswerQuestions(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
 	ClaimContent(ctx context.Context, id int64, version int) (db.Campaign, error)
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
