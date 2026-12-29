@@ -84,6 +84,8 @@ A critical part of a plain ticket follows the critical column.
 
 **Time:** every ticket has an estimate and gets the actual time. At 130% the work stops and the user gets what is left with a proposal of what to cut. `.claude/hooks/ticket-time.sh` reminds of it. After the approval of the scope only what protects a critical outcome is added. Changes of the process get their own session of at most 45 minutes.
 
+**Context:** the main session measures its own context after every behavior, without being asked: input plus cache tokens of the last `usage` in its `.jsonl` under `~/.claude/projects/`. Above 250,000, or after an automatic summary, it proposes a handover at the next clean point: everything committed, no subagent running, `## State` of the ticket up to date, and the starting prompt of the next session.
+
 ### Use the machine
 
 - Independent work runs at the same time, long runs in the background.
