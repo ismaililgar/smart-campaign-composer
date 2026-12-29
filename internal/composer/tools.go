@@ -78,10 +78,14 @@ const phraseRule = "Copied letter for letter from the brief or from an answer ty
 var tools = []llm.Tool{
 	tool(ProposeSegment, "Propose the segment rule as a flat list of groups and conditions, each naming its parent. "+
 		"At most 3 levels of groups and 20 conditions; no group is empty.",
-		object([]string{"everyone", "items"}, schema{
+		object([]string{"everyone", "items", "channels", "language", "tone"}, schema{
 			"everyone": schema{"type": "boolean",
 				"description": "true only when the brief targets everyone; items is then empty."},
 			"items": schema{"type": "array", "items": itemSchema()},
+			"channels": schema{"description": "The channels the brief names; null if it names none.", "anyOf": []schema{
+				{"type": "array", "items": schema{"type": "string", "enum": []string{"sms", "email"}}}, {"type": "null"}}},
+			"language": choice("tr if the brief says that the texts are to be Turkish; null if it says nothing.", []string{"tr"}),
+			"tone":     nullable("string", "The words of the brief about the tone. "+phraseRule+"; null if it says nothing."),
 		})),
 	tool(AskClarification, "Ask the marketer when the brief has several meanings, lacks a time range or an audience, or contradicts "+
 		"itself. All questions at once, at most 3. The system writes the question from its kind and phrase.",

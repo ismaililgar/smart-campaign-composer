@@ -41,6 +41,7 @@ func readList(input json.RawMessage, found *problems) (everyone bool, items []li
 			err = json.Unmarshal(value, &everyone)
 		case key == "items":
 			err = json.Unmarshal(value, &raw)
+		case key == "channels", key == "language", key == "tone": // readSettings
 		default:
 			err = errors.New("unknown key " + strconv.Quote(key))
 		}

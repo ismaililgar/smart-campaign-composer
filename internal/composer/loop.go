@@ -120,6 +120,7 @@ func run(call llm.ToolCall, texts []string) (result Result, wrong string) {
 func proposal(input json.RawMessage, texts []string) (Result, string) {
 	rule, found := ParseRule(input)
 	result := Result{Kind: Rule, Rule: rule}
+	readSettings(input, texts, &result, (*problems)(&found))
 	if len(found) == 0 {
 		return result, ""
 	}
