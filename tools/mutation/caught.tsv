@@ -40,6 +40,7 @@ a card with dots is stored	TestAKeyOrACardNumberIsNotStored
 a changed list is approved	TestAChangedListIsNotApproved
 a channel keeps the version	TestAnApprovalOfAnOldVersionIsRefused
 a channel that does not exist	TestChannelsOutsideTheListGoBack
+a city of an option counts as invented	TestDifferencesOfCities
 a claim does not look at the segment	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
 a claim does not look at the version	TestOneClaimOfTheSameVersionStartsOneAttempt
 a claim keeps the version	TestContentIsClaimedOnlyWithAReadySegmentThatIsNotBusyOrApproved
@@ -67,6 +68,7 @@ a date range value is not checked	TestNewRejectsBadDateRanges
 a default is not marked	TestTheSettingsSayWhatIsADefault
 a disguised link in brackets	TestALinkWrittenAroundIsRefusedInAnOption
 a domain with a dot at its end only	TestAnAddressNoServiceWouldTakeIsRefused
+a dropped city is not seen	TestDifferencesOfCities
 a dropped request is answered	TestTheHTTPClientOfGoDoesNotRepeatADroppedRequest
 a dropped request stores nothing	TestEveryChosenErrorIsRecorded
 a failed check keeps its place	TestThePlaceIsFreeWhenNothingWasSent
@@ -103,6 +105,7 @@ a longer number counts as alone	TestALongerNumberThatStartsWithAltiOrYuzIsNotWar
 a message added before the approval is approved	TestAMessageAddedBeforeTheApprovalStopsIt
 a message can be added while the approval commits	TestNoMessageSlipsInWhileAPlainUpdateApproves
 a message carries another time than it was judged by	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
+a message ends with an open block	TestAMalformedStreamDoesNotCount
 a message is settled by a time before its commit	TestASlowCommitAtOneProviderDoesNotLetAnotherPassMore
 a message may repeat	TestTheDatabaseRefusesASecondOrATooLongMessage
 a message not settled counts as settled long ago	TestMessagesNeverSettledCountAsJustNowUntilTheNextProviderSettlesThem
@@ -113,6 +116,7 @@ a missing parent is taken for a group	TestAListThatIsNoTreeIsRejected
 a missing period is not asked	TestMostClearBriefsEndInARuleOrAQuestion
 a missing value is accepted	TestAKeyThatDoesNotBelongIsRejected
 a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
+a month has 30 days alone	TestDifferencesOfDays
 a new production still counts as typed	TestTypedAndTheProblemFollowTheTexts
 a number in words of a text is warned about	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 a number of a condition is not named	TestAConditionInWeeksOrMonthsIsWarnedAbout
@@ -167,8 +171,10 @@ a random 429 stores the message	TestATemporaryErrorAndARandom429StoreNothing
 a range is described backwards	TestDescribeDateRanges
 a range of days one short	TestAValueOutOfRangeNamesTheAcceptedRange
 a rate that is no number	TestUnusableSettingsNameTheirVariable
+a redirect is followed	TestARedirectIsNotFollowed
 a refusal after a lost answer is final	TestA4xxAfterALostAnswerIsAskedAboutBeforeItIsFinal
 a refusal in the records is told as sent	TestAStopWhileAMessageWaits
+a refusal is a broken answer	TestOnlyToolUseAndEndTurnCount
 a refused message is sent again	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
 a refused request goes on	TestTheProvidersOwnSecondHoldsAClockSetForward
 a repeat does not compare the body	TestSetTextsRefusalsAndRepeats
@@ -188,6 +194,7 @@ a result after the lease	TestALeaseWhenTheClockOfTheDatabaseJumps
 a result is written once at most	TestAResultThatCouldNotBeWrittenIsWrittenAgain
 a result keeps the version	TestOnlyAResultInTimeOfTheLatestAttemptIsStored
 a result of an attempt that was taken over	TestALateResultIsNotWritten
+a reversed city is not seen	TestACityOnTheWrongSideIsSeen
 a reversed range allowed	TestNewRejectsBadDateRanges
 a round stays open after its answer	TestARetryKeepsTheRoundsAndCountsNone
 a rule in another order is another rule	TestARuleInAnotherOrderIsARepeat
@@ -205,6 +212,7 @@ a sign with no number after it may be nobody's	TestAltiThatDoesNotStandRightAfte
 a slot during the wait	TestNoBunchAfterAWait
 a spaced lira sign goes on	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
 a spaced percent sign stays before	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
+a spending limit is a busy API	TestStatusGivesItsKind
 a spoken link	TestALinkWrittenAroundIsRefusedInAnOption
 a start does not wait for the commits left at work	TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError
 a stop can be removed	TestAStopCannotBeUndone
@@ -229,6 +237,7 @@ a text over a limit	TestNameChangedAfterPreviewMakesTooLong
 a text that is too long is written on	TestAnAnswerIsStoppedAtTheLongestText
 a third round	TestAThirdQuestionEndsInRewrite
 a tone the marketer did not write	TestAToneTheMarketerDidNotWriteGoesBack
+a tool is not strict	TestRequestCarriesSettingsAndTools
 a total does not ask for its period	TestATotalThatMayShareAPeriodIsAsked
 a transaction has no end of its own	TestAWriteThatArrivesAfterThe503StoresNothing
 a typed secret is stored	TestABadTextIsRefusedAndNeitherStoredNorLogged
@@ -242,9 +251,11 @@ a waiting message looks like a lease of a clock set back	TestAFailedSendOfAStopp
 a waiting message of a clock set back is left	TestACutWhileWritingAResultLeavesAllOrNothing
 a window of less than a second	TestTheProvidersOwnSecondHoldsAClockSetForward
 a window shorter than a second	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+a word from outside goes into the log	TestAStreamThatQuotesUsLeaksNothing
 a word that changes the audience is let through	TestAnUnknownWordIsAsked
 a word that may say who is meant is asked about	TestBriefsThatAreNotRecognized
 a word with a unit is doubtful	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+a wrong key is a busy API	TestStatusGivesItsKind
 a zero byte reaches the database	TestABadTextIsNoRepeat
 after an amount altı may be a number	TestAltiRightAfterAnAmountInLiraIsNeverANumber
 after cart: anyone's cart is enough	TestCountJudgesEveryoneByTheirOwnHistory
@@ -374,14 +385,17 @@ altı is like any word	TestAltiAloneAwayFromAnAmountIsWarnedAbout
 amounts count as a card	TestAmountsAreNoCardAndWideDigitsAreOne
 an API key is stored	TestAKeyOrACardNumberIsNotStored
 an API key or a card number in an answer is stored	TestAKeyOrACardNumberIsNotStored
+an API that is overloaded is broken	TestStatusGivesItsKind
 an SMS although the channel is off	TestGeneratedApprovals
 an SMS for a channel that is off is stored	TestATextForAChannelThatIsOffIsNotStored
 an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an SMS of 161 characters	TestTheDatabaseRefusesASecondOrATooLongMessage
 an SMS without permission	TestGeneratedApprovals
 an amount is warned about for its word	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+an answer at the limit of tokens counts	TestOnlyToolUseAndEndTurnCount
 an answer can be changed	TestQuestionsAndAnswersAreFinal
 an answer comes back without itself	TestAnswersAreStoredAndStartTheNextAttempt
+an answer counts at its stop reason	TestStreamThatEndsEarlyDoesNotCount
 an answer does not start a new attempt	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 an answer is missing	TestAnswersThatDoNotFitAreRefused
 an answer may hold more than an answer	TestAnAnswerThatIsNotUnderstoodIsAskedAgain
@@ -413,6 +427,7 @@ an empty range allowed	TestNewRejectsBadDateRanges
 an empty text	TestATextThatShowsNothingIsRefused
 an empty typed text counts as not sent	TestABadTextIsNoRepeat
 an id may repeat	TestAListThatIsNoTreeIsRejected
+an invented city is not seen	TestDifferencesOfCities
 an old holder frees a place	TestAnOldHolderDoesNotFreeThePlaceOfAnother
 an old holder makes a place late	TestAnOldHolderDoesNotFreeThePlaceOfAnother
 an old production removes the entry of a new one	TestAnEarlierProductionLeavesTheNextOneAlone
@@ -423,6 +438,7 @@ an option of 301 characters	TestAnOptionHasAtMost300Characters
 an option that does not exist	TestAnswersThatDoNotFitAreRefused
 an or group acts as and	TestCountMarksRulesThatSelectEveryone
 an order count is read from the days	TestEveryFieldWithEveryOperator
+an unknown delta is skipped	TestAnUnknownPieceOfABlockDoesNotCount
 an unknown key is dropped	TestAKeyThatDoesNotBelongIsRejected
 an unknown result is final	TestAProviderThatDoesNotListenLeavesTheOutcomeUnknown
 an unknown result is not counted	TestTheProvidersOwnSecondCountsALostAnswer
@@ -435,6 +451,7 @@ another body is the same message	TestEveryRequestIsRecordedOnce
 another boot is judged by the clock since this one	TestMessagesOfAnotherBootDoNotShutTheChannelByTheirSettling
 another content is accepted	TestADroppedRequestIsStoredAndNotAnswered
 another default rate	TestTheRatesAreDrawnAsOftenAsTheySay
+another effort	TestRequestCarriesSettingsAndTools
 another language	TestTheLanguageIsTurkishOrUnstated
 another subject is the same message	TestTheSameKeyWithAnotherContentIsRefused
 another version is approved	TestAnApprovalOfAnOldVersionIsRefused
@@ -549,7 +566,9 @@ gt compares as gte	TestCountCartCountThreshold
 gte compares as gt	TestCountCartCountThreshold
 half a character is shown	TestEveryViewIsABeginningOfTheRealTexts
 half a pair of an emoji is shown	TestEveryViewIsABeginningOfTheRealTexts
+half the input of a call is taken	TestAMalformedStreamDoesNotCount
 hundreds in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
+invented days are not seen	TestDifferencesOfDays
 kampanya müşterileri are everyone	TestANounOfTheMessageMaySayWhichPeople
 late places are not counted	TestTheIntervalIsLongerWhilePlacesAreLate
 left in the cart does not ask whether it was bought	TestNoWrongRuleWithoutAQuestion
@@ -592,6 +611,7 @@ no text at all is a save	TestABadTextIsNoRepeat
 no word is doubtful by itself	TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord
 nobody is approved	TestAnEmptyRecipientListCannotBeApproved
 nobody reachable counts as everyone	TestCountWithNobodyReachable
+not in is read as in	TestDifferencesOfCities
 not in last days is ignored	TestCountLastDaysBoundary
 nothing is settled	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 nothing warns of a typed link	TestPiecesThatAreNotInTheBriefWarn
@@ -678,9 +698,12 @@ the date range value is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChange
 the day of the clock, not of the approval	TestAChangedListIsNotApproved
 the days of the offer become the period	TestWhatOnlyLooksLikeThoseWordings
 the draws of the rates overlap	TestTheRatesAreDrawnAsOftenAsTheySay
+the end of a message counts without a stop reason	TestAMalformedStreamDoesNotCount
 the end of the caller counts as a long answer	TestTheEndOfTheCallerIsNoBadAnswer
+the end of the context is not seen	TestAnAnswerThatWasEndedFromInsideDoesNotCount
 the end of the process counts as that of the campaign	TestTheEndOfTheProcessIsNotTheEndOfTheCampaign
 the ends of a range are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the environment changes the client	TestTheClientIgnoresTheEnvironment
 the first day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the first request is a retry	TestTheTotalsOfEveryChannel
 the first try stays on the screen	TestEveryViewIsABeginningOfTheRealTexts
@@ -753,8 +776,10 @@ the texts are checked against the brief alone	TestWhatATypedAnswerSaysIsAllowedI
 the texts are not checked	TestABadAnswerIsAskedForOnceMoreWithItsProblems
 the texts do not know the answers	TestTheContentCallHoldsTheBriefAndTheAnswers
 the texts have no limit of tokens	TestEveryRequestHasALimitOfTokens
+the thinking is shown as text	TestPiecesArriveInOrderWhileWritten
 the time a message was settled is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
 the time is read before the turn	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+the tokens of the end are not counted	TestOnlyToolUseAndEndTurnCount
 the wait does not grow	TestTheWaitBeforeTheNextQuestionGrows
 the wait is not random	TestTheWaitsAreNotAllTheSame
 the wait is not started again	TestAWaitWhenTheClockOfTheDatabaseJumps

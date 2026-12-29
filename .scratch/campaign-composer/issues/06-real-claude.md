@@ -43,18 +43,19 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, 17:57; the session was handed over in the middle of the ticket): a clean session does B8, the rest of B9, the warnings of B13 on the page, then the review of the app. The eval (B10-B12) follows, in the same session if there is room. After 06 comes 20.
+**Next** (2026-12-29, 18:30; handed over after B1-B9 and B13, before the review): a clean session does the review of the app: whole diff, blind check of B1-B7, the fault lists that have not run, README, `## Test report`. Then it stops before the eval (B10-B12) and shows the time, its context and what to cut (B10 first). After 06 comes 20.
 
-- Done and committed on `ticket/06`: B1-B7, `composer.Differences` (B13, not on the page), the four texts of the 429 (part of B9). `go test -race` of `internal/claude`, `composer`, `httpapi`, `db` and `cmd/api`, the web tests and the browser test passed at their last run. `make test`, `make test-mutation` and `make audit` have not run in this ticket.
-- Time: 93 minutes since 16:24, waiting for the user included; 130% of the estimate is 195 minutes. B10 is cut first, B13 is not cut.
+- Done and committed on `ticket/06`: B1-B9 and B13, with the page. New since the last handover: `llm_calls` (013), `segment_by` and `content_by` (014), `internal/httpapi/record.go`, `failures.go`, `differences.go`, `DifferenceList.vue`.
+- `make test` is NOT green as a whole. Everything but `internal/provider` passed: web 303, all other Go packages, and the browser test (4, run by itself, because `make test` stops before it).
+- `internal/provider`, which this ticket does not touch, failed in 2 of 2 runs of `make test`, once with nothing else running: `TestAMessageWhoseAnswerWasLostCountsForTheLimit` (both) and `TestTheSecondOfTheProcessIsAWholeOne` (one). The tests came too late for the window of a second (3.7 s, 1.9 s, 1.002 s), so the answers of the provider were right. The packages run side by side and that is enough load; alone the package passed, the first test 5 of 5. Not tried: whether `main` has it too, or the longer tests of this ticket add to it. A fix changes the tests, so the user decides.
+- Fault lists run: `internal/claude` 18 of 18 (3 were missed at first, `pins_test.go` closed them), `internal/composer` 71 of 71. NOT run: `internal/httpapi`, `internal/db`, the whole list; `make audit`.
+- Time: 126 minutes since 16:24, waiting for the user included; 130% of the estimate is 195 minutes.
 - No request went to the real API. Before the first paid one the user sees the cost and is asked: $2 for a run, $5 in this ticket, $15 in all. The key is in `.env`: it is never printed, and no test gets it.
-- B8: migration 013, `llm_calls`, `segment_by` and `content_by`; `FinishAttempt`, `FinishContent`, `appRights`. B9: three kinds of `llm.CallError` (`Busy`, `Access`, the rest).
-- B13 on the 226 clear briefs of ticket 04: 1 of 121 dropped cities missed (a typing error, "İstnbul"), 2 needless warnings on right rules; the test logs 4, two are its own ("NOT in" in capitals).
-- Hole, outcome 5, found in the review of B13, tried and closed: "Ankara hariç herkese" with a rule for only Ankara gave no warning (`CityReversed`; 122 of 123 turned rules seen, no warning on a right rule). The words that leave out are a list: hariç, dışında, olmayan, yaşamayan, oturmayan, bulunmayan.
-- The 5 through the real process, counted at a server that answers as the API: 40 briefs at once give 5 requests, 5 campaigns and 35 times 429; without the limit 40 requests.
-- UNTRIED, for the review: is the place free when the 60 s of the work are over; is a text already shown live taken back when the answer fails later; can a logged panic value (`jobs.go`, `content.go`) hold text of a request; two `tool_use` with the same id; does the real API take `Authorization: Bearer <key>`; is a refused "Tekrar dene" in sight in the browser; the SDK tries a 429 of the spending limit three times.
-- Still to do for the closing: `## Matrix`, planted faults in `internal/claude`, `places.go` and `differences.go` with their lines in the mutation list, the blind check of B1-B7, README, `## Test report`.
-- For the README: the limit of 5 is one of the process and bounds the pace, not the total (that is the spending limit in the Anthropic Console); a proxy in the environment (`HTTPS_PROXY`) is used.
+- The list of UNTRIED is worked off. Tried and closed: the places are free after the 60 s (test, 61 s); a text shown live is taken back when the production fails (test); two calls with one id are not run (test); a refused "Tekrar dene" is in sight (browser test). The API takes `Authorization: Bearer <key>`: from its documentation, not tried; the first paid request shows it. A 429 of the spending limit is sent three times by the SDK: counted, 3 requests.
+- Hole in criterion 7, tried and closed: a panic whose value held the brief wrote it into the log. Now only the type of the value is logged, and the words of an error of Go itself.
+- Existing tests got added lines, no expectation changed: the lists of columns and rights in `content_test.go`, `unstored_test.go`, `role_test.go`, `worker_role_test.go`. `made_by_test.go:71` has a space at its end that `gofmt` would cut.
+- For the look at the records: while an answer is cut off, `output_tokens` is what the API had named until then, so the real cost may be higher. A record that fails is only logged. With a slow database a record takes at most 2 s of the attempt.
+- For the README: the limit of 5 is one of the process and bounds the pace, not the total (that is the spending limit in the Anthropic Console); a proxy in the environment (`HTTPS_PROXY`) is used; how to read `llm_calls`; the names of who made a segment and a text; the warnings of B13 and what they do not see.
 
 ## Prototypes
 
@@ -153,12 +154,13 @@ By hand: the example briefs with the real API, the screens.
 
 ## Matrix
 
-The names of the tests are entered with the tests.
-
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
+| A call to Claude | one attempt at a time: `ClaimAttempt`, `ClaimContent` (03, 05) | `TestLoginOfTheProcessAsksClaudeForFiveBriefsAtOnce`: 40 briefs, 5 requests | nothing repeats by itself; "try again" is a new attempt | `TestACallCutByTheEndOfTheProcessIsRecorded` | `TestACampaignGoesOnWithoutTheRecord` | the attempt ends after 70 s (03) | none: the end is a time of the context, not of the clock | `ClaimContent` with the version (05) | `TestThePlacesAreFreeAgainWhenTheTimeIsOver` |
+| `INSERT INTO llm_calls` | none: one call of the client is one row, nothing sends it again | rows of different calls share nothing | logged, the row may be missing or there; nothing depends on it | a killed process loses the row of its open call | at most 2 s, `TestACampaignGoesOnWithoutTheRecord` | as "Cut off" | only `created_at` | none: it is only added | none: it has no limit |
+| `UPDATE campaigns` with `segment_by`, `content_by` | written with the result, which an attempt stores once (03, 05) | as the result | as the result | as the result | as the result | `TestACampaignNamesWhoMadeItsSegmentAndItsTexts` (another model after a restart) | as the result | a failed new text leaves the name, same test | none |
 
-Rows to fill: a call to Claude; `INSERT INTO llm_calls`; `UPDATE campaigns` with the two names; the four doors with the limit of 5.
+Still to fill: the four doors with the limit of 5.
 
 ## Questions
 
