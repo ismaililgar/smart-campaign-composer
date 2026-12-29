@@ -17,6 +17,8 @@ const rows = computed(() =>
         name,
         title: { sms: 'SMS', email: 'E-posta' }[name],
         cells: {
+          // First, so that a narrow screen shows it without scrolling.
+          ...(!props.completed && { speed: `${count(n.per_second)} / sn` }),
           sent: count(n.sent),
           waiting: count(waiting),
           failed: count(n.failed),
@@ -24,7 +26,6 @@ const rows = computed(() =>
           skipped: count(n.skipped),
           cancelled: count(n.cancelled),
           total: count(waiting + n.sent + n.failed + n.uncertain + n.skipped + n.cancelled),
-          ...(!props.completed && { speed: `${count(n.per_second)} / sn` }),
         },
       }
     }),
@@ -38,6 +39,7 @@ const any = (state: 'failed' | 'uncertain') => rows.value.some(({ name }) => pro
       <thead>
         <tr>
           <th scope="col">Kanal</th>
+          <th v-if="!completed" scope="col">Hız</th>
           <th scope="col">Gönderildi</th>
           <th scope="col">Bekliyor</th>
           <th scope="col">Gönderilemedi</th>
@@ -45,7 +47,6 @@ const any = (state: 'failed' | 'uncertain') => rows.value.some(({ name }) => pro
           <th scope="col">İzin yok</th>
           <th scope="col">İptal</th>
           <th scope="col">Toplam</th>
-          <th v-if="!completed" scope="col">Hız</th>
         </tr>
       </thead>
       <tbody>
@@ -77,10 +78,11 @@ const any = (state: 'failed' | 'uncertain') => rows.value.some(({ name }) => pro
 }
 table {
   border-collapse: collapse;
+  font-size: 0.875rem;
 }
 th,
 td {
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 0.4rem;
   text-align: right;
   white-space: nowrap;
 }
