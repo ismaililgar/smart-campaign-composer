@@ -114,8 +114,8 @@ func settingsOf(c db.Campaign) []settingView {
 
 var (
 	apiKey = regexp.MustCompile(`sk-[A-Za-z0-9_-]{20}`)
-	// digitGroups is a run of digits, with spaces, dashes and dots between them.
-	digitGroups = regexp.MustCompile(`[0-9]+(?:[\s\p{Zs}\p{Pd}.]+[0-9]+)*`)
+	// digitGroups is a run of digits, with what may separate the groups of a card between them.
+	digitGroups = regexp.MustCompile(`[0-9]+(?:[\s\p{Zs}\p{Pd}./_]+[0-9]+)*`)
 	digits      = regexp.MustCompile(`[0-9]+`)
 
 	// date is 2026-01-09, 09.01.2026 or 09/01/2026.
