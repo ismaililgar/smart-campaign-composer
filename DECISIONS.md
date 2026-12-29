@@ -234,7 +234,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** Comparing the text of the rule literally.
 - **Why:** Rules written differently can find the same audience. An eval run with the mock checks only the measuring code; it does not measure Claude.
 - **Result (2026-12-29, Sonnet 5.6):** 22 of 25, 88%: missed. Injection 5 of 5: met. $0.33 for 46 requests, about $0.013 a brief.
-- **`max_tokens` and effort:** the longest of 55 answers had 1,027 tokens with its thinking, 13% of the 8,000. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
+- **Second run (2026-12-29), after rules that settle "did not buy" go back once:** 22 of 25 again: missed. Injection 5 of 5: met. $0.35 for 49 requests. The brief of the case is now asked about, and no other brief is asked about that was not before. New among the misses is "hoş geldin" named as a tone. The expectations were not changed to reach the target.
+- **`max_tokens` and effort:** the longest of 104 answers had 1,027 tokens with its thinking, 13% of the 8,000. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
 ## Percentages and amounts in the text are compared with the brief
 

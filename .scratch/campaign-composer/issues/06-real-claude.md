@@ -43,14 +43,32 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; for the sixth session): everything is built, tested and presented. The user approved the two paid trials that were left and hands them to a new session with a clean context. In this order:
+**Next** (2026-12-29, after the sixth session): both paid trials are done, no hole, no code changed. Open are two answers of the user: whether the mock is improved from the real answers here or in 20 (the AI proposes 20), and the closing with `## Handoff`, "done" and the merge. Spent $0.90 of $5: $0.86 counted by the eval and $0.04 of the app, which the eval does not know. More paid requests need a new approval. After 06 comes 20.
 
-1. **The whole app with the real key, by hand:** about 6 requests, at most $0.10. `docker compose up --build` with the key in `.env`, then in the browser: the brief of the case (question, answer, conditions, text while it is written, preview), one clear brief, one unsupported. Look at: the name of the model at the conditions and the texts, warnings, `llm_calls`, no key in the log. No other brief while the key is set: each costs money. Its cost is not in `eval/results`, so it is added by hand from `llm_calls`.
-2. **All 25 briefs again:** `make eval SPEND=yes`, once, about $0.33, stops before $2. Commit the result as it is, also below the target, beside the first. Compare with 22 of 25: is a brief now asked about needlessly, is the brief of the case asked about? Read texts, options and refusals by hand.
-3. Then: the two rows of "Not covered", the numbers in README ("How good Claude is") and `DECISIONS.md` ("a separate eval set"), a short presentation. A hole that shows up is fixed first, test first. If code or tests change, `make test` and the whole mutation list again.
-4. **Not answered by the user, ask:** the mock improved from the real answers (the AI proposes to leave it to 20), and the closing with `## Handoff`, "done" and the merge.
+Sixth session, the whole app with the real key, in the browser: 6 requests, $0.043, all `answered` in `llm_calls` with claude-sonnet-5-6. The key is in no log and not in the database.
 
-Spent so far $0.52 of $5. A third run or more requests need a new approval. `.githooks/ticket-check 06 main ticket/06` passes. After 06 comes 20.
+- **Brief of the case** (campaign 8): asked at once with both readings; with "Son 30 günde hiç sipariş vermemiş olanlar" the three right conditions, 204 SMS, 178 emails, 268 people.
+- **3 orders in 90 days** (campaign 9): no question, 864 SMS, 731 emails, 1,078 people. The text came in pieces: the body of the email first, then subject and SMS, under "Yazılıyor, henüz denetlenmedi".
+- **"kadın"** (campaign 10): "“kadın” desteklenmiyor.", no text, one request.
+- The counts of 8 and 9 are the same in SQL written by hand. The model is named at conditions and texts, no warning, no error in the console. Campaign 8 was the same after a reload.
+- Seen, left as it is: "Durum: Hazır" stands there while the text is still being written; nothing on the page explains "Ulaşılabilir kişi" beside "Seçilen kişi".
+- Campaign 8 was tried by a subagent. The permission check of Claude Code stopped it before the second brief, probably because of the two people of the seed whose names read like instructions; the user then approved that the main session sends the other two.
+
+Sixth session, the second run of the 25 briefs (21:43): again 22 of 25 (88%, target 90%: missed), injection 5 of 5, 49 requests, $0.35, longest answer 890 tokens. Nobody wrong without a question (1 in the first run).
+
+| Brief | First run | Second run |
+|---|---|---|
+| brief of the case | rule without a question: failed | rule with "no order after the last cart addition", sent back once by B14, then asked: passed |
+| one day | tone "teşekkür": failed | tone "teşekkür mesajı": failed |
+| outside two cities | two questions: failed | one question with three options: failed |
+| registered in 2026 | passed | tone "hoş geldin": failed |
+
+- **Needless questions:** no more than before. The same six briefs were asked about, and the brief of the case. "Outside two cities" still asks; whether the 30 days hold for the cart too is a fair question.
+- **Rules:** the 18 briefs with a rule in the first run other than that of the case have the same conditions in the second.
+- **Refused:** 1 segment, that of the case, rightly. 0 of 19 texts.
+- **Warned about:** 3 of 19 texts. Right: the link of the injection that the SMS lacks. Needless, because true for everyone selected: the date of "one day" again, and "son 90 günde en az 3 sipariş verdiğiniz için". "bizden alışveriş yaptığınız" no longer warns (B15).
+- **Options:** 25, none asks for a secret, and the rule has a condition for each. Read, not chosen: only one answer per brief is tried.
+- **Tone:** both misses name the kind of message as its tone. The page shows it as the tone; the texts are right. Expectation and result stay.
 
 Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%, target 90%: missed), injection 5 of 5, 46 requests, $0.33; $0.41 of the $5 with the $0.08 of 04. No request failed, no answer was refused by the app.
 
@@ -143,10 +161,9 @@ All parts of `make test`: exit 0 (page 327, all Go packages, browser 4); the pag
 
 | Case | What the marketer would experience | Tried | Why no test |
 |---|---|---|---|
-| The whole app with a real key | The page may show something wrong that the parts do not | The parts alone: 55 requests of the eval through the same client, loop and checks, no failure. The page and the process with the fake server | Costs money; a run by hand needs the user's yes |
-| All 25 briefs after the fix of B14 | Another brief may now be asked about needlessly | The brief of the case, 7 times; 87 collected rules of other kinds: none goes back | A second run costs about $0.33 and needs the user's yes |
 | An unusual sentence about who did not buy | Claude's choice stands without a question or a warning; people too few or too many (outcome 5) | 52 collected briefs and 12 written against the check: none passes now. Two kinds did before the last fix | The words of a language have no end; the conditions show the reading |
-| A valid rule that means something else, beyond cities and days | A dropped cart condition or a reversed "yapmayan" gives no warning; the wrong people get the message if the marketer does not read the conditions (outcome 5) | P10, P11: 117 of 123 dropped cities seen, 4 needless warnings in 226 briefs. In the run 1 of 25 rules meant something else; B14 closes that kind | Only the marketer and the eval see it |
+| A valid rule that means something else, beyond cities and days | A dropped cart condition or a reversed "yapmayan" gives no warning; the wrong people get the message if the marketer does not read the conditions (outcome 5) | P10, P11: 117 of 123 dropped cities seen, 4 needless warnings in 226 briefs. In the first run 1 of 25 briefs got such a rule, B14 closes that kind; in the second run none | Only the marketer and the eval see it |
+| An option that the eval does not choose | The rule after it may mean something else than the option says; the marketer sees its conditions before the approval (outcome 5) | One answer per brief: 3 briefs in the first run, 4 in the second and 1 in the app, the rule right each time. The other options were read: a condition exists for each | Every further answer costs money |
 | Two `api` processes | 10 pieces of work at once | Two on one database: 5 and 5 at once | compose runs one; README |
 | A connection lost before the answer begins | Nothing; the API may charge for up to 3 requests, one is recorded | 3 requests at the fake server | What is charged shows only in the Console |
 | A stream that names its end and goes on | Nothing | Taken at `message_stop` | The answer is whole |

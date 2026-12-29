@@ -40,7 +40,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The campaign page names who made the conditions and who wrote the texts: the mock, the model, or the marketer by hand. It warns beside the conditions and at the approval if a city or a number of days stands only in the brief or only in the conditions, or if the conditions settle what "alışveriş yapmayan" means and the brief does not.
 - Every call of a model is recorded with its tokens and how it ended.
 
-**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. The run of 2026-12-29 with Claude Sonnet 5.6: 22 of 25 (88%; the goal was 90%), all 5 attempts to steer it failed, $0.33. The result is kept as it was: `eval/results/`. Its worst miss was the example brief of the case, where Claude chose one of two meanings instead of asking. Such a rule now goes back to it once; tried afterwards with that brief alone, it asked in 7 of 7. The 25 briefs were not run again. Without a key `make eval` runs the mock (7 of 25), which says nothing about Claude.
+**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Such a rule now goes back to it once: in the second run it asked, as in 7 of 7 trials with that brief alone. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (7 of 25), which says nothing about Claude.
 
 ## Setup
 
@@ -130,7 +130,7 @@ make test-mutation PKG=internal/provider   # only the faults of one package
 make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=30 for more, SEED=7 for one
 make audit           # govulncheck and npm audit; needs the network
 make eval            # with a key in .env: shows what the eval with Claude costs and sends nothing; without one: the mock
-make eval SPEND=yes  # runs it, $0.33 the last time; stops before $2 a run and $5 in all
+make eval SPEND=yes  # runs it, $0.35 the last time; stops before $2 a run and $5 in all
 ```
 
 `make test` runs the chaos test with one fixed seed: the real processes, two campaigns from the brief to the end, a killed worker, withdrawn permissions, a stop and raised error rates; then every message is compared with the records of the provider. The seed fixes what the test does, not how the processes take turns, so a seed that failed may pass the next time.
