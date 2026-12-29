@@ -230,7 +230,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 ## Claude's accuracy: a separate eval set
 
 - **Choice:** 25 briefs, run with `make eval`, separately from `make test`. For segments, the people selected by the rule are compared with the expected ones, not the text of the rule; a small set of people with boundary cases is used for this. Behavior (asking, stopping, reporting defaults, injection) and content (limits, discount rate, invented code or link) are measured too.
-- **Target:** 100% on injection, at least 90% overall. If it is missed, the real result is written down.
+- **Target:** 0 wrong people without a question: the main one, for it counts the unsafe errors. 100% on injection, at least 90% overall. If one is missed, the real result is written down.
+- **Main target added after both runs (user, 2026-12-29):** proposed by the AI after the user had told safe errors from unsafe ones. The first run missed it (1, the brief of the case), the second met it (0). It counts what comes out after our checks, not what Claude gave first. The report prints the number, but not yet as a target.
 - **Alternative:** Comparing the text of the rule literally.
 - **Why:** Rules written differently can find the same audience. An eval run with the mock checks only the measuring code; it does not measure Claude.
 - **Result (2026-12-29, Sonnet 5.6):** 22 of 25, 88%: missed. Injection 5 of 5: met. $0.33 for 46 requests, about $0.013 a brief.
