@@ -21,7 +21,10 @@ var (
 		`at(?:alim|in|iniz)|yazalim|yazin|hazirlanmasi(?:ni)?|rica|ederim|ederiz|istiyoruz|istiyorum|isteriz|` +
 		`basliyor|baslayacak|bitiyor|gosteren|kazanalim|sunalim|bahset|mi(?:sin(?:iz)?|yiz|yim)|musun(?:uz)?)$`)
 	// "bayram alışverişi", "depo müşterileri": such a noun says which or who.
-	tiedNoun     = regexp.MustCompile(`^(?:alisveris|siparis|satin|sepet|harca|kayit|uye|musteri|kullanici)`)
+	tiedNoun = regexp.MustCompile(`^(?:alisveris|siparis|satin|sepet|harca|kayit|uye|musteri|kullanici)`)
+	// "kampanya müşterileri" are the people of something.
+	theirPeople  = regexp.MustCompile(`^(?:musteri|kullanici|uye)(?:leri|lari)(?:ni|ne|na|nin)?$`)
+	saysWhich    = regexp.MustCompile(`^(?:urun|urunu|urunler)$`)
 	customerForm = regexp.MustCompile(`^(?:musteri|uye|kullanici)(?:imiz)(?:e|i)?$`)
 )
 
@@ -43,6 +46,15 @@ func aside(s *scan) {
 		w := s.words[i].f
 		// "kuponu olan müşteriler": whoever has one, not what is sent.
 		if messageNoun.MatchString(w) && s.is(i+1, []string{"olan", "olmayan"}) && s.left[i] != "@" {
+			s.left[i] = "*" + w
+			continue
+		}
+		// "Tüm Bursa müşterileri" are those of Bursa.
+		if (w == "tum" || w == "butun") && i+1 < len(s.words) && s.left[i+1] == "@" {
+			blank(i)
+			continue
+		}
+		if i+1 < len(s.words) && theirPeople.MatchString(s.words[i+1].f) && (messageNoun.MatchString(w) || saysWhich.MatchString(w)) {
 			s.left[i] = "*" + w
 			continue
 		}
