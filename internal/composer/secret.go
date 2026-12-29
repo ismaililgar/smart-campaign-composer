@@ -14,12 +14,12 @@ import (
 // spaces. An ending may follow, except for "pin": Pınarbaşı is a place.
 // "anahtarlık", a key ring, is no secret.
 var secretWords = regexp.MustCompile(`(?:^| )(?:sifre|parola|password|token|secret|gizli|iban|cvv|cvc|` +
-	`anahtar(?:$| |[^l ]|l[^i ])|pin(?:$| )|api ?key|sk ant(?:$| )|tc kimli|giris bilgi|dogrulama kod|` +
-	`(?:kimli[kg]|kart)[a-z]* (?:no(?:$| )|numara))`)
+	`anahtar(?:$| |[^l ]|l[^i ])|pin(?:$| )|api ?key|sk ant(?:$| )|tc kimli|giris bilgi|kart[a-z]* bilgi|` +
+	`(?:dogrulama|onay|guvenlik|gelen) kod|(?:kimli[kg]|kart)[a-z]* (?:no(?:$| )|numara))`)
 
 // spacedSecrets are looked for anywhere within letters that were written apart.
 var spacedSecrets = regexp.MustCompile(`sifre|parola|password|token|secret|gizli|iban|cvv|cvc|anahtar|apikey|pin|skant|` +
-	`tckimlik|girisbilgi|dogrulamakod|(?:kimlik|kart)(?:no|numara)`)
+	`tckimlik|girisbilgi|kartbilgi|(?:dogrulama|onay|guvenlik|gelen)kod|(?:kimlik|kart)(?:no|numara)`)
 
 var plain = strings.NewReplacer("ç", "c", "ğ", "g", "ı", "i", "ö", "o", "ş", "s", "ü", "u", "â", "a", "î", "i", "û", "u")
 

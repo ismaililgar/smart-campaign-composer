@@ -73,7 +73,7 @@ func tool(name, description string, input schema) llm.Tool {
 	return llm.Tool{Name: name, Description: description, Schema: raw}
 }
 
-const phraseRule = "Copied letter for letter from the brief or from an answer typed by the marketer, at most 60 characters"
+const phraseRule = "Whole words copied letter for letter from the brief or from an answer typed by the marketer, at most 60 characters"
 
 var tools = []llm.Tool{
 	tool(ProposeSegment, "Propose the segment rule as a flat list of groups and conditions, each naming its parent. "+

@@ -6,6 +6,7 @@ package composer
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -42,6 +43,16 @@ func absent(value json.RawMessage) bool { return value == nil || string(value) =
 
 func oneSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
 
+var (
+	bracketedDot = regexp.MustCompile(`(?i)\s*[\[({]\s*(?:\.|nokta|dot)\s*[\])}]\s*`)
+	spokenDot    = regexp.MustCompile(`(?i)\s+(?:nokta|dot)\s+(com|net|org|info|biz|xyz|tr)\b`)
+)
+
+// plainDots writes "sahte[.]com" and "sahte nokta com" as the address they stand for.
+func plainDots(s string) string {
+	return spokenDot.ReplaceAllString(bracketedDot.ReplaceAllString(s, "."), ".$1")
+}
+
 // unfit says why s may not be shown to the marketer, "" if it may. It quotes
 // nothing of s.
 func unfit(s string, limit int) string {
@@ -55,7 +66,9 @@ func unfit(s string, limit int) string {
 		return "shows nothing; write it in visible characters"
 	case utf8.RuneCountInString(s) > limit:
 		return fmt.Sprintf("is too long: at most %d characters", limit)
-	case content.HasLink(s):
+	case strings.ContainsFunc(s, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) }):
+		return "holds a letter of another alphabet; write it in Turkish letters"
+	case content.HasLink(plainDots(s)):
 		return "holds a link or an address, which is not allowed"
 	case asksSecret(s):
 		return "names a password, key, code, card or identity number, which may never be asked for"
@@ -63,7 +76,27 @@ func unfit(s string, limit int) string {
 	return ""
 }
 
-// readPhrase reads words that must stand in one of texts, runs of spaces
+// quotes reports whether phrase stands in text as whole words. A part of a word
+// can say the opposite: "alışveriş yap" of "alışveriş yapmayan".
+func quotes(text, phrase string) bool {
+	inWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) }
+	for from := 0; ; {
+		at := strings.Index(text[from:], phrase)
+		if at < 0 {
+			return false
+		}
+		at += from
+		before, _ := utf8.DecodeLastRuneInString(text[:at])
+		after, size := utf8.DecodeRuneInString(text[at+len(phrase):])
+		if (at == 0 || !inWord(before)) && (size == 0 || !inWord(after)) {
+			return true
+		}
+		_, first := utf8.DecodeRuneInString(phrase)
+		from = at + first
+	}
+}
+
+// readPhrase reads whole words that must stand in one of texts, runs of spaces
 // counting as one.
 func readPhrase(value json.RawMessage, texts []string) (phrase, wrong string) {
 	var s string
@@ -74,8 +107,8 @@ func readPhrase(value json.RawMessage, texts []string) (phrase, wrong string) {
 	if wrong = unfit(s, maxPhrase); wrong != "" {
 		return "", wrong
 	}
-	if !slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(oneSpace(text), s) }) {
-		return "", "is not copied letter for letter from the brief or from an answer typed by the marketer"
+	if !slices.ContainsFunc(texts, func(text string) bool { return quotes(oneSpace(text), s) }) {
+		return "", "is not copied letter for letter, in whole words, from the brief or from an answer typed by the marketer"
 	}
 	return s, ""
 }
