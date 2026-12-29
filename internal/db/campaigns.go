@@ -75,7 +75,8 @@ const (
 // ByChannel is where the messages of a campaign stand on each channel.
 type ByChannel struct{ SMS, Email ChannelProgress }
 
-// ChannelProgress counts the messages of one channel by their state.
+// ChannelProgress counts the messages of one channel by their state. An open
+// message of which an earlier request may have arrived is uncertain, not sending.
 type ChannelProgress struct {
 	Queued, Sending, Sent, Failed, Skipped, Uncertain, Cancelled int
 
@@ -88,8 +89,7 @@ type Progress struct {
 	Completed                                         bool // every message is final
 	Cancelled                                         int
 	Stopped                                           bool
-	// UncertainOpen is how many of the uncertain ones are still being tried.
-	UncertainOpen int
+	UncertainOpen                                     int // of Uncertain, those still being tried
 }
 
 // Outcome is what an attempt ends with.
@@ -198,6 +198,15 @@ func (s *Store) CampaignOfKey(ctx context.Context, brief, key string) (Campaign,
 // speedWindow is the time the speed of a channel is the mean of.
 const speedWindow = 5 * time.Second
 
+// shownState is the state a message m is counted in. An open one is uncertain
+// until a definite answer once an earlier request of it may have arrived: one
+// without an answer, or without an outcome although a later attempt exists or
+// its lease has ended. The stored state stays "sending".
+const shownState = `CASE WHEN m.state = 'sending' AND EXISTS (SELECT FROM attempts a
+	WHERE a.message_id = m.id AND (a.outcome IN ('unknown', 'unavailable') OR a.outcome IS NULL
+		AND (a.number < m.attempt OR m.next_at <= (SELECT steady_now()))))
+	THEN 'uncertain' ELSE m.state END`
+
 // numbersOf counts the messages of a channel for progressOfCampaign, in the order
 // ChannelProgress.fields has. The last one is how many were accepted within
 // speedWindow, $2.
@@ -207,7 +216,7 @@ func numbersOf(channel string) string {
 	}
 	var sql string
 	for _, state := range []string{"queued", "sending", "sent", "failed", "skipped", "uncertain", "cancelled"} {
-		sql += counted("m.state = '" + state + "'")
+		sql += counted("m.shown = '" + state + "'")
 	}
 	return sql + counted(`m.state = 'sent' AND EXISTS (SELECT FROM attempts a
 		WHERE a.message_id = m.id AND a.number = m.attempt
@@ -218,12 +227,16 @@ func (p *ChannelProgress) fields(accepted *int) []any {
 	return []any{&p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain, &p.Cancelled, accepted}
 }
 
-// progressOfCampaign counts the messages of the campaign it is joined to. In the
-// statement that reads the campaign it shares that snapshot: the numbers add up
-// to those of the receipt, and none is told as final before it is.
+// progressOfCampaign counts the messages of the campaign it is joined to, each
+// in one state. In the statement that reads the campaign it shares that snapshot:
+// the numbers add up to those of the receipt, and none is told as final before it
+// is.
 var progressOfCampaign = `LATERAL (SELECT ` + numbersOf("sms") + numbersOf("email") + `
-		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id)
-	FROM messages m WHERE m.campaign_id = campaigns.id) AS progress`
+		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id),
+		count(*) FILTER (WHERE m.state = 'sending' AND m.shown = 'uncertain')
+	FROM (SELECT m.id, m.channel, m.attempt, m.state, ` + shownState + ` AS shown
+		FROM messages m WHERE m.campaign_id = campaigns.id
+		OFFSET 0) m) AS progress` // OFFSET 0: shown is worked out once for a message
 
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the
 // campaign without a rule.
@@ -232,16 +245,18 @@ func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	var by ByChannel
 	var smsAccepted, emailAccepted int
 	var stopped bool
+	var uncertainOpen int
 	more := append([]any{&rule}, by.SMS.fields(&smsAccepted)...)
-	more = append(append(more, by.Email.fields(&emailAccepted)...), &stopped)
+	more = append(append(more, by.Email.fields(&emailAccepted)...), &stopped, &uncertainOpen)
 	c, err := scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+`, rule, progress.*
 		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id, speedWindow), more...)
 	if c.Receipt != nil {
 		by.SMS.PerSecond = float64(smsAccepted) / speedWindow.Seconds()
 		by.Email.PerSecond = float64(emailAccepted) / speedWindow.Seconds()
 		p := by.total(stopped)
+		p.UncertainOpen = uncertainOpen
 		// An approval has at least one message.
-		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending == 0
+		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending+p.UncertainOpen == 0
 		c.Progress, c.ByChannel = &p, &by
 		c.SendState = sendState(!p.Completed, stopped, p.Cancelled > 0)
 	}
