@@ -10,10 +10,16 @@ const emit = defineEmits<{ answer: [round: number, answers: Answer[]] }>()
 const chosen = ref<(number | 'typed' | undefined)[]>([])
 const typed = ref<string[]>([])
 
+// Characters as the server counts them; length counts an emoji twice.
+const maxTyped = 500
+const lengthOf = (i: number) => Array.from(typed.value[i] ?? '').length
+
 const visible = /[^\s\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u
 const complete = computed(() =>
   props.questions.items.every((_, i) =>
-    chosen.value[i] === 'typed' ? visible.test(typed.value[i] ?? '') : chosen.value[i] !== undefined,
+    chosen.value[i] === 'typed'
+      ? visible.test(typed.value[i] ?? '') && lengthOf(i) <= maxTyped
+      : chosen.value[i] !== undefined,
   ),
 )
 
@@ -47,10 +53,14 @@ function submit() {
         v-model="typed[i]"
         data-test="typed"
         aria-label="Başka bir cevap"
-        maxlength="500"
         rows="2"
         @input="chosen[i] = 'typed'"
       ></textarea>
+      <p v-if="typed[i]" data-test="count">
+        {{ lengthOf(i) }} / {{ maxTyped }} karakter<template v-if="lengthOf(i) > maxTyped"
+          >. {{ lengthOf(i) - maxTyped }} karakter silin.</template
+        >
+      </p>
     </fieldset>
     <button type="submit" data-test="answer" :disabled="sending || !complete">Cevapla</button>
   </form>
