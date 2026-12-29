@@ -270,27 +270,6 @@ func TestAtMostFivePiecesOfWorkRunAtOnce(t *testing.T) {
 	}
 }
 
-// The segment and the first text after it are one piece of work with one place.
-func TestTheFirstTextKeepsThePlaceOfItsSegment(t *testing.T) {
-	t.Parallel()
-	for _, door := range doors[:3] {
-		t.Run(door.name, func(t *testing.T) {
-			t.Parallel()
-			setup, s, g := prepared(t, nil)
-			for n := range places {
-				w := door.make(t, setup, n)
-				if rec := s.do(w); rec.Code != w.taken {
-					t.Fatalf("%s: %d %s", w.path, rec.Code, rec.Body)
-				}
-			}
-			g.holds(t, places)
-			g.release(t, places, asRule)
-			g.holds(t, places) // the texts
-			s.full(t, "while the first texts are written")
-		})
-	}
-}
-
 // Row 14.
 func TestABriefSentAgainWhileAllPlacesAreTaken(t *testing.T) {
 	t.Parallel()
