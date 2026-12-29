@@ -154,7 +154,7 @@ Change 21 was tried on 2026-12-30 with change 15 in a copy of the prototype. Lat
 |---|---|---|---|---|
 | Header not passed, seeds 1-5 | 670 | 0 | 9 | - |
 | Header passed, seeds 1-5 | 665 | 103 | 10 | 459 |
-| Header passed, a repeat waits 2 s at least, seeds 1-3 | 414 | 332 | 25 | 5 |
+| Header passed, a repeat waits 2 s at least, seeds 1-3 | 414 | 332 | 24 | 5 |
 | The same with the new event, seed 1 | 121 | 97 | 2 | 2 |
 | The same without the header, seed 1 | 100 | 0: **the test fails** | 2 | - |
 
