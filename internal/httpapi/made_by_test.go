@@ -68,7 +68,7 @@ func TestACampaignNamesWhoMadeItsSegmentAndItsTexts(t *testing.T) {
 	version := real.content(t, id, "ready").Version
 	real.madeBy(t, "a new text", id, "mock", "claude-test", false)
 
-	real.send(t, "PUT", fmt.Sprintf("/api/campaigns/%d/texts", id), 
+	real.send(t, "PUT", fmt.Sprintf("/api/campaigns/%d/texts", id),
 		fmt.Sprintf(`{"version":%d,"sms":"elle","subject":"elle","body":"elle"}`, version), 200, nil)
 	real.madeBy(t, "a text typed over it", id, "mock", "claude-test", true)
 
