@@ -23,6 +23,7 @@ type readyView struct {
 	Version  int           `json:"version"`
 	Channels channelsView  `json:"channels"`
 	Content  contentView   `json:"content"`
+	Settings []settingView `json:"settings"`
 	Approved *receiptView  `json:"approved,omitempty"`
 	Progress *progressView `json:"progress,omitempty"`
 }
@@ -68,7 +69,7 @@ func fullView(c db.Campaign) campaignView {
 		return v
 	}
 	v.readyView = &readyView{
-		Version: c.Version, Channels: channelsView(c.Channels),
+		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
 			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{},

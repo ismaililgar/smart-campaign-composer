@@ -86,6 +86,7 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 		outcome = db.Outcome{State: db.Failed}
 	case result.Kind == composer.Rule:
 		outcome.State = db.Ready
+		outcome.Channels, outcome.Turkish, outcome.Tone = result.Channels, result.Turkish, result.Tone
 	case result.Kind == composer.Question:
 		outcome.Message, outcome.Questions = "", asked(result.Questions)
 	}

@@ -35,6 +35,12 @@ type answeredView struct {
 	Typed    bool   `json:"typed"`
 }
 
+type settingView struct {
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Default bool   `json:"default"`
+}
+
 // openRound is the questions that wait for an answer, or nil.
 func openRound(c db.Campaign) *questionsView {
 	if c.State != db.Question || len(c.Rounds) == 0 {
@@ -83,6 +89,27 @@ func asked(questions []composer.Asked) []db.Asked {
 		stored = append(stored, db.Asked{Text: q.Text(), Options: q.Options})
 	}
 	return stored
+}
+
+// settingsOf says which channels, tone and language the texts get, and which of
+// them are defaults.
+func settingsOf(c db.Campaign) []settingView {
+	channels := "SMS ve e-posta"
+	switch {
+	case !c.Channels.Email:
+		channels = "SMS"
+	case !c.Channels.SMS:
+		channels = "E-posta"
+	}
+	tone := "nötr ve kısa"
+	if c.Stated.Tone != "" {
+		tone = "“" + c.Stated.Tone + "”"
+	}
+	return []settingView{
+		{Name: "Kanal", Value: channels, Default: !c.Stated.Channels && c.Channels.SMS && c.Channels.Email},
+		{Name: "Ton", Value: tone, Default: c.Stated.Tone == ""},
+		{Name: "Dil", Value: "Türkçe", Default: !c.Stated.Turkish},
+	}
 }
 
 var (
