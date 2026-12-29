@@ -12,20 +12,40 @@ import (
 	"campaign-composer/internal/content"
 )
 
-// maxShown is how much of an answer is read for showing, far above what texts
-// that may be stored need.
-const maxShown = 64 << 10 // bytes
+// maxAnswer ends an answer whose texts are short but that goes on beside them. The
+// three longest texts that may be stored need up to 48 KB.
+const maxAnswer = 64 << 10 // bytes
 
-// shown returns a function that takes the pieces of one answer and calls show
-// with the texts as far as they are written.
-func shown(show func(content.Texts), on content.Channels) func(string) {
-	var answer []byte
-	return func(piece string) {
-		if len(answer) > maxShown {
-			return
-		}
-		answer = append(answer, piece...)
-		show(partialTexts(answer, on))
+// reader reads the pieces of one answer.
+type reader struct {
+	on   content.Channels
+	show func(content.Texts) // nil if nobody looks
+	stop func()              // ends the call
+
+	answer  []byte
+	problem *content.Problem // why the answer was stopped
+}
+
+// piece shows the texts as far as they are written. It stops the answer once it
+// can no longer be stored, so that nothing more is written, paid for and sent.
+func (r *reader) piece(piece string) {
+	if r.problem != nil {
+		return
+	}
+	r.answer = append(r.answer, piece...)
+	texts := partialTexts(r.answer, r.on)
+	switch field := content.TooLong(texts); {
+	case field != "":
+		r.problem = &content.Problem{Field: field, Code: "size"}
+	case len(r.answer) > maxAnswer:
+		r.problem = &content.Problem{Code: "size"}
+	}
+	if r.problem != nil {
+		r.stop()
+		return
+	}
+	if r.show != nil {
+		r.show(texts)
 	}
 }
 

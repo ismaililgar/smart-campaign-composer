@@ -68,7 +68,7 @@ func Compose(ctx context.Context, client llm.Client, brief string, today calenda
 	messages := []llm.Message{{Text: string(first)}}
 	for range maxSteps {
 		response, err := client.Respond(ctx, llm.Request{
-			System: system, Tools: slices.Clone(tools), Messages: slices.Clone(messages),
+			System: system, Tools: slices.Clone(tools), Messages: slices.Clone(messages), MaxTokens: maxTokens,
 		})
 		if err == nil {
 			err = ctx.Err() // an answer after the time limit is not taken
