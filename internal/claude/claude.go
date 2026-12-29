@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -39,6 +40,10 @@ func New(c Config) *Client {
 		option.WithoutEnvironmentDefaults(),
 		// A key read from a file often ends with a line break, which no header takes.
 		option.WithAPIKey(strings.TrimSpace(c.Key)),
+		// A redirect would carry the brief to another host and take its answer.
+		option.WithHTTPClient(&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}}),
 	}
 	if c.BaseURL != "" {
 		opts = append(opts, option.WithBaseURL(c.BaseURL))
@@ -93,7 +98,7 @@ func (c *Client) Respond(ctx context.Context, r llm.Request) (llm.Response, erro
 		e.Kind, reason = classify(stream.Err(), a.started)
 	}
 	if requestID != "" {
-		reason = append(reason, "request "+outside(requestID))
+		reason = append(reason, "request "+outside(requestID, requestIDs))
 	}
 	e.Reason = strings.Join(reason, ", ")
 	return llm.Response{}, e
@@ -150,7 +155,7 @@ func classify(err error, started bool) (llm.ErrorKind, []string) {
 		status := apiError.StatusCode
 		reason := []string{"status " + strconv.Itoa(status)}
 		if t := string(apiError.Type()); t != "" {
-			reason = append(reason, "type "+outside(t))
+			reason = append(reason, "type "+outside(t, names))
 		}
 		switch {
 		case status == 200: // an error event in the stream
@@ -179,11 +184,15 @@ func classify(err error, started bool) (llm.ErrorKind, []string) {
 	return llm.Broken, []string{"the stream ended before the answer"}
 }
 
-// outside is a word that came from outside, as far as it may go into a log. A
-// long one is left out whole, as it could be a key.
-func outside(s string) string {
-	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
-	if len(s) > 64 || strings.Trim(s, allowed) != "" {
+// The forms of what the API names. A key fits neither.
+var (
+	names      = regexp.MustCompile(`^[a-z_]{1,64}$`)
+	requestIDs = regexp.MustCompile(`^req_[A-Za-z0-9]{1,60}$`)
+)
+
+// outside is a word that came from outside, as far as it may go into a log.
+func outside(s string, form *regexp.Regexp) string {
+	if !form.MatchString(s) {
 		return "unreadable"
 	}
 	return s

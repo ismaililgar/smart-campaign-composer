@@ -137,7 +137,7 @@ func (a *answer) take(data string) *failure {
 		case "refusal":
 			return &failure{llm.Refused, "stop reason refusal"}
 		default:
-			return broken("stop reason " + outside(reason))
+			return broken("stop reason " + outside(reason, names))
 		}
 	case "message_stop":
 		if !a.stopped {
