@@ -51,7 +51,9 @@ const maxSteps = 5
 var ErrNoRule = errors.New("no valid rule within the steps of the loop")
 
 // Compose asks client for the segment of brief, written on the day today. The
-// first rule that segment accepts is final: the client is not called again.
+// first rule that segment accepts is final, except for one that takes a reading
+// nobody was asked about: it goes back once, before the marketer has answered
+// anything. If nothing better comes, it is the result, and Differences says so.
 // answers are those the marketer has given about this brief, in order.
 func Compose(ctx context.Context, client llm.Client, brief string, today calendar.Date, answers ...Answer) (Result, error) {
 	// The brief goes in as one string of a JSON object, apart from the instructions.
@@ -66,6 +68,7 @@ func Compose(ctx context.Context, client llm.Client, brief string, today calenda
 		return Result{}, fmt.Errorf("brief: %w", err)
 	}
 	messages := []llm.Message{{Text: string(first)}}
+	var open *Result // the rule that went back
 	for range maxSteps {
 		response, err := client.Respond(ctx, llm.Request{
 			System: system, Tools: slices.Clone(tools), Messages: slices.Clone(messages), MaxTokens: maxTokens,
@@ -84,12 +87,18 @@ func Compose(ctx context.Context, client llm.Client, brief string, today calenda
 		case 1:
 			result, wrong := run(response.Calls[0], written(brief, answers))
 			if wrong == "" {
-				return result, nil
+				if open != nil || len(answers) > 0 || len(readings(brief, result.Rule)) == 0 {
+					return result, nil
+				}
+				open, wrong = &result, askReading
 			}
 			messages = append(messages, refuse(response.Calls, wrong))
 		default:
 			messages = append(messages, refuse(response.Calls, "Call exactly one tool; none of these was run."))
 		}
+	}
+	if open != nil {
+		return *open, nil
 	}
 	return Result{}, ErrNoRule
 }

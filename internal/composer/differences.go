@@ -74,7 +74,7 @@ func Differences(brief string, rule segment.Rule, answers ...Answer) []Differenc
 			all = append(all, Difference{DaysNotInBrief, strconv.Itoa(n)})
 		}
 	}
-	return all
+	return append(all, readings(known, rule)...)
 }
 
 // side says whether a province is wanted, left out, or both in different places.
