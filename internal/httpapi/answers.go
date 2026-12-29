@@ -211,7 +211,7 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Bu sorular başka cevaplarla yanıtlanmış.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Cevaplar kaydedilemedi.")
+		writeError(w, http.StatusInternalServerError, "Cevapların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.")
 	case !started:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:

@@ -325,7 +325,7 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		refused(w, err, "İçerik yeniden üretilemedi.")
+		refused(w, err, "Yeni metnin hazırlanmaya başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.")
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
