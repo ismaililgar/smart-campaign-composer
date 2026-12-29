@@ -28,6 +28,12 @@ const (
 	// CityReversed: the brief wants the province and the rule leaves it out, or
 	// the other way round.
 	CityReversed DifferenceCode = "city_reversed"
+	// PeriodShared: the brief names a period once, and the rule has it for the cart
+	// and for "no order" too. Found is empty.
+	PeriodShared DifferenceCode = "period_shared"
+	// AfterLastCart: the rule wants no order after the last cart addition, which
+	// nothing in the brief says. Found is empty.
+	AfterLastCart DifferenceCode = "after_last_cart"
 )
 
 // Differences compares the provinces and the days of the brief with those of the

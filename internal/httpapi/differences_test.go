@@ -22,6 +22,7 @@ func TestTheCampaignSaysWhereBriefAndRuleDiffer(t *testing.T) {
 		return `{"field":"city","operator":"` + operator + `","cities":["` + name + `"]}`
 	}
 	const everyone, days = `{"version":1,"everyone":true}`, `{"field":"registered","operator":"in_last_days","number":30}`
+	const cart = `{"field":"cart_added","operator":"in_last_days","number":30}`
 	for name, c := range map[string]struct {
 		brief, rule, answers string
 		want                 []string
@@ -36,6 +37,12 @@ func TestTheCampaignSaysWhereBriefAndRuleDiffer(t *testing.T) {
 		"days": {"yeni kayıt olanlara indirim", rule(days), "",
 			[]string{"Koşullardaki 30 günlük süre brief'te geçmiyor."}},
 		"days of a chosen option": {"yeni kayıt olanlara indirim", rule(days), `[{"option":1,"text":""}]`, []string{}},
+		"a period for two conditions": {"son 30 günde sepete atıp almayanlara", rule(cart + `,{"field":"purchased","operator":"not_in_last_days","number":30}`), "",
+			[]string{"Brief süreyi bir kez söylüyor; koşullar onu hem sepete ürün ekleme hem alışveriş yapmama için kullanıyor. " +
+				"Bu sürede önce alışveriş yapıp sonra sepetine ürün ekleyenler mesajı almayabilir."}},
+		"after the last cart": {"son 30 günde sepete atıp almayanlara", rule(cart + `,{"field":"purchased_after_last_cart","operator":"no"}`), "",
+			[]string{"Koşullar son sepete eklemeden sonra alışveriş yapmayanları seçiyor; brief bunu söylemiyor. " +
+				"Bu sürede önce alışveriş yapıp sonra sepetine ürün ekleyenler de mesajı alabilir."}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var id int64
