@@ -135,3 +135,16 @@ func TestAmountsAreNoCardAndWideDigitsAreOne(t *testing.T) {
 		}
 	}
 }
+
+// A list of days whose digits have the check digit of a card number. Passed
+// from the start; it protects the shape a card has to have between commas.
+func TestAListOfDaysIsNoCard(t *testing.T) {
+	const brief = "7, 15, 30, 45, 90, 120, 180, 365 günlük gruplara indirim"
+	if digits := strings.NewReplacer(", ", "", " günlük gruplara indirim", "").Replace(brief); luhn(digits[:len(digits)-1]) != digits {
+		t.Fatalf("%s has another check digit", digits)
+	}
+	s := modelSite(t, oneRound())
+	if v := s.reaches(t, s.post(t, brief), "question"); v.Brief != brief {
+		t.Errorf("became %q", v.Brief)
+	}
+}
