@@ -99,7 +99,8 @@ func TestAResultTheDatabaseRefuses(t *testing.T) {
 		t.Errorf("the write failed with %q, want a refusal", line)
 	}
 	s.unstored(t, id, func() {
-		s.exec(t, "GRANT UPDATE (state, rule, message, attempt, attempt_ends_at) ON campaigns TO campaign_app")
+		s.exec(t, `GRANT UPDATE (state, rule, message, attempt, attempt_ends_at, sms_on, email_on, unanswered,
+			channels_stated, turkish_stated, tone) ON campaigns TO campaign_app`)
 	})
 }
 

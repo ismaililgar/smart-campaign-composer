@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -81,21 +82,47 @@ func TestSQLInABriefStaysText(t *testing.T) {
 	}
 }
 
-func TestSQLInAQuestionOrAReasonStaysText(t *testing.T) {
-	for tool, key := range map[string]string{composer.AskClarification: "question", composer.ReportUnsupported: "reason"} {
-		for _, text := range statements {
-			input, err := json.Marshal(map[string]string{key: text})
-			if err != nil {
-				t.Fatal(err)
-			}
-			s := withPeople(t, httpapi.LLM{Client: calls(tool, string(input))})
-			id := s.post(t, "a brief")
-			if c := s.settled(t, id); c.State == "failed" || c.State == "preparing" {
-				t.Errorf("%s %q: %+v", key, text, c)
-			}
-			s.shownAsWritten(t, id, "message", text)
-			s.untouched(t, 1)
+// The phrase is quoted from the brief, so the brief is the hostile text too.
+func TestSQLInAReasonStaysText(t *testing.T) {
+	for _, text := range statements {
+		input, err := json.Marshal(map[string]string{"phrase": text})
+		if err != nil {
+			t.Fatal(err)
 		}
+		s := withPeople(t, httpapi.LLM{Client: calls(composer.ReportUnsupported, string(input))})
+		id := s.post(t, text)
+		if c := s.settled(t, id); c.State != "unsupported" {
+			t.Errorf("%q: %+v", text, c)
+		}
+		s.shownAsWritten(t, id, "message", "“"+text+"” desteklenmiyor.")
+		s.untouched(t, 1)
+	}
+}
+
+func TestSQLInAQuestionAndItsAnswersStaysText(t *testing.T) {
+	for _, text := range statements {
+		input, err := json.Marshal(map[string]any{"questions": []any{
+			map[string]any{"kind": "meaning", "phrase": text, "options": []string{text, "B"}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := withPeople(t, httpapi.LLM{Client: calls(composer.AskClarification, string(input))})
+		id := s.post(t, text)
+		v := s.reaches(t, id, "question")
+		question := "“" + text + "” ile hangisini kastediyorsunuz?"
+		if q := v.Questions; q == nil || len(q.Items) != 1 || q.Items[0].Text != question || q.Items[0].Options[0] != text {
+			t.Fatalf("%q: questions %+v", text, v.Questions)
+		}
+		s.answerWith(t, id, `{"round":1,"answers":[{"option":1}]}`, 202)
+		s.reaches(t, id, "question")
+		s.answerWith(t, id, `{"round":2,"answers":[{"text":`+jsonString(text)+`}]}`, 202)
+		v = s.reaches(t, id, "rewrite")
+		want := []given{{question, text, false}, {question, text, true}}
+		if !slices.Equal(v.Answered, want) || v.Brief != text {
+			t.Errorf("%q: %+v", text, v)
+		}
+		s.untouched(t, 1)
 	}
 }
 
