@@ -24,7 +24,12 @@ type Preview struct {
 	List    string         // names the people and channels
 	TooLong map[string]int // field to the people for whom it is too long
 	Repeats []Repeat
+	Samples []Sample // at most three
 }
+
+// Sample is what one person of the list would get. A text they do not get is
+// empty.
+type Sample struct{ Name, SMS, Subject, Body string }
 
 // Repeat is an approved campaign with the same brief or the same rule.
 type Repeat struct {
