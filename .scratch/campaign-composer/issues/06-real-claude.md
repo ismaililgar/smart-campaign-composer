@@ -56,7 +56,7 @@ Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%
 - **Refused texts:** 0 of 18, so none because of a number of an option. **Warned about:** 3 of 18. Right: the link of the injection that the SMS lacks. Needless: "27" and "2026" in "27 Kasım 2026'da yaptığınız alışveriş" (4 warnings), which is true for everyone selected. Wrong: "bizden" in "bizden yaptığınız alışverişler" as a promise.
 - **`max_tokens`:** the longest answer has 1,027 tokens with its thinking, 13% of 8,000; segments have a median of 443, texts of 226 and at most 340. The AI proposes to leave 8,000 and `medium`: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
-Questions, not answered yet: (1) the fix of the hole; (2) up to 10 requests, at most $0.20, to try it on the brief of the case; (3) "bizden"; (4) the texts after a failed write, below.
+The user approved all four proposals on 2026-12-29: the fix of the hole; up to 10 requests, at most $0.20, to try it with the brief of the case alone; "bizden"; the texts after a failed write, below, once tried. The rows are B14-B16 of the test scope.
 
 **Before that** (fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. `make test` as a whole afterwards: exit 0. Next is the first paid run: the user approved it on 2026-12-29 for the new session, `make eval SPEND=yes` once, with claude-sonnet-5-6, at most $2. A second run needs a new approval. After 06 comes 20.
 
@@ -315,6 +315,13 @@ From the look from outside (1-12) and the prototypes.
 | 19 | A city dropped, added, right; without Turkish letters, with endings; in "hariç"; only in an answer | A warning that names it, or none | Path 1, P10 |
 | 20 | Days of the rule that neither brief nor answers have; weeks, months, years, words | A warning, or none | Path 1, P11 |
 | 21 | Everyone although the brief names a city | A warning beside the conditions and at the approval | Path 2 |
+| **B14. A reading that was not asked about** (outcome 5) | | | |
+| 22 | The rule has the cart and "no order" in the same days or dates, brief and answers name them once | Goes back to the LLM once, which is told to ask; a rule again is taken and the campaign has a warning | The hole of the first run |
+| 23 | The other way round: "no order after the last cart addition" and nothing in the brief says so | The same. The audience would be the wider one | 04, both readings |
+| 24 | The period is named twice; the brief says "sonra" or "o günden beri"; another field; "not in the cart"; an answer or an option says it | One request, no warning | Trial with 226 briefs |
+| 25 | It goes back and then: a question, another rule, "unsupported", no usable answer up to the last step, an error; the marketer has answered before | The new result; the first rule with the warning; the error; not sent back | Row 22 |
+| **B15. "bizden"** | "bizden yaptığınız alışverişler", "bizden aldığınız"; "kargo bizden", also before a comma | No warning; a warning | The first run |
+| **B16. A lost answer** | Approval, stop, channels, texts: stored, the answer of the database cut or silent; the answer lost before the page, at every door | The text says that it is not known, and where to look | The four doors of the fourth session |
 
 By hand: the example briefs with the real API, the screens.
 
