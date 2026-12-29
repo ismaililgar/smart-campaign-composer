@@ -1,6 +1,16 @@
 package composer
 
-import "campaign-composer/internal/segment"
+import (
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"campaign-composer/internal/person"
+	"campaign-composer/internal/segment"
+)
 
 // Difference is something that the brief and the rule do not share.
 type Difference struct {
@@ -20,5 +30,157 @@ const (
 // Differences compares the provinces and the days of the brief with those of the
 // rule, without the LLM. A difference is a reason to look again, no proof.
 func Differences(brief string, rule segment.Rule, answers ...Answer) []Difference {
-	return nil
+	stated := strings.Join(written(brief, answers), " ; ")
+	// What an option says may be left out of the rule, but it is no invention.
+	known := stated
+	for _, a := range answers {
+		known += " ; " + a.Text
+	}
+	cities, days := map[string]bool{}, map[int]bool{}
+	if root, ok := rule.Root(); ok {
+		valuesOf(root, cities, days)
+	}
+	var all []Difference
+	inBrief := citiesOf(stated)
+	for _, city := range slices.Sorted(maps.Keys(inBrief)) {
+		if !cities[city] {
+			all = append(all, Difference{CityNotInRule, city})
+		}
+	}
+	inBrief = citiesOf(known)
+	for _, city := range slices.Sorted(maps.Keys(cities)) {
+		if !inBrief[city] {
+			all = append(all, Difference{CityNotInBrief, city})
+		}
+	}
+	periods := periodsOf(known)
+	for _, n := range slices.Sorted(maps.Keys(days)) {
+		if !slices.ContainsFunc(periods, func(p span) bool { return p.from <= n && n <= p.to }) {
+			all = append(all, Difference{DaysNotInBrief, strconv.Itoa(n)})
+		}
+	}
+	return all
+}
+
+// valuesOf collects the provinces and the numbers of days below g.
+func valuesOf(g segment.Group, cities map[string]bool, days map[int]bool) {
+	for _, child := range g.Children {
+		switch n := child.(type) {
+		case segment.Group:
+			valuesOf(n, cities, days)
+		case segment.Condition:
+			if n.LastDays != nil {
+				days[*n.LastDays] = true
+			}
+			switch v := n.Value.(type) {
+			case segment.Cities:
+				for _, city := range v {
+					cities[city] = true
+				}
+			case segment.Number:
+				if n.Operator == segment.InLastDays || n.Operator == segment.NotInLastDays {
+					days[int(v)] = true
+				}
+			}
+		}
+	}
+}
+
+// plainLetters writes s in small letters without Turkish signs, as many type.
+func plainLetters(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		if plain, ok := plainOf[r]; ok {
+			return plain
+		}
+		return r
+	}, lower(s))
+}
+
+var plainOf = map[rune]rune{'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u',
+	'’': '\'', '‘': '\'', '´': '\'', '`': '\''}
+
+// provinceNames are the provinces by their plain letters, with the names in common use.
+var provinceNames = func() map[string]string {
+	m := map[string]string{"antep": "Gaziantep", "urfa": "Şanlıurfa", "maras": "Kahramanmaraş",
+		"afyon": "Afyonkarahisar", "icel": "Mersin"}
+	for _, name := range person.Provinces {
+		m[plainLetters(name)] = name
+	}
+	return m
+}()
+
+// provinceWord is a province with an ending. Without an apostrophe only the
+// endings of place count: "ordunun" is rather the army than Ordu.
+var provinceWord = regexp.MustCompile(`^(` + strings.Join(slices.Sorted(maps.Keys(provinceNames)), "|") + `)` +
+	`(?:'[a-z]*|(?:n?[dt][ae]n?(?:ki)?|l[iu]|y?[ae])(?:l[ae]r[a-z]*)?)?$`)
+
+var words = regexp.MustCompile(`[\p{L}\p{N}']+|[^\s]`)
+
+func citiesOf(text string) map[string]bool {
+	cities := map[string]bool{}
+	for _, word := range words.FindAllString(plainLetters(text), -1) {
+		if m := provinceWord.FindStringSubmatch(word); m != nil {
+			cities[provinceNames[m[1]]] = true
+		}
+	}
+	return cities
+}
+
+// span is the numbers of days that a period may mean: a month has 28 to 31.
+type span struct{ from, to int }
+
+var units = map[string]struct{ from, to float64 }{
+	"gun": {1, 1}, "hafta": {7, 7}, "ay": {28, 31}, "yil": {360, 366}, "sene": {360, 366}, "saat": {1. / 24, 1. / 24},
+}
+
+var (
+	unitWord = regexp.MustCompile(`^(gun|hafta|ay|yil|sene|saat)(?:'?(?:l[iu]k|[dt][iu]r|[dt][ae]n?(?:ki)?|l[ae]r|s?[iu]n?|y?[ae]))*$`)
+	// numberWord is a number up to 99 in one word or a part of one.
+	numberWord = regexp.MustCompile(`^(on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan)?(bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)?$`)
+	numbers    = map[string]float64{"": 0, "bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7,
+		"sekiz": 8, "dokuz": 9, "on": 10, "yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70,
+		"seksen": 80, "doksan": 90, "yuz": 100, "yarim": 0.5}
+)
+
+// periodsOf reads the periods of text: "son 3 ayda", "kırk beş gündür", "geçen hafta".
+func periodsOf(text string) (all []span) {
+	var counts []float64 // of the unit that may follow: two in "3-6 ay"
+	joins := false       // the next number belongs to the last count
+	for _, word := range words.FindAllString(plainLetters(text), -1) {
+		n, isNumber := numbers[word]
+		if parts := numberWord.FindStringSubmatch(word); parts != nil {
+			n, isNumber = numbers[parts[1]]+numbers[parts[2]], true
+		} else if digits, err := strconv.Atoi(word); err == nil {
+			n, isNumber = float64(digits), true
+		}
+		unit := unitWord.FindStringSubmatch(word)
+		switch {
+		case word == "bucuk" && len(counts) > 0:
+			counts[len(counts)-1] += 0.5
+		case isNumber && joins && n < counts[len(counts)-1]:
+			counts[len(counts)-1] += n
+		case isNumber:
+			counts = append(counts, n)
+		case unit != nil:
+			if len(counts) == 0 {
+				counts = []float64{1} // "geçen hafta", "bu ay"
+			}
+			for _, count := range counts {
+				u := units[unit[1]]
+				all = append(all, span{int(count * u.from), int(count*u.to + 0.99)})
+			}
+			counts = nil
+		case strings.HasPrefix(word, "bugun"):
+			all, counts = append(all, span{1, 1}), nil
+		case strings.HasPrefix(word, "dun"):
+			all, counts = append(all, span{1, 2}), nil
+		case !slices.Contains([]string{"-", "–", ",", "/", "ila", "ile", "ve", "veya", "ya", "da"}, word):
+			counts = nil
+		}
+		joins = isNumber && len(word) > 0 && !unicode.IsDigit(rune(word[0]))
+	}
+	return all
 }
