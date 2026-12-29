@@ -59,6 +59,11 @@ test('from the example brief to the last message on the dashboard', async ({ pag
   await expect(at(page, 'receipt')).toBeVisible()
   expect(numbers(await at(page, 'receipt').innerText())).toEqual(promised)
 
+  // While it is sent the table has one column more, the speed, and still fits.
+  await expect(at(page, 'numbers-sms').locator('[data-of="speed"]')).toBeVisible()
+  const hidden = await page.getByRole('table').evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth)
+  expect(hidden).toBeLessThanOrEqual(0)
+
   // The dashboard counts to the end by itself.
   for (const channel of ['sms', 'email'] as const) {
     const cell = (name: string) => at(page, `numbers-${channel}`).locator(`[data-of="${name}"]`)
