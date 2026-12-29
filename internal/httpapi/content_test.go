@@ -370,6 +370,7 @@ func TestCampaignsAtTheSameTimeGetTheirOwnText(t *testing.T) {
 		discount := percent.FindString(message.Brief)
 		return textsOf(discount+" sms", discount+" konu", discount+" metin"), nil
 	})
+	model.AtOnce = n
 	s := newSite(t, model)
 	var ids [n]int64
 	var wg sync.WaitGroup

@@ -44,6 +44,7 @@ type LLM struct {
 	Client   llm.Client
 	Mock     bool
 	Examples []string // briefs it is known to understand
+	AtOnce   int      // pieces of work that may call it at once; 0: 5
 }
 
 const noCampaign = "Böyle bir kampanya yok."

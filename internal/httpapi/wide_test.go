@@ -39,6 +39,7 @@ func newWideSite(t *testing.T, model httpapi.LLM) site {
 // Row 29: twenty requests are all waiting in the database at once.
 func TestTwentyRequestsToProduceAgainOverlapAndMakeOneCall(t *testing.T) {
 	h, model := holding(1)
+	model.AtOnce = 20
 	s := newWideSite(t, model)
 	id := s.post(t, simpleBrief)
 	version := s.content(t, id, "ready").Version
