@@ -22,6 +22,7 @@ services:
       EVAL_RESULTS: /results
       EVAL_SPEND: ${SPEND:-}
       EVAL_MOCK: ${MOCK:-}
+      EVAL_BRIEFS: ${BRIEFS:-}
       # From the shell or .env. Without a key the mock is measured.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
