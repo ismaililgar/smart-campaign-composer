@@ -560,6 +560,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 | 9 | 06: the real Claude and the eval (with 17) | L | 2.5 h | Thu |
 | 10 | 20: delivery | | 2 h | Fri, target 15:00 |
 
+- **Sessions of what is left (2026-12-29):** 07; 13 with 19; 06; 20, each with a clean context. The AI had passed on the rule of one session for 07, 13, 19 and 20 and left out 06. The user asked whether the context would be enough; 04 alone had been compacted, so the AI proposed this split. The user wants the order in the handoff, not in the starting prompt.
 - **Good to have, in this order:** 15 (permission withdrawal screen), the rest of 19 (browser test), 14 (editing after approval). **If time is left:** 22 (leftovers).
 - **Why:** The must haves take about 22.5 hours (21.5 before the mock was added to 04), so at 5 hours a day about 1 is left. If 04 takes longer, 14 is dropped first, then 19. The estimates come from the commit times of the first tickets: 01 and 21 took about 1 h 15 min, 03 2 h 15 min, 02 about 3 h 20 min. In 03 the code took 22 minutes; the rest was scope, review and fixes.
 - **What the thin flow leaves out:** streaming, editing, retry and the questions, so it is shown with a clear brief. Unique messages, the idempotency key, the permission check and the rate limit are in from the start.

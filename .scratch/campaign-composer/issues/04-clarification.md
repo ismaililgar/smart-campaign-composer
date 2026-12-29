@@ -33,7 +33,8 @@ Contradictions and a choice of tones moved to `22-leftovers.md`.
 
 ## Handoff
 
-- **Next:** 07, 13, 19 and 20 in one session, one ticket at a time, 07 first. In 07, what touches the output of the LLM or the text of a brief is critical (streaming, a text typed by hand).
+- **Next:** 07 alone in its session. After it, each in a session with a clean context: 13 with 19, then 06, then 20. The handoff of 07 starts with what is left of this order.
+- **In 07** what touches the output of the LLM or the text of a brief is critical (streaming, a text typed by hand); the rest is plain. A changed expectation of a test is shown to the user first: what it was, what it becomes, why. Clock jumps are not brought up one by one; they join the list in 12.
 - **First in 07:** the way two tests of 12 measure; its criterion says how.
 - **Keys and card numbers:** `internal/httpapi/secret.go`, `masked` for a brief and `holdsSecret` for a refusal. A text typed by hand in 07 passes through one of them.
 - **Limits of characters:** Go and PostgreSQL count code points, `maxlength` counts an emoji twice and cuts without a word. Count in the page as `CampaignQuestions.vue` does.

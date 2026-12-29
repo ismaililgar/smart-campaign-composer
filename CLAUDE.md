@@ -59,7 +59,7 @@ tools/mutation/     the list of faults to plant and its runner
 
 | | Critical | Plain |
 |---|---|---|
-| Sessions | one main session (Opus 5.6) per ticket | 07, 13, 19 and 20 together in one session |
+| Sessions | one main session (Opus 5.6) per ticket | a session each for 07 and 20, 13 and 19 share one |
 | Who writes | two subagents (Sonnet 5.6, `model: sonnet`): one the tests, without seeing an implementation, the other the code; it may not change the tests | the session itself, no subagents that write code |
 | Before the code | look from outside, prototypes, `## Paths`, `## Matrix`, test scope | test scope |
 | Review | whole diff, planted faults, blind check | whole diff once |
@@ -75,7 +75,7 @@ A critical part of a plain ticket follows the critical column.
    - **Blind check:** a subagent with a clean context writes tests from the approved scope, the design, `DECISIONS.md`, `GLOSSARY.md` and the exported signatures. It sees neither code nor tests and works in a copy outside the repository. The main session reproduces each failure. Only tests that protect something new enter. The chaos test needs none.
    - In 20, though plain, a subagent with a clean context installs the project with the README alone.
 5. **Presentation:** first the test report; then, for a critical outcome, the lines to read closely as `file:line`, each with what goes wrong if it is wrong; then briefly what was done, how to try it, what review found, decisions, doubts, every `Test-Change-Approved`, estimated and actual time.
-6. **Closing:** after the user's approval the ticket becomes `done`, with a `## Handoff` of at most 15 lines (only what is written nowhere else), and the branch is merged. The user gets the starting prompt of the next session, which begins with that handoff. An older `## Draft` is checked against the code and replaced by the scope.
+6. **Closing:** after the user's approval the ticket becomes `done`, with a `## Handoff` of at most 15 lines (only what is written nowhere else; its first line, "Next", names the next session and the order of those after it), and the branch is merged. The user gets the starting prompt of the next session, which begins with that handoff. An older `## Draft` is checked against the code and replaced by the scope.
 
 **Subagents:** A subagent does 2-3 behaviors and ends with its report; it does not stay open to wait, and a follow-up goes to a fresh one with a short brief. Its prompt names the outcomes to protect, "Test report" and "Comments are not evidence", and it reports every path to such an outcome it sees, also outside its task. Reports are short; long output goes to a file. Trying a screen in the browser is given to one, which answers in words.
 
