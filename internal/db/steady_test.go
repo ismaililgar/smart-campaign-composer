@@ -331,6 +331,99 @@ func TestKeepTimeGoesOnAfterErrorsOfTheDatabase(t *testing.T) {
 	}
 }
 
+// A keeper that is slow to commit: whoever waited for the row counts from the
+// time the slow one left in it, not from before the wait.
+func TestAWaitForTheRowIsNotCountedTwice(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool, _ := campaigns(t)
+	keep(t, asWorker(t, pool))
+	beating(t, pool, 4*time.Second)
+	for range 4 {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, "SELECT FROM steady_clock FOR UPDATE"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(800 * time.Millisecond) // the keeper waits by now
+		if _, err := tx.Exec(ctx, `UPDATE steady_clock SET at = at + (n - seen_at), seen_at = n
+			FROM (SELECT clock_timestamp() AS n) c`); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		watch(t, pool, 400*time.Millisecond)
+	}
+	steady, real := clockRead(t, pool)
+	if off := steady.Sub(real); off.Abs() > 300*time.Millisecond {
+		t.Errorf("the steady clock is %s ahead after 4 waits", off)
+	}
+}
+
+// Between two beats the clock goes on by itself, by a second at most.
+func TestSteadyNowGoesOnFromTheLastBeat(t *testing.T) {
+	t.Parallel()
+	pool, _ := campaigns(t)
+	for _, c := range []struct{ since, low, high string }{
+		{"400 milliseconds", "0.4", "0.9"},
+		{"5 seconds", "1", "1"},
+		{"1 hour", "1", "1"}, // the clock of the database was set forward
+		{"-1 hour", "0", "0"},
+	} {
+		exec(t, pool, "UPDATE steady_clock SET at = '2030-01-01', seen_at = clock_timestamp() - interval '"+c.since+"'")
+		if queryInt(t, pool, "SELECT count(*) FROM steady_clock WHERE extract(epoch FROM steady_now() - at) BETWEEN "+c.low+" AND "+c.high) != 1 {
+			t.Errorf("%s after the last beat: want steady_now() %s to %s s after it", c.since, c.low, c.high)
+		}
+	}
+}
+
+// What a starting keeper finds is old, but another one moves the row while it
+// watches: it was not alone, and adds nothing of the hour.
+func TestAStartingKeeperThatIsNotAloneAddsNoGap(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ found, other, ahead string }{
+		// The clock jumped, and the living keeper has not beaten since.
+		"the clock jumped before": {"1 hour", "UPDATE steady_clock SET at = at + interval '1 second', seen_at = clock_timestamp()", "0"},
+		// It has beaten, and the clock jumps right after.
+		"the clock jumps after": {"2 seconds", "UPDATE steady_clock SET at = clock_timestamp(), seen_at = clock_timestamp()", "1 hour"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pool, _ := campaigns(t)
+			movable(t, pool)
+			clock := as(t, pool, map[string]string{"search_path": "moved, pg_catalog, public"})
+			exec(t, clock, "UPDATE steady_clock SET at = clock_timestamp() - interval '"+c.found+"', seen_at = clock_timestamp() - interval '"+c.found+"'")
+			keep(t, as(t, clock, nil))
+			time.Sleep(700 * time.Millisecond)
+			exec(t, clock, c.other)
+			exec(t, pool, "UPDATE moved.ahead SET by = '"+c.ahead+"'")
+			time.Sleep(2500 * time.Millisecond)
+			if behind := queryInt(t, clock, "SELECT extract(epoch FROM clock_timestamp() - steady_now())::int"); behind < 3596 || behind > 3601 {
+				t.Errorf("the steady clock is %d s behind the clock of the database, want the hour to stay", behind)
+			}
+		})
+	}
+}
+
+// The first look fails: the time away is added all the same.
+func TestAKeeperThatCannotLookAtItsStartLooksAgain(t *testing.T) {
+	t.Parallel()
+	pool, _ := campaigns(t)
+	exec(t, pool, `UPDATE steady_clock SET at = now() - interval '1 day', seen_at = now() - interval '1 day';
+		ALTER TABLE steady_clock RENAME TO away`)
+	keep(t, pool)
+	time.Sleep(time.Second)
+	exec(t, pool, "ALTER TABLE away RENAME TO steady_clock")
+	time.Sleep(3 * time.Second)
+	steady, real := clockRead(t, pool)
+	if off := steady.Sub(real); off.Abs() > 300*time.Millisecond {
+		t.Errorf("the steady clock is %s off, want the day added", off)
+	}
+}
+
 func TestKeepTimeReturnsSoonWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
 	for name, moment := range map[string]string{"while it watches": "watch", "while the row is locked": "lock"} {
