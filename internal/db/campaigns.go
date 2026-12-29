@@ -57,6 +57,9 @@ type Campaign struct {
 	// SendState is where the sending stands; empty before the approval. Read by
 	// Campaign and Campaigns.
 	SendState SendState
+	// SegmentBy and ContentBy are the LLM that made the stored rule and the stored
+	// texts: empty if there are none, or if the texts were typed without one.
+	SegmentBy, ContentBy string
 }
 
 // SendState is where the sending of an approved campaign stands.
