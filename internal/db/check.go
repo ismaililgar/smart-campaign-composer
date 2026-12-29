@@ -65,8 +65,10 @@ type history struct {
 // cause is why a message is not to be sent any more, and what that makes of it.
 // The first that applies counts. The outcome is the one of an attempt that
 // sends nothing.
-func cause(permitted bool, h history, sendLeft time.Duration) (Result, bool) {
+func cause(stopped, permitted bool, h history, sendLeft time.Duration) (Result, bool) {
 	switch {
+	case stopped:
+		return Result{State: "cancelled", Outcome: "not_sent", Reason: "stopped"}, true
 	case !permitted:
 		return Result{State: "skipped", Outcome: "no_permission", Reason: "no permission"}, true
 	case h.refused:
@@ -78,16 +80,17 @@ func cause(permitted bool, h history, sendLeft time.Duration) (Result, bool) {
 }
 
 // Check reads, right before a request, whether m is still the caller's to send,
-// whether its person permits the channel now and what its earlier attempts
+// whether its campaign is stopped, whether its person permits the channel now
+// and what its earlier attempts
 // leave of it: a message that may have arrived is asked about before it is
 // closed. It changes nothing.
 func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
-	var permitted bool
+	var stopped, permitted bool
 	var h history
 	var d Decision
 	var askIn, certainIn time.Duration
-	// One statement, so one snapshot of the lease, the permission and the
-	// attempts, which are found by their primary key. A lease further ahead than
+	// One statement, so one snapshot of the lease, the stop, the permission and
+	// the attempts, which are found by their primary key. A lease further ahead than
 	// leaseAhead is one that Take calls due.
 	//
 	// An earlier attempt may have arrived unless the provider or this check
@@ -96,7 +99,8 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 	// is not known whether one did. A time ahead of the clock, which was set back
 	// since, counts from the first later attempt that is not.
 	err := q.pool.QueryRow(ctx, `
-		SELECT CASE m.channel WHEN 'sms' THEN `+smsAllowed+` ELSE `+emailAllowed+` END,
+		SELECT EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id),
+			CASE m.channel WHEN 'sms' THEN `+smsAllowed+` ELSE `+emailAllowed+` END,
 			h.may_have_arrived, h.tries, h.questions, h.refused, h.refusal,
 			coalesce(h.first_left + $5::interval - t.at, $5::interval),
 			coalesce(h.first_left + $6::interval - t.at, $6::interval),
@@ -136,7 +140,7 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 			AND c.approved_at IS NOT NULL
 			AND m.next_at >= t.at + $3::interval
 			AND m.next_at <= t.at + $4::interval`,
-		m.ID, m.Attempt, leaseNeeded, leaseAhead, hourToSend, askFor, AskAfter, silentFor, latestSend).Scan(&permitted,
+		m.ID, m.Attempt, leaseNeeded, leaseAhead, hourToSend, askFor, AskAfter, silentFor, latestSend).Scan(&stopped, &permitted,
 		&d.MayHaveArrived, &d.Tries, &d.Questions, &h.refused, &h.refusal,
 		&d.SendLeft, &d.AskLeft, &askIn, &certainIn)
 	switch {
@@ -145,11 +149,11 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 	case err != nil:
 		return Decision{}, fmt.Errorf("check message %d: %w", m.ID, err)
 	}
-	final, over := cause(permitted, h, d.SendLeft)
+	final, over := cause(stopped, permitted, h, d.SendLeft)
 	switch {
 	case !over:
 		d.Verdict = MaySend
-	case !d.MayHaveArrived && !permitted:
+	case !d.MayHaveArrived && !stopped && !permitted:
 		d.Verdict = NotPermitted
 	case !d.MayHaveArrived:
 		d.Verdict, d.Final = Close, final

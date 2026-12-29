@@ -34,6 +34,7 @@ type CampaignStore interface {
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
 	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
 	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
+	Stop(ctx context.Context, campaign int64) (db.Progress, error)
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
