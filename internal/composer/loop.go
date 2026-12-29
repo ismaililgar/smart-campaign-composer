@@ -6,14 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"campaign-composer/internal/calendar"
 	"campaign-composer/internal/content"
 	"campaign-composer/internal/llm"
 	"campaign-composer/internal/segment"
-	"campaign-composer/internal/visible"
 )
 
 // The tools of the segment stage. None of them creates or sends a campaign.
@@ -58,11 +55,12 @@ var ErrNoRule = errors.New("no valid rule within the steps of the loop")
 // answers are those the marketer has given about this brief, in order.
 func Compose(ctx context.Context, client llm.Client, brief string, today calendar.Date, answers ...Answer) (Result, error) {
 	// The brief goes in as one string of a JSON object, apart from the instructions.
-	first, err := json.Marshal(map[string]string{
+	message := map[string]any{
 		"today":  fmt.Sprintf("%04d-%02d-%02d", today.Year, today.Month, today.Day),
 		"source": "typed by the marketer",
 		"brief":  brief,
-	})
+	}
+	first, err := json.Marshal(message)
 	if err != nil {
 		return Result{}, fmt.Errorf("brief: %w", err)
 	}
@@ -83,7 +81,7 @@ func Compose(ctx context.Context, client llm.Client, brief string, today calenda
 		case 0:
 			messages = append(messages, llm.Message{Text: "Call exactly one tool."})
 		case 1:
-			result, wrong := run(response.Calls[0])
+			result, wrong := run(response.Calls[0], written(brief, answers))
 			if wrong == "" {
 				return result, nil
 			}
@@ -104,51 +102,30 @@ func refuse(calls []llm.ToolCall, why string) llm.Message {
 	return llm.Message{Results: results}
 }
 
-// run runs one call. wrong is what goes back to the LLM if it gave no result.
-func run(call llm.ToolCall) (result Result, wrong string) {
+// run runs one call; texts are what the marketer wrote. wrong is what goes back
+// to the LLM if the call gave no result.
+func run(call llm.ToolCall, texts []string) (result Result, wrong string) {
 	switch call.Name {
 	case ProposeSegment:
-		rule, problems := ParseRule(call.Input)
-		if len(problems) == 0 {
-			return Result{Kind: Rule, Rule: rule}, ""
-		}
-		content, err := json.Marshal(problems)
-		if err != nil {
-			return Result{}, "The rule is invalid."
-		}
-		return Result{}, string(content)
+		return proposal(call.Input, texts)
 	case AskClarification:
-		return textResult(Question, call.Input, "question")
+		return readQuestions(call.Input, texts)
 	case ReportUnsupported:
-		return textResult(Unsupported, call.Input, "reason")
+		return readUnsupported(call.Input, texts)
 	}
 	return Result{}, fmt.Sprintf("There is no tool %q.", call.Name)
 }
 
-// maxText is the number of characters a question or a reason may have.
-const maxText = 1000
-
-// textResult reads the input of a tool that takes one non-empty text.
-func textResult(kind Kind, input json.RawMessage, key string) (Result, string) {
-	var values map[string]string
-	err := noRepeatedKey(input)
-	if err == nil {
-		err = json.Unmarshal(input, &values)
+// proposal reads a rule and what stands beside it, and reports all that is wrong.
+func proposal(input json.RawMessage, texts []string) (Result, string) {
+	rule, found := ParseRule(input)
+	result := Result{Kind: Rule, Rule: rule}
+	if len(found) == 0 {
+		return result, ""
 	}
-	text := strings.TrimSpace(values[key])
-	if err != nil || len(values) != 1 || text == "" {
-		return Result{}, fmt.Sprintf("The input must be an object with one non-empty string, %s.", key)
+	wrong, err := json.Marshal(found)
+	if err != nil {
+		return Result{}, "The rule is invalid."
 	}
-	// The database takes no NUL, and the decoder writes U+FFFD for invalid UTF-8
-	// and a lone surrogate.
-	if strings.ContainsAny(text, "\x00\ufffd") {
-		return Result{}, fmt.Sprintf("The %s holds an invalid character; write it again as plain text.", key)
-	}
-	if !visible.Any(text) {
-		return Result{}, fmt.Sprintf("The %s shows nothing; write it in visible characters.", key)
-	}
-	if utf8.RuneCountInString(text) > maxText {
-		return Result{}, fmt.Sprintf("The %s is too long: at most 1,000 characters.", key)
-	}
-	return Result{Kind: kind, Text: text}, ""
+	return Result{}, string(wrong)
 }
