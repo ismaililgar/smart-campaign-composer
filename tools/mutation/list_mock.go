@@ -9,6 +9,7 @@ const (
 	mockPlaces  = "internal/mockllm/places.go"
 	mockApart   = "internal/mockllm/apart.go"
 	mockAside   = "internal/mockllm/aside.go"
+	mockWrite   = "internal/mockllm/write.go"
 )
 
 // listedMock are the hand written faults with which the mock would guess who is
@@ -26,6 +27,21 @@ var listedMock = []mutant{
 	{"a total does not ask for its period", mockRead, "case total && !has && shared > 0:", "case false && total && !has && shared > 0:"},
 	{"a word that changes the audience is let through", mockRead, `case stop != "":`, `case stop == "§":`},
 	{"more than three questions", mockRead, "case len(still) > maxQuestions && len(unknown) > 0:", "case false:"},
+
+	{"never ordered beside a purchase selects nobody", mockRead, "!ok || contradicts(all) {", "!ok {"},
+	{"never ordered beside a sum is no contradiction", mockRead, `return operator == "gt" ||`, `return operator == "none" ||`},
+	{"never ordered beside a lower limit is no contradiction", mockRead, `(operator == "gte" || operator == "eq") &&`, `operator == "eq" &&`},
+	{"never ordered beside an exact sum is no contradiction", mockRead, `(operator == "gte" || operator == "eq") &&`, `operator == "gte" &&`},
+	{"never ordered beside an upper limit is a contradiction", mockRead, `return operator == "gt" ||`, `return operator != "" ||`},
+
+	{"an answer about other people gives the period", mockAnswers, `if re := done[field]; re != nil && c.values["operator"] == "in_last_days" {`, `for _, re := range done {`},
+	{"an answer about those who did gives the period of those who did not", mockAnswers, `re != nil && c.values["operator"] == "in_last_days" {`, `re != nil {`},
+	{"every new year is a greeting", mockWords, "`yeni yil (?:kutlama|mesaj|tebrig|indirim|kampanya|hediye)(?:i|si)|", "`yeni yil|"},
+	{"a close tone changes nothing", mockWrite, "near = closeTone.MatchString(tone)", "near = false && closeTone.MatchString(tone)"},
+	{"a formal tone says sen", mockWrite, " && !formalTone.MatchString(tone)", ""},
+	{"people without a cart are reminded of one", mockWrite, `c.values["field"] == "cart_added" && c.values["operator"] == "in_last_days"`, `c.values["field"] == "cart_added"`},
+	{"the sentence for the occasion makes the SMS too long", mockWrite, "if longestSMS(whole) > content.MaxSMS ||", "if false ||"},
+	{"the sentence for the occasion pushes the link out", mockWrite, "!strings.Contains(whole, link) && strings.Contains(short, link)", "false"},
 
 	{"the options of the meaning are swapped", mockAsk, "if i == 0 {\n\t\t\t\tnotWithin(days)", "if i == 1 {\n\t\t\t\tnotWithin(days)"},
 	{"the options of a shared period are swapped", mockAsk, "if i == 0 {\n\t\t\t\tshare(days)", "if i == 1 {\n\t\t\t\tshare(days)"},
