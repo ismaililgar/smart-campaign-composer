@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -102,12 +103,22 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 func (c *Campaigns) compose(ctx context.Context, campaign db.Campaign) (result composer.Result, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("panic while preparing: %v\n%s", p, debug.Stack())
+			logPanic("preparing", p)
 			err = fmt.Errorf("panic while preparing")
 		}
 	}()
 	return composer.Compose(ctx, c.recording(campaign.ID, db.ForSegment, campaign.Attempt), campaign.Brief, calendar.Today(time.Now()),
 		answersOf(campaign.Rounds)...)
+}
+
+// logPanic logs where a panic was. Its value may quote the request, so only an error
+// of Go itself is written out.
+func logPanic(while string, value any) {
+	what := fmt.Sprintf("a value of type %T", value)
+	if e, ok := value.(runtime.Error); ok {
+		what = e.Error()
+	}
+	log.Printf("panic while %s: %s\n%s", while, what, debug.Stack())
 }
 
 // end ends an attempt that was cut off, so that it can be tried again at once.

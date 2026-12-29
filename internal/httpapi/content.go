@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -227,7 +226,7 @@ func (c *Campaigns) produce(campaign db.Campaign) {
 func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign, show func(content.Texts)) (t content.Texts, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("panic while writing: %v\n%s", p, debug.Stack())
+			logPanic("writing", p)
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
