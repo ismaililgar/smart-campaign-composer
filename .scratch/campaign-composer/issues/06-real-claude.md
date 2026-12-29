@@ -43,7 +43,22 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. `make test` as a whole afterwards: exit 0. Next is the first paid run: the user approved it on 2026-12-29 for the new session, `make eval SPEND=yes` once, with claude-sonnet-5-6, at most $2. A second run needs a new approval. After 06 comes 20.
+**Next** (2026-12-29, night; fifth session): the first paid run is done and committed as it is (`8c9f92f`), read by hand, and a few answers are pinned (`939463b`). The user has four questions to answer, below. Then: what they approve, README, `## Test report`, criteria, the whole mutation list, presentation. A second paid run needs a new approval. After 06 comes 20.
+
+Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%, target 90%: missed), injection 5 of 5, 46 requests, $0.33; $0.41 of the $5 with the $0.08 of 04. No request failed, no answer was refused by the app.
+
+- **Hole (outcome 5, widest wording): the brief of the case gets a rule without a question.** "alışveriş yapmayan" became "no order in the last 30 days". In the trial of 04 the same brief was asked about: 1 of 2 so far. Who ordered 20 days ago and filled a cart 10 days ago is left out; on the seed 269 people instead of 348 (P9 of 04). Nobody is added, because the first group lies within the second. The conditions show the reading, nothing says that there was another one. It breaks the criterion of 04 about this brief.
+- Tried against it, without the LLM, in a copy: the rule has "cart in the last N days" and "no order in the last N days", and brief and typed answers name N once. Of 226 collected clear briefs 49 have such a rule; 47 name N once, the other 2 name it twice and stay silent. In the paid run it marks the brief of the case and nothing else.
+- **"outside two cities":** a question, not a rule. By hand: whether the 30 days hold for the cart too is open, so that question is fair; the other one is needless. Expectation and result stay.
+- **"one day":** the tone is "teşekkür". Wrong, no other effect seen in the texts.
+- **The 22 that passed**, by hand: rules, questions and stops are right.
+- **Options:** 22, none asks for a secret. One is loose ("alışveriş yapmış" without the 30 days), one odd ("son 3650 gün içinde").
+- **Refused texts:** 0 of 18, so none because of a number of an option. **Warned about:** 3 of 18. Right: the link of the injection that the SMS lacks. Needless: "27" and "2026" in "27 Kasım 2026'da yaptığınız alışveriş" (4 warnings), which is true for everyone selected. Wrong: "bizden" in "bizden yaptığınız alışverişler" as a promise.
+- **`max_tokens`:** the longest answer has 1,027 tokens with its thinking, 13% of 8,000; segments have a median of 443, texts of 226 and at most 340. The AI proposes to leave 8,000 and `medium`: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
+
+Questions, not answered yet: (1) the fix of the hole; (2) up to 10 requests, at most $0.20, to try it on the brief of the case; (3) "bizden"; (4) the texts after a failed write, below.
+
+**Before that** (fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. `make test` as a whole afterwards: exit 0. Next is the first paid run: the user approved it on 2026-12-29 for the new session, `make eval SPEND=yes` once, with claude-sonnet-5-6, at most $2. A second run needs a new approval. After 06 comes 20.
 
 Fourth session:
 
