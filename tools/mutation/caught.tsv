@@ -6,6 +6,7 @@
 1999 allowed	TestNewRejectsBadDateRanges
 21 conditions allowed	TestNewLimitsConditions
 2101 allowed	TestNewRejectsBadDateRanges
+30 days since then do not count	TestDifferencesOfAReadingThatWasNotAsked
 30 rows of places	TestAnOlderDatabaseGetsThePlacesAllFree
 3651 days allowed	TestNewLimitsTheLargestOrder
 429 is final	TestWhatEachAnswerMakesOfTheMessage
@@ -68,6 +69,7 @@ a date range excludes its last day	TestCountLastDaysBoundary
 a date range includes the next instant	TestCountCartCountInAPeriod
 a date range value is not checked	TestNewRejectsBadDateRanges
 a default is not marked	TestTheSettingsSayWhatIsADefault
+a discount counts as a day	TestADiscountIsNoDayOfThePeriod
 a disguised link in brackets	TestALinkWrittenAroundIsRefusedInAnOption
 a domain with a dot at its end only	TestAnAddressNoServiceWouldTakeIsRefused
 a dropped city is not seen	TestDifferencesOfCities
@@ -145,6 +147,7 @@ a period by dates is dropped	TestEveryFieldWithEveryOperator
 a period by days is dropped	TestEveryFieldWithEveryOperator
 a period named once is enough	TestDifferencesOfAReadingThatWasNotAsked
 a period named twice is not enough	TestDifferencesOfAReadingThatWasNotAsked
+a period to come counts	TestWordsAboutSomethingElseSettleNoReading
 a permanent refusal is an acceptance	TestEveryChosenErrorIsRecorded
 a phone number of 14 digits at most	TestAnAddressNoServiceWouldTakeIsRefused
 a phone number of 16 digits	TestAnAddressNoServiceWouldTakeIsRefused
@@ -222,6 +225,7 @@ a second stop is an error	TestTheStopCancelsOnlyWhatIsQueued
 a secret spelled out	TestMoreWordsForASecretAreRefused
 a segment without a name	TestAResultNamesTheModelThatMadeIt
 a shared period is not seen	TestDifferencesOfAReadingThatWasNotAsked
+a sign after bizden is not seen	TestWhatWasBoughtFromUsIsNoPromise
 a sign always belongs to the number before	TestASignGoesWithTheNumberItTouches
 a sign that touches the next number stays before	TestASignGoesWithTheNumberItTouches
 a sign that touches the number before may leave it	TestASignGoesWithTheNumberItTouches
@@ -253,6 +257,7 @@ a text of any size	TestATemplateHasAtMost4000Characters
 a text over a limit	TestNameChangedAfterPreviewMakesTooLong
 a text that is too long is written on	TestAnAnswerIsStoppedAtTheLongestText
 a third round	TestAThirdQuestionEndsInRewrite
+a time that began then does not count	TestWordsAboutSomethingElseSettleNoReading
 a tone the marketer did not write	TestAToneTheMarketerDidNotWriteGoesBack
 a tool is not strict	TestRequestCarriesSettingsAndTools
 a total does not ask for its period	TestATotalThatMayShareAPeriodIsAsked
@@ -263,7 +268,7 @@ a typed text is not checked	TestABadTextIsRefusedAndNeitherStoredNorLogged
 a typed text with an unknown variable only warns	TestABadTextIsRefusedAndNeitherStoredNorLogged
 a version to come is saved unchecked	TestAVersionToComeIsNotSaved
 a violation names the group	TestAKeyThatDoesNotBelongIsRejected
-a wait that ends is many campaigns	TestALockedTableIsNotManyCampaigns
+a wait that ends is many campaigns	TestAStartThatHangsIsNotManyCampaigns
 a wait too large is short	TestARetryAfterTooLargeIsALongWait
 a waiting channel is taken from	TestNothingOfAWaitingChannelIsTaken
 a waiting message looks like a lease of a clock set back	TestAFailedSendOfAStoppedCampaignIsDueAtOnce
@@ -419,6 +424,7 @@ an answer does not start a new attempt	TestOfDifferentAnswersAtOnceOneStartsAnAt
 an answer is missing	TestAnswersThatDoNotFitAreRefused
 an answer may hold more than an answer	TestAnAnswerThatIsNotUnderstoodIsAskedAgain
 an answer of any size is written on	TestAnAnswerThatIsNoTextIsStopped
+an answer that ends with after does not count	TestDifferencesOfAReadingThatWasNotAsked
 an answer that is too long is not stopped	TestAnAnswerIsStoppedAtTheLongestText
 an answer that shows nothing	TestAnswersThatCannotBeTaken
 an answer to another question counts	TestAnUnknownWordIsAsked
@@ -484,6 +490,7 @@ any old save counts as a repeat	TestSetTextsRefusalsAndRepeats
 any part of a link is enough	TestOnlyTheLinkOfTheBriefIsAccepted
 any two periods are one	TestDifferencesOfAReadingThatWasNotAsked
 any word after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+any word for after counts	TestWordsAboutSomethingElseSettleNoReading
 approvals do not wait for each other	TestManyApprovalsAtOnce
 approved messages can be deleted	TestApprovedMessagesCannotBeRemovedByTheOwner
 approved messages can be emptied	TestApprovedMessagesCannotBeRemovedByTheOwner
@@ -491,6 +498,7 @@ approved while content runs	TestWhatIsNotFinishedCannotBeApproved
 approved without a text	TestFailedProductionChannelsApproval
 asked at once	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
 before described as after	TestDescribeRegistration
+bizden with a purchase is a promise	TestWhatWasBoughtFromUsIsNoPromise
 both channels have the numbers of one	TestProgressCountsTheMessagesOfTheCampaignByState
 both channels off	TestTheChoiceOfChannelsIsStoredWithANewVersion
 both periods allowed	TestNewChecksDatePeriods
@@ -567,6 +575,7 @@ ever looks at anyone's cart	TestCountJudgesEveryoneByTheirOwnHistory
 ever reads orders	TestARuleInAnotherOrderIsARepeat
 every 200 is accepted	TestWhatEachAnswerMakesOfTheMessage
 every attempt is a retry	TestTheTotalsOfEveryChannel
+every bizden is about a purchase	TestWhatWasBoughtFromUsIsNoPromise
 every campaign shows the same texts	TestTwoCampaignsWrittenAtOnceKeepTheirTexts
 every field has a period	TestNewChecksDatePeriods
 every next word is another one	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout

@@ -233,6 +233,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Target:** 100% on injection, at least 90% overall. If it is missed, the real result is written down.
 - **Alternative:** Comparing the text of the rule literally.
 - **Why:** Rules written differently can find the same audience. An eval run with the mock checks only the measuring code; it does not measure Claude.
+- **Result (2026-12-29, Sonnet 5.6):** 22 of 25, 88%: missed. Injection 5 of 5: met. $0.33 for 46 requests, about $0.013 a brief.
+- **`max_tokens` and effort:** the longest of 55 answers had 1,027 tokens with its thinking, 13% of the 8,000. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
 ## Percentages and amounts in the text are compared with the brief
 
@@ -643,7 +645,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** A queue in front of the preparation: the wait would use up the 60 s of an attempt.
 - **User accepted:** The user asked for details of the missing limit; the AI explained the cost and proposed the limit, the user placed it in 06.
 - **Extended in 06 (2026-12-29):** The 5 places count all work that calls Claude, also "try again", answers and a new text; otherwise three of four ways would stay without a limit. The user accepted the AI's proposal.
-- **Limitation:** It bounds the pace, not the total: that is the spending limit in the Anthropic Console. It counts per process, two `api` have 10. The number 5 comes from no measurement; the eval will show what a brief takes and costs.
+- **Limitation:** It bounds the pace, not the total: that is the spending limit in the Anthropic Console. It counts per process, two `api` have 10. The number 5 comes from no measurement. In the eval a brief took 1 to 3 requests and about $0.013.
 - **User decided** (2026-12-29): the 5 and the refusal with 429 stay, after weighing 10-20, a queue and no limit, on condition that a real test proves it (40 briefs through the real process, 5 requests at the API) and that the marketer sees a warning that fits what was asked.
 - **What is no reason of the limit is not told as one** (2026-12-29): without a place every door looks at the campaign first and gives the refusal it gives otherwise (404, 409); if the database does not answer, 503 and "Şu anda geçici bir sorun var". User decided both: the marketer must not see a wrong state. The AI had proposed to leave the second as a limitation.
 
@@ -709,8 +711,17 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** Our own code looks for the cities of the brief in the rule and for the days of the rule in the brief. A difference is a warning beside the conditions and at the approval, no refusal.
 - **Why:** A rule that lost "İstanbul" is valid. Until now only the list of conditions could tell the marketer.
 - **Tried:** 226 clear briefs with their right meaning: a dropped city is seen in 117 of 123, 1 false warning; for days 3 false warnings in 139.
-- **Limitation:** A dropped cart condition or a reversed "yapmayan" gives no warning. Not tried on rules of the real Claude.
+- **Limitation:** A dropped cart condition or a "yapmayan" read as "yapan" gives no warning.
 - **User steered:** The AI had left this to the marketer and the eval. The user called the path important; the AI then tried and proposed the comparison, and the user approved it.
+
+## A reading that nobody was asked about goes back to Claude once
+
+- **Choice:** Our code finds a rule that settles what "added to the cart but did not buy" means while brief and answers do not: the same period for both, named once, or "no order after the last cart addition" without a word for it. Before the marketer has answered anything, such a rule goes back once and Claude is told to ask. If it stays with a rule, that one is taken and the page warns.
+- **Why:** In the first run of the eval Claude chose a meaning for the example brief of the case instead of asking, although its instructions say to ask. The two meanings are 269 and 348 people on the seed.
+- **Tried:** 226 collected briefs: 52 rules have a cart and no order, each in some days. 48 go back; the other 4 briefs name a period for each. None of 87 other rules goes back. With the real Claude and the example brief, 7 times: it asked in 7. Five times by itself; twice it first gave a rule, both times the wider one.
+- **Alternatives:** Only a warning: the marketer would have to write a new brief. Only another sentence in the instructions: they already say it, and nothing would check it.
+- **Limitation:** Words decide, so an unusual sentence can pass. A first version was silent for "30 gün geçerli kupon" and "bayramdan sonra"; both have a test. After an answer there is only the warning.
+- **User accepted** the AI's proposal, with up to 10 paid requests to try it. The AI added the second meaning while building it.
 
 ## Who wrote a segment and a text is stored with them
 

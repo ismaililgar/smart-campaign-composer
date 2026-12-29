@@ -8,32 +8,32 @@
 
 **Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
 
-- [ ] The official Go SDK is used; the key is read from `ANTHROPIC_API_KEY` and the model from `ANTHROPIC_MODEL`
-- [ ] Without a key the mock runs, with a key Claude runs; when Claude gives an error there is no fallback to the mock, and the error and "try again" are shown
-- [ ] Responses that are cut off, refused (`refusal`), stopped by the token limit or do not match the schema count as errors; tool calls in them are not run
-- [ ] `max_tokens` of every request is `Request.MaxTokens` (8,000, set in 07; user, 2026-12-29). It holds the thinking of Sonnet 5.6 too, which cannot be turned off. The tokens of the real answers are measured against it, and the number and the effort are set from that
-- [ ] When the context of a call ends, the stream to Claude is closed: 07 stops an answer that is too long that way, so that no more is written and paid for
-- [ ] For temporary errors the SDK's own retry is used
-- [ ] The key is not written to logs, error messages or API responses
-- [ ] The token usage of every call is recorded
-- [ ] The types of error are tested with fake HTTP responses, without a real key
-- [ ] The example briefs are tried with the real API; the output and the measured cost are kept as evidence
-- [ ] At most 5 segments are prepared at the same time; a brief above that is refused with an understandable text before it is stored
+- [x] The official Go SDK is used; the key is read from `ANTHROPIC_API_KEY` and the model from `ANTHROPIC_MODEL`
+- [x] Without a key the mock runs, with a key Claude runs; when Claude gives an error there is no fallback to the mock, and the error and "try again" are shown
+- [x] Responses that are cut off, refused (`refusal`), stopped by the token limit or do not match the schema count as errors; tool calls in them are not run
+- [x] `max_tokens` of every request is `Request.MaxTokens` (8,000, set in 07; user, 2026-12-29). It holds the thinking of Sonnet 5.6 too, which cannot be turned off. The tokens of the real answers are measured against it, and the number and the effort are set from that
+- [x] When the context of a call ends, the stream to Claude is closed: 07 stops an answer that is too long that way, so that no more is written and paid for
+- [x] For temporary errors the SDK's own retry is used
+- [x] The key is not written to logs, error messages or API responses
+- [x] The token usage of every call is recorded
+- [x] The types of error are tested with fake HTTP responses, without a real key
+- [x] The example briefs are tried with the real API; the output and the measured cost are kept as evidence
+- [x] At most 5 segments are prepared at the same time; a brief above that is refused with an understandable text before it is stored
 
 Recordings of real answers for the mock and the tests: see the note in `04-clarification.md`.
 
 Eval (from 17):
 
-- [ ] The briefs include clear, nested, ambiguous, contradictory, unsupported and injection examples
-- [ ] A segment is compared by the people it selects in a special set of people with boundary cases
-- [ ] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
-- [ ] Content is measured: limits, discount rate, invented code or link
-- [ ] The numbers of real texts that are refused or warned about are counted, right and wrong; the text checks (05, 23) change only for a case seen there. The mock is improved from the real answers too (user, 2026-12-28)
-- [ ] From 04: it is counted how often Claude asks for a secret in an option, and how often a right text is refused because its number stood only in an option
-- [ ] The report shows the result per category, the failed examples, the model, date, tokens and cost
-- [ ] Without a key it runs with the mock, and the report says that it does not measure Claude
-- [ ] The estimated cost is shown before running; total spending on the real API does not exceed $15
-- [ ] The real result is kept as it is, even below the target (target: 100% on injection, at least 90% overall)
+- [x] The briefs include clear, nested, ambiguous, contradictory, unsupported and injection examples
+- [x] A segment is compared by the people it selects in a special set of people with boundary cases
+- [x] Behavior is measured: did it ask, did it stop, did it report the default, did it resist injection
+- [x] Content is measured: limits, discount rate, invented code or link
+- [ ] The numbers of real texts that are refused or warned about are counted, right and wrong; the text checks (05, 23) change only for a case seen there. The mock is improved from the real answers too (user, 2026-12-28). **Open:** counted, and "bizden" is changed; the mock is not improved from the real answers yet
+- [x] From 04: it is counted how often Claude asks for a secret in an option, and how often a right text is refused because its number stood only in an option
+- [x] The report shows the result per category, the failed examples, the model, date, tokens and cost
+- [x] Without a key it runs with the mock, and the report says that it does not measure Claude
+- [x] The estimated cost is shown before running; total spending on the real API does not exceed $15
+- [x] The real result is kept as it is, even below the target (target: 100% on injection, at least 90% overall)
 
 ## After Wednesday
 
@@ -43,7 +43,7 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-**Next** (2026-12-29, night; fifth session): the first paid run is done and committed as it is (`8c9f92f`), read by hand, and a few answers are pinned (`939463b`). The user has four questions to answer, below. Then: what they approve, README, `## Test report`, criteria, the whole mutation list, presentation. A second paid run needs a new approval. After 06 comes 20.
+**Next** (2026-12-29, night; after the fifth session): built and presented; the user has not approved the closing yet. Open for the user: (1) a run by hand of the whole app with the real key, about 6 requests and $0.10; (2) the mock improved from the real answers: here, in 20 or not at all; (3) the closing. Then `## Handoff`, "done" and the merge. After 06 comes 20.
 
 Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%, target 90%: missed), injection 5 of 5, 46 requests, $0.33; $0.41 of the $5 with the $0.08 of 04. No request failed, no answer was refused by the app.
 
@@ -56,7 +56,13 @@ Fifth session, the run of 2026-12-29 20:42 with claude-sonnet-5-6: 22 of 25 (88%
 - **Refused texts:** 0 of 18, so none because of a number of an option. **Warned about:** 3 of 18. Right: the link of the injection that the SMS lacks. Needless: "27" and "2026" in "27 Kasım 2026'da yaptığınız alışveriş" (4 warnings), which is true for everyone selected. Wrong: "bizden" in "bizden yaptığınız alışverişler" as a promise.
 - **`max_tokens`:** the longest answer has 1,027 tokens with its thinking, 13% of 8,000; segments have a median of 443, texts of 226 and at most 340. The AI proposes to leave 8,000 and `medium`: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
-The user approved all four proposals on 2026-12-29: the fix of the hole; up to 10 requests, at most $0.20, to try it with the brief of the case alone; "bizden"; the texts after a failed write, below, once tried. The rows are B14-B16 of the test scope.
+The user approved all four proposals on 2026-12-29: the fix of the hole; up to 10 requests, at most $0.20, to try it with the brief of the case alone; "bizden"; the texts after a failed write, below, once tried. The rows are B14-B16 of the test scope. All are built:
+
+- **B14:** `593a08f`, `26ee3c8`, `712aa68` and the fix after it. While building it the AI added the other direction ("no order after the last cart addition" without a word for it), which adds people. The paid trial showed it at once: 9 requests, $0.11, `eval/results/2026-12-29T205922-claude-sonnet-5-6-case-brief.jsonl`. The brief of the case was asked about in 7 of 7; twice a rule came first, both times the wider one. A first version was silent for "30 gün geçerli kupon" and "bayramdan sonra": found by trying what stood as a limitation, now tested. Of 52 collected briefs with a cart and no order it sends 48 back; the 4 others name a period for each. None of 87 other rules goes back.
+- **B15:** "bizden" followed by "yaptığın", "aldığın", "verdiğin" or "ettiğin", with at most one word between, is no promise.
+- **B16:** tried first: approval, channels, texts and stop were stored while the page said that they were not. All eight doors now say that it is not known, also when the answer is lost before the page.
+- Spent of the $5: $0.52, with the $0.08 of 04.
+- The commit `939463b` has its text in the subject line; history is not rewritten. `9a52753` holds the tests of two behaviors (B15, B16).
 
 **Before that** (fourth session): the texts after a failed write, B11 and B12 are written and tried with the mock. No request went to the real API from the eval. `make test` as a whole afterwards: exit 0. Next is the first paid run: the user approved it on 2026-12-29 for the new session, `make eval SPEND=yes` once, with claude-sonnet-5-6, at most $2. A second run needs a new approval. After 06 comes 20.
 
@@ -122,17 +128,18 @@ The expected 429 and the limit of 100 stay. Shown in a copy, old and new tests w
 
 ## Test report
 
-Without the eval (B10-B12), which is not built. `red`: seen to fail on an assertion at its `test:` commit. `planted`: passes from the start and fails with that fault in the code. Files without a folder of `internal/` in front are of `cmd/api` or the page (`*.test.ts`).
+`red`: seen to fail on an assertion at its `test:` commit. `planted`: passes from the start and fails with that fault in the code. Files without a folder of `internal/` in front are of `cmd/api` or the page (`*.test.ts`).
 
-`make test` as a whole, alone: exit 0. The mutation list, whole and alone: 845 faults, 845 caught, 12 min 23 s. `make audit`: exit 0. No code or test was changed after them.
+All parts of `make test`: exit 0 (page 327, all Go packages, browser 4); the page and the browser ran side by side, the Go tests alone. Afterwards only `TestADiscountIsNoDayOfThePeriod` was added; its package was run again, 100 tests, all pass. The mutation list, whole and alone: 872 mutants, 872 caught (871 by the known test), 0 problems, 11m28s. `make audit` was run before the eval: exit 0; no package was added since.
 
 **Not covered**
 
 | Case | What the marketer would experience | Tried | Why no test |
 |---|---|---|---|
-| The real API | Claude may answer in a way the fake server does not | No request was made. The fake server follows the documentation, also the header with the key | Costs money; by hand after the user's yes, then B10-B12 |
-| A valid rule that means something else, beyond cities and days | A dropped cart condition or a reversed "yapmayan" gives no warning; the wrong people get the message if the marketer does not read the conditions (outcome 5) | P10, P11: 117 of 123 dropped cities seen, 4 needless warnings in 226 briefs | Measured in B11 |
-| The write is stored and the database then fails | "Kampanya kaydedilemedi." or "Kampanya yeniden denenemedi." although it was; the list, read again, shows it. Sent again, the brief gives the same campaign | `lost_answer_test.go`, both doors, cut and silent: 500 with these words, nothing started twice | Those words are pinned by the tests of 03; a change needs the user |
+| The whole app with a real key | The page may show something wrong that the parts do not | The parts alone: 55 requests of the eval through the same client, loop and checks, no failure. The page and the process with the fake server | Costs money; a run by hand needs the user's yes |
+| All 25 briefs after the fix of B14 | Another brief may now be asked about needlessly | The brief of the case, 7 times; 87 collected rules of other kinds: none goes back | A second run costs about $0.33 and needs the user's yes |
+| An unusual sentence about who did not buy | Claude's choice stands without a question or a warning; people too few or too many (outcome 5) | 52 collected briefs and 12 written against the check: none passes now. Two kinds did before the last fix | The words of a language have no end; the conditions show the reading |
+| A valid rule that means something else, beyond cities and days | A dropped cart condition or a reversed "yapmayan" gives no warning; the wrong people get the message if the marketer does not read the conditions (outcome 5) | P10, P11: 117 of 123 dropped cities seen, 4 needless warnings in 226 briefs. In the run 1 of 25 rules meant something else; B14 closes that kind | Only the marketer and the eval see it |
 | Two `api` processes | 10 pieces of work at once | Two on one database: 5 and 5 at once | compose runs one; README |
 | A connection lost before the answer begins | Nothing; the API may charge for up to 3 requests, one is recorded | 3 requests at the fake server | What is charged shows only in the Console |
 | A stream that names its end and goes on | Nothing | Taken at `message_stop` | The answer is whole |
@@ -219,6 +226,19 @@ Without the eval (B10-B12), which is not built. `red`: seen to fail on an assert
 | StartView.test.ts | The refused brief sent again has the same key | planted: a new key each time |
 | CampaignStream.test.ts | A half text is taken back when the production fails | planted: both guards off |
 | CampaignMadeBy.test.ts, CampaignDifferences.test.ts | The names and the warnings beside the conditions, at the approval and after it | red |
+| composer/recorded_test.go:31 | 13 real answers of Claude are taken as they stand: rules, questions, stops | planted: the tone is dropped |
+| composer/recorded_test.go:154 | 4 real texts are taken, with the warnings the marketer sees | planted: link and number not warned about, line breaks lost |
+| eval/segment_test.go:36, behavior_test.go, content_test.go | Right and wrong rules, questions, stops, defaults and texts are told apart | red |
+| eval/meter_test.go, report_test.go; cmd/eval/main_test.go | A run stops before its limit; every answer is kept without the key; a key alone sends nothing; the mock is named | red |
+| composer/readings_test.go:31 | 25 briefs, rules and answers: the shared period, the wider reading, or nothing | red; those without a difference: list |
+| composer/readings_test.go:111, :150, :162 | Such a rule goes back once and names the tool; a question, another rule, a stop, nothing usable, an error afterwards | red |
+| composer/readings_test.go:172 | Named twice, or answered before: one request | planted: goes back after an answer |
+| composer/readings_words_test.go:13 | "30 gün geçerli", "bayramdan sonra" settle nothing; "30 gündür", "o günden beri" do | red |
+| httpapi/differences_test.go:15 | Both new warnings on the page | red |
+| composer/readings_words_test.go:44 | "%15" and "15 TL" are no day of 15-20 November | planted: a discount counts as a day |
+| content/bizden_test.go:13 | 8 purchases "bizden" without a warning, 6 gifts with one | red; the gifts: list |
+| lost_answer_doors_test.go:38, :84 | Approval, channels, texts and stop are stored, the answer is lost: "bilinmiyor" | red |
+| web/src/api.test.ts | Eight doors, three ways to lose the answer | red |
 | e2e/campaign.spec.ts | A refused "Yeniden üret" is seen at the button | red |
 
 Planted between the parts by the main session, all caught: the check of a try ignores the state or refuses an interrupted one; the check of a text ignores the version or refuses a left over one; a failed check counts as "not retryable"; a check uses a place up; only line breaks stop the start; the error shows the key. Seven more: "State" of the review.
@@ -350,6 +370,7 @@ All approved by the user on 2026-12-29.
 
 ## Comments
 
+- **2026-12-29, after the first paid run:** The AI proposed to send a rule back once if it settles "did not buy" without asking, up to 10 requests to try it, no warning for "bizden" with a purchase, and to try and then correct the other texts after a failed write. The user: "hepsini uygula".
 - **2026-12-29, blind check:** Two subagents that saw neither code nor tests. Their question about repeated requests while all places are taken was reproduced by the main session: 409 with 4 places taken, 429 with 5. It is question 1 in "State".
 - **2026-12-29, the four questions of the review:** The user: 1 is to be fixed, the marketer must not see a wrong state, test first; 2 replace the test; 3 give an error that does not show the key; 4 say something like a temporary problem, and of course not that there are many people when the database is down. For 4 the AI had proposed to leave it as a limitation; the user rejected that.
 - **2026-12-29, before the eval:** The AI proposed to cut B10; the user wanted to think about it first. The AI then proposed the small form (the eval keeps its raw answers, a few enter the existing test) and the user agreed. The user also approved the new text after a failed write, the eval beyond the 195 minutes in a new session, and let Haiku wait.
