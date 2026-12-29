@@ -75,7 +75,15 @@ func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, 
 			WHERE channel = $1 AND state IN ('queued', 'sending')
 				AND (next_at IS NULL OR next_at <= now()
 					OR next_at > clock_timestamp() + $4::interval AND NOT waiting
-					OR next_at > clock_timestamp() + $5::interval)
+					OR next_at > clock_timestamp() + $5::interval
+					-- After a send that failed for the moment there is no next one
+					-- if the campaign is stopped. Read here, because the result
+					-- and the stop can commit at once and neither sees the other.
+					-- The waits before a question stay.
+					OR waiting
+						AND EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id)
+						AND EXISTS (SELECT FROM attempts a WHERE a.message_id = m.id AND a.number = m.attempt
+							AND a.outcome IN ('unknown', 'unavailable')))
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
 				-- Nothing of a channel that waits. A wait that began ahead of the
 				-- clock is left to Slot, which starts it again.
