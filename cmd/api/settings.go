@@ -65,7 +65,9 @@ func readSettings(getenv func(string) string) (settings, error) {
 	s.llmModel = strings.TrimSpace(getenv("ANTHROPIC_MODEL"))
 	s.llmBaseURL = strings.TrimSpace(getenv("LLM_BASE_URL"))
 	// Without a key the model is neither asked nor logged, so it stops nothing.
-	if s.llmKey != "" && s.llmModel != "" && !modelName.MatchString(s.llmModel) {
+	// A name that begins like a key is one, put in the wrong setting.
+	if s.llmKey != "" && s.llmModel != "" &&
+		(!modelName.MatchString(s.llmModel) || strings.HasPrefix(strings.ToLower(s.llmModel), "sk-")) {
 		return s, errors.New("ANTHROPIC_MODEL is not the name of a model")
 	}
 	if s.llmBaseURL != "" {
