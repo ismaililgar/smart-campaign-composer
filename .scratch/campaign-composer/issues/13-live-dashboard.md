@@ -12,6 +12,7 @@
 - [ ] The number of messages in each state and the current speed are shown per channel; the numbers add up to the recipient list
 - [ ] "Uncertain" and "failed" are shown separately, with an explanation of what they mean
 - [ ] The marketer is not offered a "retry" button
+- [ ] After the approval the campaign page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı" instead of "Hazır" (from 12, approved by the user on 2026-12-29)
 - [ ] The stream closes when the campaign ends; a browser that closes the screen leaves no work open on the server
 
 Metrics (from 18):

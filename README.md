@@ -20,12 +20,15 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - An approval puts one message per person and permitted channel into the queue, all or none. The same approval sent again gives the first result. An approved campaign cannot be changed.
 - A mock provider for SMS and email runs beside the app. It delivers an idempotency key once, also after a restart, lets at most 100 messages of a channel pass in any second, and can err as a real one might.
 - Two workers send the messages of approved campaigns to it, at about 87 a second on each channel. No more than 100 reach it in a second, also when the network stands still for a while. The permission is read again right before every message. If a worker dies, the other finishes its messages after at most a minute, and nobody gets one twice.
-- The page of an approved campaign shows how many messages are sent, waiting, failed, skipped or uncertain. It reads them again every second until sending is completed.
+- A message that met an error is tried again after a growing wait, from 2 seconds to 5 minutes, for at most an hour after its first request; the others go on meanwhile. A 429 makes its channel wait as long as `Retry-After` says, for all workers. What the provider refuses for good is not tried again.
+- A message that may have arrived is asked about at the provider before it is closed, so "gönderildi" means that the provider accepted it. Without an answer for 70 minutes it is "belirsiz".
+- The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
+- The page of an approved campaign shows how many messages are sent, waiting, failed, skipped, uncertain or cancelled. It reads them again every second until the last one is final.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
 - The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
 
-**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, quick retries after an error of the provider, stopping a campaign, dashboard and metrics.
+**Not built yet:** answering a question of the LLM, Claude itself (an API key has no effect), editing the text, dashboard and metrics.
 
 ## Setup
 
@@ -56,7 +59,7 @@ An older installation needs nothing more than `docker compose up --build`: missi
 |---|---|
 | `PROVIDER_DATABASE_URL` | The provider's own database and role, made at its start if they are missing. |
 | `PROVIDER_OWNER_DATABASE_URL` | The owner who makes them, closed before the server listens. |
-| `PROVIDER_TEMPORARY_ERROR_PERCENT`, `PROVIDER_DELAY_PERCENT`, `PROVIDER_PERMANENT_ERROR_PERCENT`, `PROVIDER_DROPPED_PERCENT`, `PROVIDER_RATE_LIMIT_PERCENT` | How many of 100 requests get a 503, a late answer, a permanent refusal, no answer although accepted, a 429. Compose sets all to 0 until quick retries exist; without a value the program takes 5, 3, 1, 1, 0.2. Together at most 100. |
+| `PROVIDER_TEMPORARY_ERROR_PERCENT`, `PROVIDER_DELAY_PERCENT`, `PROVIDER_PERMANENT_ERROR_PERCENT`, `PROVIDER_DROPPED_PERCENT`, `PROVIDER_RATE_LIMIT_PERCENT` | How many of 100 requests get a 503, a late answer, a permanent refusal, no answer although accepted, a 429. Without a value the program takes 5, 3, 1, 1, 0.2. Together at most 100. |
 | `PROVIDER_DELAY` | How late a late answer is; `2s` by default. |
 
 ## Try it
@@ -73,7 +76,7 @@ Paste one of these into the start page:
 
 To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
 
-To see the sending, approve the second brief: about 6,500 messages take a bit over half a minute, and the line under the approval counts along. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
+To see the sending, approve the second brief: about 6,500 messages take about a minute, and the line under the approval counts along. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
 
 ```sh
 docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
@@ -88,7 +91,7 @@ docker compose exec mock-provider wget -q -O - http://127.0.0.1:8080/messages/tr
 docker compose exec postgres psql -U app -d mock_provider -c 'SELECT * FROM requests'
 ```
 
-With the rates above, set for example as `PROVIDER_TEMPORARY_ERROR_PERCENT=5 docker compose up`, requests meet errors.
+With other rates, for example `PROVIDER_TEMPORARY_ERROR_PERCENT=30 docker compose up`, more requests meet errors.
 
 ## Tests
 
@@ -96,8 +99,11 @@ With the rates above, set for example as `PROVIDER_TEMPORARY_ERROR_PERCENT=5 doc
 make test            # type check, Vue tests, go vet, Go tests with the race detector and a real PostgreSQL
 make test-mutation   # plants faults in the segment rule, the content, the approval, the provider and the sending, and fails if the tests miss one
 make test-mutation PKG=internal/provider   # only the faults of one package
+make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=30 for more, SEED=7 for one
 make audit           # govulncheck and npm audit; needs the network
 ```
+
+`make test` runs the chaos test with one fixed seed: the real processes, two campaigns from the brief to the end, a killed worker, withdrawn permissions, a stop and raised error rates; then every message is compared with the records of the provider. The seed fixes what the test does, not how the processes take turns, so a seed that failed may pass the next time.
 
 All run in Docker, remove what they create and leave the development database alone. `make test-mutation` also updates `tools/mutation/caught.tsv`, which names the test that caught each fault, so that the next run starts with it. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
 
@@ -133,6 +139,8 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **The provider decides in the database.** Checking a key and recording its message are one statement; the limit is judged under a lock per channel, so several processes share one limit. A clock of the machine that cannot be set counts too.
 - **The queue is a table.** A worker leases a message for 60 seconds; the number of the attempt proves the lease, and a result without it is not written. No transaction is open while the provider answers.
 - **One row per channel holds the time of the next request,** a slot every 11.5 ms, so the number of workers does not matter. A slot that was missed is not used. At most 10 requests of a channel wait for an answer, counted for all workers in the database: what piles up while the network stands still fits into the limit too.
+- **The database decides what happens to a message next.** One read before each request finds the stop, the permission, the earlier attempts and the hour. Waits are times in the tables, so a restart loses none and all workers share those of a channel.
+- **A question counts for the limit** like a message, and "no record" is believed only once the request cannot be on its way any more: 10 seconds after an error of the provider, 60 after no answer.
 - **A message keeps one key for all its attempts,** so the provider delivers it once. The key holds a random part of the campaign and is never used again.
 - **The worker has a database role of its own,** which can change where a message stands but not its text, address or person. After the approval nobody can, not even the owner of the tables.
 
@@ -152,8 +160,14 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. There is no upper limit on segments prepared at the same time. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.
-- **Sending.** After an error of the provider or a lost answer a message is tried again only when its lease of 60 seconds has ended, and without an end. If the permission is withdrawn after an attempt with an unknown result, the message ends as "belirsiz". An approved campaign cannot be edited into a new one, and there is no screen to withdraw a permission; both were left out. A campaign cannot be stopped, and campaigns are sent in the order of their approval, so a small one waits for a large one before it. After the network stood still for more than 10 seconds, a channel sends about 77 a second for a minute. If something in the network keeps requests and passes them on more than a minute later, more than 100 can reach the provider in a second, but they are copies of messages that were sent again by then: in a trial 107 requests and at most 97 messages. Requests of single cut connections are not counted, because they cannot be told from the ones the provider drops: if something in the network kept many of them and passed them on together, the limit would be passed (109 in a second in a trial). A provider that needs more than about 115 ms for an answer slows sending down. If the database needs more than about 25 ms for a slot and a check, sending stops until it is faster.
-- **Mock provider.** It asks for no login; only containers of this compose project reach it. It refuses addresses of a wrong form, texts that show nothing and texts over the limits of the app, but does not know whether an address exists. Its limit is kept in the database and in the process. Providers on different machines (compose is one) could together pass more than 100 messages in one second if the clock of the database is set forward or a commit is slow; if that clock is set back, a full channel stays shut until the clock has caught up. When 100 or more requests in a row fail in the database, the channel opens one second after it is back. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the planned retry compares it with the `Date` header of the same answer instead of its own clock.
+- **Sending.** If a request arrives at the provider more than 60 seconds after it left, its message can already be closed: the page then says "atlandı", "iptal edildi" or "gönderilemedi", and the person gets it all the same, once. A `Retry-After` has no upper bound: a wrong one stops its channel for as long as it says, and a campaign that is stopped meanwhile stays "durduruluyor". An approved campaign cannot be edited into a new one, and there is no screen to withdraw a permission; both were left out. A stopped campaign cannot be resumed. Campaigns are sent in the order of their approval, so a small one waits for a large one before it. After the network stood still for more than 10 seconds, a channel sends about 77 a second for a minute. If something in the network keeps requests and passes them on more than a minute later, more than 100 can reach the provider in a second, but they are copies of messages that were sent again by then: in a trial 107 requests and at most 97 messages. Requests of single cut connections are not counted, because they cannot be told from the ones the provider drops: if something in the network kept many of them and passed them on together, the limit would be passed (109 in a second in a trial). A provider that needs more than about 115 ms for an answer slows sending down. If the database needs more than about 25 ms for a slot and a check, sending stops until it is faster.
+- **Clock jumps.** Waits, leases and limits use the clock of the database. If it jumps, as when a computer wakes up, some cases are still open and will be solved together once the whole process works from end to end:
+  - More than about 50 seconds ahead while an unanswered request is on its way: the message can be closed as "atlandı", "iptal edildi" or "gönderilemedi" and still reach the person, once (5 of 5 with a jump of 2 minutes).
+  - An hour ahead: messages that had an error before end as "gönderilemedi" (about 30 of 1,200).
+  - More than 60 seconds ahead while requests are stuck in the network: they are no longer counted, so more than 100 could arrive in a second (not tried).
+  - Ahead, with providers on different machines (compose is one): together they could pass more than 100 in a second.
+  - Back, while a channel of the provider is full: it stays shut until the clock has caught up.
+- **Mock provider.** It asks for no login; only containers of this compose project reach it. It refuses addresses of a wrong form, texts that show nothing and texts over the limits of the app, but does not know whether an address exists. Its limit is kept in the database and in the process. Providers on different machines (compose is one) could together pass more than 100 messages in one second if a commit is slow. When 100 or more requests in a row fail in the database, the channel opens one second after it is back. It shares the PostgreSQL server with the app, so both stop together. A `Retry-After` date is only as good as the clocks: the retry compares it with the `Date` header of the same answer instead of its own clock.
 - **Names.** Only Latin letters are accepted in first and last names.
 
 Reasons and measurements are in `DECISIONS.md`.
