@@ -26,7 +26,9 @@ import {
 import CampaignContent from '../components/CampaignContent.vue'
 import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
+import DifferenceList from '../components/DifferenceList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
+import { llmName } from '../texts'
 
 // How often a campaign that is being prepared is read again, and one that is
 // being sent if it cannot be watched.
@@ -329,8 +331,8 @@ void load()
 
 <template>
   <p><RouterLink to="/">← Kampanyalar</RouterLink></p>
-  <p v-if="failureText" role="alert">{{ failureText }}</p>
-  <p v-if="error" role="alert">{{ error }}</p>
+  <p v-if="failureText" role="alert" class="failure">{{ failureText }}</p>
+  <p v-if="error" role="alert" class="failure">{{ error }}</p>
   <p v-if="!campaign && !error">Yükleniyor…</p>
   <template v-if="campaign">
     <h2>Kampanya {{ campaign.id }}</h2>
@@ -379,6 +381,14 @@ void load()
       <ul data-test="conditions">
         <ConditionList :condition="campaign.conditions" />
       </ul>
+      <DifferenceList
+        v-if="campaign.differences?.length"
+        :differences="campaign.differences"
+        data-test="differences"
+      />
+      <p v-if="campaign.segment_by" data-test="segment-by">
+        Koşulları hazırlayan: {{ llmName(campaign.segment_by) }}
+      </p>
       <p v-if="!campaign.approved" data-test="segment-hint">
         Koşullar burada düzenlenemez. Değiştirmek için
         <RouterLink :to="`/?from=${campaign.id}`">brief'i değiştirip yeni bir kampanya</RouterLink> oluşturun.
@@ -409,6 +419,16 @@ void load()
 </template>
 
 <style scoped>
+/* It stays in sight: the button that was refused may be far down the page. */
+.failure {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  border-left: 4px solid #b00020;
+  background: #fff;
+  color: #000;
+}
 blockquote {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

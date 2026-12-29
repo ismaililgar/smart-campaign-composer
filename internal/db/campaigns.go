@@ -31,7 +31,7 @@ type Campaign struct {
 	Brief     string
 	State     State
 	Rule      segment.Rule // of a ready campaign
-	Message   string       // the question or the reason
+	Message   string       // the reason, or of a failed campaign the kind of the failure
 	Attempt   int
 	CreatedAt time.Time
 	// Interrupted: still preparing although its attempt has ended.
@@ -57,6 +57,9 @@ type Campaign struct {
 	// SendState is where the sending stands; empty before the approval. Read by
 	// Campaign and Campaigns.
 	SendState SendState
+	// SegmentBy and ContentBy are the LLM that made the stored rule and the stored
+	// texts: empty if there are none, or if the texts were typed without one.
+	SegmentBy, ContentBy string
 }
 
 // SendState is where the sending of an approved campaign stands.
@@ -127,7 +130,7 @@ const campaignColumns = `id, brief, state, message, attempt, created_at,
 	approved_at,
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'sms'),
 	(SELECT count(*) FROM messages m WHERE m.campaign_id = campaigns.id AND m.channel = 'email'),
-	channels_stated, turkish_stated, tone, texts_typed, ` + roundsColumn
+	channels_stated, turkish_stated, tone, texts_typed, segment_by, content_by, ` + roundsColumn
 
 func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	var c Campaign
@@ -137,7 +140,7 @@ func scanCampaign(row pgx.Row, more ...any) (Campaign, error) {
 	columns := []any{&c.ID, &c.Brief, &c.State, &c.Message, &c.Attempt, &c.CreatedAt, &c.Interrupted,
 		&c.Version, &c.Channels.SMS, &c.Channels.Email, &c.Texts.SMS, &c.Texts.Subject, &c.Texts.Body,
 		&c.ContentAttempt, &c.ContentProblem, &c.Content, &approved, &sms, &email,
-		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &c.Typed, &rounds}
+		&c.Stated.Channels, &c.Stated.Turkish, &c.Stated.Tone, &c.Typed, &c.SegmentBy, &c.ContentBy, &rounds}
 	err := row.Scan(append(columns, more...)...)
 	if approved != nil {
 		c.Receipt = &Receipt{ApprovedAt: *approved, SMS: sms, Email: email}
@@ -170,15 +173,24 @@ func (s *Store) CreateCampaignOnce(ctx context.Context, brief, key string) (c Ca
 	case !errors.Is(err, pgx.ErrNoRows):
 		return Campaign{}, false, fmt.Errorf("create campaign: %w", err)
 	}
-	c, err = scanCampaign(s.pool.QueryRow(ctx,
-		"SELECT "+campaignColumns+" FROM campaigns WHERE request_key = $1", stored))
+	c, err = s.CampaignOfKey(ctx, brief, key)
+	return c, false, err
+}
+
+// CampaignOfKey is the campaign that a request with key has stored for brief:
+// ErrNoCampaign if the key has none, ErrKeyReused if it has another brief.
+func (s *Store) CampaignOfKey(ctx context.Context, brief, key string) (Campaign, error) {
+	c, err := scanCampaign(s.pool.QueryRow(ctx,
+		"SELECT "+campaignColumns+" FROM campaigns WHERE request_key = $1", key))
 	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return Campaign{}, ErrNoCampaign
 	case err != nil:
-		return Campaign{}, false, fmt.Errorf("read the campaign of a key: %w", err)
+		return Campaign{}, fmt.Errorf("read the campaign of a key: %w", err)
 	case c.Brief != brief:
-		return Campaign{}, false, ErrKeyReused
+		return Campaign{}, ErrKeyReused
 	}
-	return c, false, nil
+	return c, nil
 }
 
 // speedWindow is the time the speed of a channel is the mean of.
@@ -313,16 +325,19 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 		on = *o.Channels
 	}
 	var rule []byte
+	by := ""
 	if o.State == Ready {
+		by = s.Model
 		var err error
 		if rule, err = encodeRule(o.Rule); err != nil {
 			return fmt.Errorf("finish campaign %d: %w", id, err)
 		}
 	}
 	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5,
-			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10
+			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10,
+			segment_by = $11
 		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`,
-		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone)
+		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone, by)
 	if err != nil {
 		return fmt.Errorf("finish campaign %d: %w", id, err)
 	}
@@ -341,9 +356,7 @@ func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
 		SET state = 'preparing', rule = NULL, message = '', attempt = attempt + 1,
 		    attempt_ends_at = now() + interval '70 seconds'
-		WHERE id = $1 AND state NOT IN ('ready', 'rewrite') AND NOT unanswered
-			AND (state <> 'preparing' OR attempt_ends_at <= now())
-		RETURNING `+campaignColumns, id))
+		WHERE id = $1 AND `+retryable+` RETURNING `+campaignColumns, id))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if _, err := s.Campaign(ctx, id); errors.Is(err, ErrNoCampaign) {
@@ -354,6 +367,26 @@ func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 		return Campaign{}, fmt.Errorf("claim campaign %d: %w", id, err)
 	}
 	return c, nil
+}
+
+// retryable selects a campaign that may be tried again.
+const retryable = `state NOT IN ('ready', 'rewrite') AND NOT unanswered
+	AND (state <> 'preparing' OR attempt_ends_at <= now())`
+
+// CheckAttempt is nil if ClaimAttempt would take campaign id now, else
+// ErrNoCampaign or ErrNotRetryable. It changes nothing.
+func (s *Store) CheckAttempt(ctx context.Context, id int64) error {
+	var would bool
+	err := s.pool.QueryRow(ctx, "SELECT ("+retryable+") IS TRUE FROM campaigns WHERE id = $1", id).Scan(&would)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNoCampaign
+	case err != nil:
+		return fmt.Errorf("check campaign %d: %w", id, err)
+	case !would:
+		return ErrNotRetryable
+	}
+	return nil
 }
 
 // EndAttempt ends a running attempt without a result, so that the campaign can

@@ -100,3 +100,37 @@ test('a second campaign for the same people is approved only after the separate 
   await page.reload()
   expect(numbers(await at(page, 'receipt').innerText())).toEqual(promised)
 })
+
+// Row 18: the button is far below the top of the page, where the refusal stands.
+test('a new text refused for want of a place is seen at the button', async ({ page }) => {
+  const message = 'Şu anda çok sayıda kampanya hazırlanıyor.'
+  await send(page, 'sepetine ürün ekleyip')
+  await at(page, 'question').getByRole('radio', { name: /30 günde hiç/ }).check()
+  await at(page, 'answer').click()
+  await expect(at(page, 'produce')).toBeEnabled()
+  const text = await at(page, 'body').innerText()
+
+  await page.route('**/content', (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 429, json: { error: message } }) : route.continue(),
+  )
+  await at(page, 'produce').click()
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeInViewport({ ratio: 1 })
+  await expect(at(page, 'produce')).toBeInViewport()
+  await expect(at(page, 'produce')).toBeEnabled()
+  expect(await at(page, 'body').innerText()).toBe(text)
+})
+
+// Row 18: the refusal of a new try is seen where the button is.
+test('a new try refused for want of a place is seen at the button', async ({ page }) => {
+  const message = 'Şu anda çok sayıda kampanya hazırlanıyor.'
+  await page.goto('/')
+  await page.locator('#brief').fill('merhaba')
+  await page.getByRole('button', { name: 'Gönder', exact: true }).click()
+  const retry = page.getByRole('button', { name: 'Tekrar dene' })
+  await expect(retry).toBeEnabled()
+  await page.route('**/segment', (route) => route.fulfill({ status: 429, json: { error: message } }))
+  await retry.click()
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeInViewport({ ratio: 1 })
+  await expect(retry).toBeInViewport()
+  await expect(retry).toBeEnabled()
+})

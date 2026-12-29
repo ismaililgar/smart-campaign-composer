@@ -12,7 +12,7 @@ import (
 	"campaign-composer/internal/visible"
 )
 
-const textsNotSaved = "Metinler kaydedilemedi."
+const textsUnknown = "Metinlerin kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın."
 
 // setTexts stores the texts the marketer typed. They are never logged.
 func (c *Campaigns) setTexts(w http.ResponseWriter, r *http.Request) {
@@ -41,13 +41,13 @@ func (c *Campaigns) setTexts(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	campaign, err := c.store.Campaign(ctx, n)
 	if err != nil {
-		refused(w, err, textsNotSaved)
+		refused(w, err, textsUnknown)
 		return
 	}
 	// A version to come could be the current one by the time of the save, with
 	// nothing checked. An older one never is again: the store says if it repeats.
 	if body.Version > campaign.Version {
-		refused(w, db.ErrOldVersion, textsNotSaved)
+		refused(w, db.ErrOldVersion, textsUnknown)
 		return
 	}
 	if body.Version == campaign.Version {
@@ -57,7 +57,7 @@ func (c *Campaigns) setTexts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if _, err := c.store.SetTexts(ctx, n, body.Version, texts); err != nil {
-		refused(w, err, textsNotSaved)
+		refused(w, err, textsUnknown)
 		return
 	}
 	// Read again: the answer is the campaign as the page shows it.

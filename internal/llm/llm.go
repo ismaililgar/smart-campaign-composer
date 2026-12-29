@@ -48,7 +48,36 @@ type Response struct {
 	Calls []ToolCall
 	Text  string // the answer to a request with Output
 	Raw   any
+	Usage Usage
 }
+
+// Usage is what an answer cost, in tokens. Output holds the thinking too.
+type Usage struct {
+	Input, Output, CacheRead, CacheWrite int64
+}
+
+// ErrorKind says what a failed call means for the marketer.
+type ErrorKind string
+
+const (
+	Busy    ErrorKind = "busy"    // it does not answer now; later it may
+	Access  ErrorKind = "access"  // the key, the credit or the model: trying again does not help
+	Refused ErrorKind = "refused" // the model declined to answer
+	Broken  ErrorKind = "broken"  // the answer is not whole, or the request was not taken
+)
+
+// CallError is a call that gave no answer that may be used. Its text never
+// holds the key, the request or a message of the API.
+type CallError struct {
+	Kind   ErrorKind
+	Reason string // for the log: status, type, stop reason, request id
+	Usage  Usage  // as far as it is known
+	Err    error  // only the end of the context, for errors.Is
+}
+
+func (e *CallError) Error() string { return "llm call: " + string(e.Kind) + ": " + e.Reason }
+
+func (e *CallError) Unwrap() error { return e.Err }
 
 // ToolCall is one call of a tool. Input is raw JSON and not to be trusted.
 type ToolCall struct {

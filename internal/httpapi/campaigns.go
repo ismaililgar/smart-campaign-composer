@@ -22,14 +22,18 @@ import (
 // CampaignStore is the data of the campaigns.
 type CampaignStore interface {
 	CreateCampaignOnce(ctx context.Context, brief, key string) (db.Campaign, bool, error)
+	CampaignOfKey(ctx context.Context, brief, key string) (db.Campaign, error)
 	Campaign(ctx context.Context, id int64) (db.Campaign, error)
 	Campaigns(ctx context.Context) ([]db.Campaign, error)
 	CountRecipients(ctx context.Context, rule segment.Rule, now time.Time) (db.RecipientCounts, error)
 	ClaimAttempt(ctx context.Context, id int64) (db.Campaign, error)
+	CheckAttempt(ctx context.Context, id int64) error
 	FinishAttempt(ctx context.Context, id int64, attempt int, o db.Outcome) error
 	EndAttempt(ctx context.Context, id int64, attempt int) error
 	AnswerQuestions(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
+	CheckAnswers(ctx context.Context, id int64, round int, answers []db.Answer) (db.Campaign, bool, error)
 	ClaimContent(ctx context.Context, id int64, version int) (db.Campaign, error)
+	CheckContent(ctx context.Context, id int64, version int) error
 	FinishContent(ctx context.Context, id int64, attempt int, t content.Texts, problem string) error
 	EndContent(ctx context.Context, id int64, attempt int) error
 	SetChannels(ctx context.Context, id int64, version int, on content.Channels) (db.Campaign, error)
@@ -37,13 +41,16 @@ type CampaignStore interface {
 	Preview(ctx context.Context, id int64, now time.Time) (db.Preview, error)
 	Approve(ctx context.Context, id int64, a db.Approval, now time.Time) (db.Receipt, error)
 	Stop(ctx context.Context, campaign int64) (db.Progress, error)
+	RecordCall(ctx context.Context, c db.Call) error
 }
 
 // LLM is the model that prepares segments, and what the screen says about it.
 type LLM struct {
 	Client   llm.Client
+	Name     string // of the model, for the records
 	Mock     bool
 	Examples []string // briefs it is known to understand
+	AtOnce   int      // pieces of work that may call it at once; 0: 5
 }
 
 const noCampaign = "Böyle bir kampanya yok."
@@ -146,7 +153,7 @@ func view(c db.Campaign) campaignView {
 			v.Message = "Mock LLM “" + c.Message + "” sözcüğünü anlayamadı."
 		}
 	case "failed":
-		v.Message = "Segment hazırlanamadı."
+		v.Message = "Segment hazırlanamadı." + callFailures[llm.ErrorKind(c.Message)]
 	case "interrupted":
 		v.Message = "Hazırlık yarıda kaldı."
 	}
@@ -231,17 +238,41 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, created, err := c.store.CreateCampaignOnce(ctx, brief, key)
+	var campaign db.Campaign
+	var created bool
+	var err error
+	noPlace := c.inPlace(ctx, func() *job {
+		campaign, created, err = c.store.CreateCampaignOnce(ctx, brief, key)
+		if err != nil || !created {
+			return nil
+		}
+		return c.preparation(campaign)
+	})
+	// Without a place, a brief that is stored already still gets its answer.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() (err error) {
+			if key == "" {
+				return errFull
+			}
+			if campaign, err = c.store.CampaignOfKey(ctx, brief, key); errors.Is(err, db.ErrNoCampaign) {
+				return errFull
+			}
+			return err
+		}); !ok {
+			return
+		}
+	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busyBrief)
 	case errors.Is(err, db.ErrKeyReused):
 		writeError(w, http.StatusConflict, "Bu istek anahtarı başka bir brief için kullanılmış.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Kampanya kaydedilemedi.")
+		writeError(w, http.StatusInternalServerError, "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.")
 	case !created:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusCreated, map[string]int64{"id": campaign.ID})
 	}
 }
@@ -295,17 +326,36 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, err := c.store.ClaimAttempt(ctx, n)
+	var campaign db.Campaign
+	var err error
+	noPlace := c.inPlace(ctx, func() *job {
+		if campaign, err = c.store.ClaimAttempt(ctx, n); err != nil {
+			return nil
+		}
+		return c.preparation(campaign)
+	})
+	// Without a place, a request that would start nothing still hears why.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() error {
+			if err := c.store.CheckAttempt(ctx, n); err != nil {
+				return err
+			}
+			return errFull
+		}); !ok {
+			return
+		}
+	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busyRetry)
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
 	case errors.Is(err, db.ErrNotRetryable):
 		writeError(w, http.StatusConflict, "Bu kampanya şu anda yeniden denenemez.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Kampanya yeniden denenemedi.")
+		writeError(w, http.StatusInternalServerError, "Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.")
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 	}
 }

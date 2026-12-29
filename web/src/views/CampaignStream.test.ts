@@ -209,6 +209,21 @@ describe('texts that are being written', () => {
     app.unmount()
   })
 
+  it('are taken back when the production fails in the middle', async () => {
+    const { answers } = stub({ 'GET /api/campaigns/3': running(texts) })
+    const app = await page()
+    await open()[0]!.tell('text', { sms: 'Yarım kalan', subject: '', body: '' })
+    expect(app.text()).toContain('Yarım kalan')
+    const problem = 'İçerik hazırlanamadı.'
+    answers['GET /api/campaigns/3'] = json(campaign({ version: 5, content: { ...content('failed', texts), problem } }))
+    await open()[0]!.tell('end')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(app.text()).not.toContain('Yarım kalan')
+    expect(app.text()).toContain(problem)
+    expect(app.text()).toContain('Önceki metin')
+    app.unmount()
+  })
+
   it('of an earlier production are not shown with a new one', async () => {
     const { answers } = stub({
       'GET /api/campaigns/3': running(),

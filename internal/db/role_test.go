@@ -20,6 +20,7 @@ var appRights = map[string][]string{
 	"campaigns":         {"INSERT", "SELECT", "UPDATE"},
 	"cart_additions":    {"SELECT"},
 	"clarifications":    {"INSERT", "SELECT", "UPDATE"},
+	"llm_calls":         {"INSERT"},
 	"messages":          {"INSERT", "SELECT"},
 	"orders":            {"SELECT"},
 	"people":            {"SELECT"},

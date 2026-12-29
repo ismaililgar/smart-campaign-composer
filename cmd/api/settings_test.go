@@ -74,3 +74,24 @@ func TestStartupStopsOnAWrongDatabaseSetting(t *testing.T) {
 		}
 	}
 }
+
+// The name of the model is logged and shown on the page, so a key that was
+// pasted into the wrong variable must stop the start.
+func TestStartupStopsOnAModelThatIsNoName(t *testing.T) {
+	for _, value := range []string{"sk-ant-s3cret", "SK-ANT-s3cret", " sk-ant-s3cret\n", "a s3cret", "s3cret\nb", "s3cret/b",
+		"s3cret" + strings.Repeat("a", 95), "müdels3cret"} {
+		_, err := read(func(env map[string]string) {
+			env["ANTHROPIC_API_KEY"], env["ANTHROPIC_MODEL"] = "sk-ant-s3cret", value
+		})
+		if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_MODEL") || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("ANTHROPIC_MODEL=%q: %v; want an error that names the setting only", value, err)
+		}
+	}
+	for _, value := range []string{"claude-haiku-5-5", "claude-opus-4-5@20251101", strings.Repeat("a", 100)} {
+		if _, err := read(func(env map[string]string) {
+			env["ANTHROPIC_API_KEY"], env["ANTHROPIC_MODEL"] = "sk-ant-s3cret", value
+		}); err != nil {
+			t.Errorf("ANTHROPIC_MODEL=%q: %v", value, err)
+		}
+	}
+}

@@ -485,6 +485,7 @@ var changes = map[string]string{
 	"unanswered": "NOT unanswered", "channels_stated": "NOT channels_stated",
 	"turkish_stated": "NOT turkish_stated", "tone": "'neşeli'",
 	"texts_typed": "NOT texts_typed",
+	"segment_by":  "'another'", "content_by": "'another'",
 }
 
 // Row 27: what the app can ask for.

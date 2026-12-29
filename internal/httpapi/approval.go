@@ -89,7 +89,7 @@ func (c *Campaigns) approve(w http.ResponseWriter, r *http.Request) {
 	receipt, err := c.store.Approve(ctx, n,
 		db.Approval{Version: body.Version, List: body.List, Repeats: body.Repeats}, time.Now())
 	if err != nil {
-		refused(w, err, "Kampanya onaylanamadı.")
+		refused(w, err, "Kampanyanın onaylanıp onaylanmadığı bilinmiyor; kampanyanın durumuna bakın.")
 		return
 	}
 	writeJSON(w, http.StatusOK, receiptView(receipt))

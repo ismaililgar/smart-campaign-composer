@@ -1,0 +1,30 @@
+# Used by `make eval` only, and apart from compose.test.yaml: no test gets the key.
+# No published ports and no volumes; the Makefile mounts eval/results.
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: eval
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  eval:
+    build:
+      context: .
+      target: eval
+    environment:
+      EVAL_DATABASE_URL: postgres://postgres:eval@postgres:5432/postgres?sslmode=disable
+      EVAL_RESULTS: /results
+      EVAL_SPEND: ${SPEND:-}
+      EVAL_MOCK: ${MOCK:-}
+      # From the shell or .env. Without a key the mock is measured.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy

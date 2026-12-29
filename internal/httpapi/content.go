@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -21,12 +20,16 @@ import (
 
 // readyView is what a campaign with a ready segment adds.
 type readyView struct {
-	Version  int           `json:"version"`
-	Channels channelsView  `json:"channels"`
-	Content  contentView   `json:"content"`
-	Settings []settingView `json:"settings"`
-	Approved *receiptView  `json:"approved,omitempty"`
-	Progress *progressView `json:"progress,omitempty"`
+	Version int `json:"version"`
+	// SegmentBy and Content.By are the LLM that made what is stored.
+	SegmentBy string `json:"segment_by"`
+	// Differences are the places where the brief and the rule may not agree.
+	Differences []string      `json:"differences"`
+	Channels    channelsView  `json:"channels"`
+	Content     contentView   `json:"content"`
+	Settings    []settingView `json:"settings"`
+	Approved    *receiptView  `json:"approved,omitempty"`
+	Progress    *progressView `json:"progress,omitempty"`
 
 	ByChannel *byChannelView `json:"by_channel,omitempty"`
 }
@@ -76,6 +79,7 @@ type contentView struct {
 	Body     string          `json:"body"`
 	Warnings []string        `json:"warnings"`
 	Typed    bool            `json:"typed"` // by hand
+	By       string          `json:"by"`
 }
 
 type receiptView struct {
@@ -93,10 +97,10 @@ func fullView(c db.Campaign) campaignView {
 		return v
 	}
 	v.readyView = &readyView{
-		Version: c.Version, Channels: channelsView(c.Channels), Settings: settingsOf(c),
+		Version: c.Version, SegmentBy: c.SegmentBy, Differences: differencesOf(c), Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
-			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed,
+			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed, By: c.ContentBy,
 		},
 	}
 	// A channel without a text has nothing to warn about.
@@ -169,7 +173,7 @@ func sentence(p content.Problem) string {
 func contentProblem(err error) string {
 	var invalid *composer.InvalidContent
 	if !errors.As(err, &invalid) {
-		return "İçerik hazırlanamadı."
+		return "İçerik hazırlanamadı." + callFailures[failureKind(err)]
 	}
 	all := []string{"Yazılan metin kurallara uymadı."}
 	for _, p := range invalid.Problems {
@@ -222,11 +226,12 @@ func (c *Campaigns) produce(campaign db.Campaign) {
 func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign, show func(content.Texts)) (t content.Texts, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("panic while writing: %v\n%s", p, debug.Stack())
+			logPanic("writing", p)
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Stream(ctx, c.model.Client, campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
+	return composer.Stream(ctx, c.recording(campaign.ID, db.ForContent, campaign.ContentAttempt),
+		campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {
@@ -296,12 +301,33 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, err := c.store.ClaimContent(ctx, n, body.Version)
-	if err != nil {
-		refused(w, err, "İçerik yeniden üretilemedi.")
+	var campaign db.Campaign
+	var err error
+	noPlace := c.inPlace(ctx, func() *job {
+		if campaign, err = c.store.ClaimContent(ctx, n, body.Version); err != nil {
+			return nil
+		}
+		return &job{run: func() { c.produce(campaign) }, cut: func() { c.endContent(campaign) }}
+	})
+	// Without a place, a request that would start nothing still hears why.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() error {
+			if err := c.store.CheckContent(ctx, n, body.Version); err != nil {
+				return err
+			}
+			return errFull
+		}); !ok {
+			return
+		}
+	}
+	if errors.Is(err, errFull) {
+		writeError(w, http.StatusTooManyRequests, busyContent)
 		return
 	}
-	c.background(func() { c.produce(campaign) }, func() { c.endContent(campaign) })
+	if err != nil {
+		refused(w, err, "Yeni metnin hazırlanmaya başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.")
+		return
+	}
 	writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 }
 
@@ -327,7 +353,7 @@ func (c *Campaigns) setChannels(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	_, err := c.store.SetChannels(ctx, n, body.Version, content.Channels{SMS: *body.SMS, Email: *body.Email})
 	if err != nil {
-		refused(w, err, "Kanallar kaydedilemedi.")
+		refused(w, err, "Kanalların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.")
 		return
 	}
 	// Read again: the answer is the campaign as the page shows it.

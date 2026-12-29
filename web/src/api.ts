@@ -26,7 +26,8 @@ export class ApiError extends Error {
 }
 
 // request returns the JSON of the answer. general is shown when the server says
-// nothing that can be shown.
+// nothing that can be shown. The change may have been stored all the same, so it
+// never says that it was not.
 async function request<T>(general: string, url: string, init?: RequestInit): Promise<T> {
   let response: Response | undefined
   let body: unknown
@@ -70,7 +71,7 @@ export function fetchLLM(): Promise<LLMInfo> {
 
 // key stands for one wish of one brief: the server keeps one campaign for it.
 export async function createCampaign(brief: string, key: string): Promise<number> {
-  const general = 'Kampanya gönderilemedi.'
+  const general = 'Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.'
   const body = await request<{ id?: number }>(general, '/api/campaigns', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
@@ -102,6 +103,8 @@ export interface Content extends Texts {
   warnings: string[]
   // Typed by hand, not written by the LLM.
   typed?: boolean
+  // The LLM that wrote it: "mock", the name of a model, or empty.
+  by?: string
 }
 
 // Receipt is what an approval did.
@@ -179,6 +182,10 @@ export interface Campaign extends Omit<CampaignSummary, 'sending'> {
   settings?: Setting[]
   // Of a campaign with a ready segment.
   version?: number
+  // The LLM that made the conditions, as in Content.
+  segment_by?: string
+  // Where the brief and the conditions may not agree.
+  differences?: string[]
   channels?: Channels
   content?: Content
   approved?: Receipt
@@ -214,14 +221,14 @@ export async function fetchRecipients(id: string): Promise<Recipients> {
 }
 
 export async function retryCampaign(id: string): Promise<void> {
-  await request('Kampanya yeniden denenemedi.', `/api/campaigns/${encodeURIComponent(id)}/segment`, {
+  await request('Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.', `/api/campaigns/${encodeURIComponent(id)}/segment`, {
     method: 'POST',
   })
 }
 
 export async function answerQuestions(id: string, round: number, answers: Answer[]): Promise<void> {
   const url = `/api/campaigns/${encodeURIComponent(id)}/answers`
-  await request('Cevaplar gönderilemedi.', url, send('POST', { round, answers }))
+  await request('Cevapların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.', url, send('POST', { round, answers }))
 }
 
 // Approval is what is about to be approved.
@@ -249,18 +256,18 @@ export async function fetchPreview(id: string): Promise<Preview> {
 }
 
 export async function produceContent(id: string, version: number): Promise<void> {
-  await request('İçerik yeniden üretilemedi.', campaignURL(id, 'content'), send('POST', { version }))
+  await request('Yeni metnin hazırlanmaya başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.', campaignURL(id, 'content'), send('POST', { version }))
 }
 
 export async function saveChannels(id: string, version: number, channels: Channels): Promise<void> {
   const body = { version, ...channels }
-  await request('Kanallar kaydedilemedi.', campaignURL(id, 'channels'), send('PUT', body))
+  await request('Kanalların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.', campaignURL(id, 'channels'), send('PUT', body))
 }
 
 // saveTexts sends the texts of the channels that are on, with the version they
 // were typed on.
 export async function saveTexts(id: string, version: number, texts: Partial<Texts>): Promise<void> {
-  await request('Metin kaydedilemedi.', campaignURL(id, 'texts'), send('PUT', { version, ...texts }))
+  await request('Metinlerin kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.', campaignURL(id, 'texts'), send('PUT', { version, ...texts }))
 }
 
 // followTexts shows the texts while they are written, until ended is called or
@@ -306,12 +313,12 @@ export async function approveCampaign(
   repeats: number[],
 ): Promise<void> {
   const url = campaignURL(id, 'approval')
-  await request('Kampanya onaylanamadı.', url, send('POST', { version, list, repeats }))
+  await request('Kampanyanın onaylanıp onaylanmadığı bilinmiyor; kampanyanın durumuna bakın.', url, send('POST', { version, list, repeats }))
 }
 
 // stopCampaign stops the sending for good and answers where the messages stand.
 export async function stopCampaign(id: string): Promise<Progress> {
-  const general = 'Gönderim durdurulamadı.'
+  const general = 'Gönderimin durup durmadığı bilinmiyor; kampanyanın durumuna bakın.'
   const body = await request<Partial<Progress>>(general, campaignURL(id, 'stop'), { method: 'POST' })
   if (typeof body.completed !== 'boolean') throw new ApiError(general)
   return body as Progress

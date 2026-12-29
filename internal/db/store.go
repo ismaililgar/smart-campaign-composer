@@ -9,6 +9,9 @@ import (
 // Store runs the application's queries.
 type Store struct {
 	pool *pgxpool.Pool
+	// Model is the LLM whose calls and results this store records. It is set
+	// before the first query and holds for the life of the process.
+	Model string
 }
 
 // NewStore returns a Store using pool.

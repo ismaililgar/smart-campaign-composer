@@ -67,3 +67,22 @@ func countRecipients(ctx context.Context, q querier, rule segment.Rule, now time
 	c.Everyone = rule.IsEveryone() || c.Reachable.Total > 0 && c.Selected.Total == c.Reachable.Total
 	return c, nil
 }
+
+// Selected returns the ids of the people rule selects at the instant now, in
+// order, whether they permit a channel or not. The eval compares rules by it.
+func (s *Store) Selected(ctx context.Context, rule segment.Rule, now time.Time) ([]int64, error) {
+	root, ok := rule.Root()
+	if !ok {
+		return nil, errors.New("selected people: no rule")
+	}
+	b := sqlBuilder{today: calendar.Today(now)}
+	rows, err := s.pool.Query(ctx, "SELECT p.id FROM people p WHERE "+b.group(root)+" ORDER BY p.id", b.args...)
+	if err != nil {
+		return nil, fmt.Errorf("selected people: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("selected people: %w", err)
+	}
+	return ids, nil
+}

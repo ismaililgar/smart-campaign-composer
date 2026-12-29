@@ -176,8 +176,31 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := detached(r)
 	defer cancel()
-	campaign, started, err := c.store.AnswerQuestions(ctx, n, round, answers)
+	var campaign db.Campaign
+	var started bool
+	var err error
+	noPlace := c.inPlace(ctx, func() *job {
+		campaign, started, err = c.store.AnswerQuestions(ctx, n, round, answers)
+		if err != nil || !started {
+			return nil
+		}
+		return c.preparation(campaign)
+	})
+	// Without a place, answers that are stored already still get their answer.
+	if noPlace != nil {
+		if err, ok = unplaced(w, noPlace, func() (err error) {
+			var open bool
+			if campaign, open, err = c.store.CheckAnswers(ctx, n, round, answers); err == nil && open {
+				return errFull
+			}
+			return err
+		}); !ok {
+			return
+		}
+	}
 	switch {
+	case errors.Is(err, errFull):
+		writeError(w, http.StatusTooManyRequests, busyAnswers)
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
 	case errors.Is(err, db.ErrBadAnswers):
@@ -188,11 +211,10 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Bu sorular başka cevaplarla yanıtlanmış.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Cevaplar kaydedilemedi.")
+		writeError(w, http.StatusInternalServerError, "Cevapların kaydedilip kaydedilmediği bilinmiyor; kampanyanın durumuna bakın.")
 	case !started:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:
-		c.prepare(campaign)
 		writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -33,6 +34,7 @@ type Campaigns struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	mu     sync.Mutex // guards the start of a preparation against Stop
+	places *places
 
 	live liveTexts
 }
@@ -40,7 +42,8 @@ type Campaigns struct {
 // NewCampaigns returns the campaigns of store, prepared with model.
 func NewCampaigns(store CampaignStore, model LLM) *Campaigns {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel, live: newLiveTexts()}
+	return &Campaigns{store: store, model: model, ctx: ctx, cancel: cancel,
+		places: newPlaces(model.AtOnce), live: newLiveTexts()}
 }
 
 // Stop cancels the preparations that are running, ends their attempts and waits
@@ -50,11 +53,6 @@ func (c *Campaigns) Stop() {
 	c.cancel()
 	c.mu.Unlock()
 	c.wg.Wait()
-}
-
-// prepare starts the work on the attempt of campaign.
-func (c *Campaigns) prepare(campaign db.Campaign) {
-	c.background(func() { c.attempt(campaign) }, func() { c.end(campaign) })
 }
 
 // background runs work, or stopped if the process is stopping.
@@ -85,7 +83,7 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 		outcome = db.Outcome{State: db.NotRecognized}
 	case err != nil:
 		log.Printf("campaign %d: %v", campaign.ID, err)
-		outcome = db.Outcome{State: db.Failed}
+		outcome = db.Outcome{State: db.Failed, Message: string(failureKind(err))}
 	case result.Kind == composer.Rule:
 		outcome.State = db.Ready
 		outcome.Channels, outcome.Turkish, outcome.Tone = result.Channels, result.Turkish, result.Tone
@@ -105,12 +103,22 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 func (c *Campaigns) compose(ctx context.Context, campaign db.Campaign) (result composer.Result, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("panic while preparing: %v\n%s", p, debug.Stack())
+			logPanic("preparing", p)
 			err = fmt.Errorf("panic while preparing")
 		}
 	}()
-	return composer.Compose(ctx, c.model.Client, campaign.Brief, calendar.Today(time.Now()),
+	return composer.Compose(ctx, c.recording(campaign.ID, db.ForSegment, campaign.Attempt), campaign.Brief, calendar.Today(time.Now()),
 		answersOf(campaign.Rounds)...)
+}
+
+// logPanic logs where a panic was. Its value may quote the request, so only an error
+// of Go itself is written out.
+func logPanic(while string, value any) {
+	what := fmt.Sprintf("a value of type %T", value)
+	if e, ok := value.(runtime.Error); ok {
+		what = e.Error()
+	}
+	log.Printf("panic while %s: %s\n%s", while, what, debug.Stack())
 }
 
 // end ends an attempt that was cut off, so that it can be tried again at once.

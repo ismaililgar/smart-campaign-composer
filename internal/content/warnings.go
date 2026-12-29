@@ -30,9 +30,12 @@ const (
 )
 
 var (
-	promised  = regexp.MustCompile(wordStart + `(` + free + `|` + oldFree + `|` + others + `)\p{L}*`)
-	isFree    = regexp.MustCompile(`^(?:` + free + `)$`)
-	givesFree = regexp.MustCompile(wordStart + `(?:` + free + `|` + oldFree + `)`)
+	promised = regexp.MustCompile(wordStart + `(` + free + `|` + oldFree + `|` + others + `)\p{L}*`)
+	isFree   = regexp.MustCompile(`^(?:` + free + `)$`)
+	// boughtFromUs is what follows "bizden" where it says from whom was bought, as in
+	// "bizden yaptığınız alışverişler". A sign between them starts something else.
+	boughtFromUs = regexp.MustCompile(`^ +(?:\p{L}+ +)?(?:yaptığın|aldığın|verdiğin|ettiğin)`)
+	givesFree    = regexp.MustCompile(wordStart + `(?:` + free + `|` + oldFree + `)`)
 )
 
 // oneLine turns every kind of space into a plain one, for words written apart.
@@ -87,6 +90,9 @@ func Warnings(t Texts, on Channels, brief string, rule segment.Rule) []Problem {
 		low, text := oneLine(lower(f.text)), []rune(f.text)
 		for _, m := range promised.FindAllStringSubmatchIndex(low, -1) {
 			if strings.Contains(lowered, low[m[2]:m[3]]) {
+				continue
+			}
+			if low[m[2]:m[1]] == "bizden" && boughtFromUs.MatchString(low[m[1]:]) {
 				continue
 			}
 			if word := low[m[2]:m[3]]; givenFree && isFree.MatchString(word) || discount && word == "indirim" {

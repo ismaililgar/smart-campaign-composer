@@ -7,3 +7,5 @@ web/dist/
 e2e/node_modules/
 # Screenshots of a browser test that failed.
 e2e/results/
+# What the eval says of the mock; the runs of Claude are kept.
+eval/results/mock.*

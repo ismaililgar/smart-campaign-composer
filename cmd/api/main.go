@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"campaign-composer/internal/claude"
 	"campaign-composer/internal/db"
 	"campaign-composer/internal/httpapi"
 	"campaign-composer/internal/mockllm"
@@ -37,11 +38,22 @@ func run(ctx context.Context, getenv func(string) string, listen func() (net.Lis
 	if err != nil {
 		return err
 	}
-	// The mock is the only model there is so far.
+	return serve(ctx, s, chooseModel(s), listen)
+}
+
+// chooseModel is Claude if there is a key, else the mock. The choice holds for
+// the life of the process: after an error of Claude the mock never answers in
+// its place.
+func chooseModel(s settings) httpapi.LLM {
+	if s.llmKey != "" {
+		client := claude.New(claude.Config{Key: s.llmKey, Model: s.llmModel, BaseURL: s.llmBaseURL})
+		log.Printf("the model %s answers", client.Model())
+		return httpapi.LLM{Client: client, Name: client.Model()}
+	}
+	log.Print("the mock LLM answers")
 	// With this pause the mock takes 1 to 2 seconds for a text, so that the
 	// marketer sees it being written, as with a real model.
-	model := mockllm.Paced(25 * time.Millisecond)
-	return serve(ctx, s, httpapi.LLM{Client: model, Mock: true, Examples: mockllm.Examples}, listen)
+	return httpapi.LLM{Client: mockllm.Paced(25 * time.Millisecond), Name: "mock", Mock: true, Examples: mockllm.Examples}
 }
 
 // serve is run with the settings read and the model chosen.
@@ -52,6 +64,7 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 	}
 	defer pool.Close()
 	store := db.NewStore(pool)
+	store.Model = model.Name
 	campaigns := httpapi.NewCampaigns(store, model)
 	// Deferred after the pool: the attempts end while it is still open.
 	defer campaigns.Stop()

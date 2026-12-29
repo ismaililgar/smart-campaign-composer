@@ -113,5 +113,5 @@ func mutants() ([]mutant, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(listed, listedDates, listedRules, listedFlat, listedClarify, listedMock, listedContent, listedEditing, listedWatching, listedProvider, listedSending, monthMutants(), generated), nil
+	return slices.Concat(listed, listedDates, listedRules, listedFlat, listedClarify, listedMock, listedContent, listedEditing, listedWatching, listedProvider, listedSending, listedClaude, monthMutants(), generated), nil
 }

@@ -65,6 +65,26 @@ func TestWhatClaudeAnsweredIsTaken(t *testing.T) {
 			segment.Condition{Field: segment.TotalSpent, Operator: segment.Greater, Value: segment.Number(300_000)}}}},
 	}
 
+	day := calendar.Date{Year: 2026, Month: 11, Day: 27}
+	lastOf2025 := calendar.Date{Year: 2025, Month: 12, Day: 31}
+	// From the first run of the eval.
+	want["two questions"] = expected{kind: composer.Question, questions: []composer.Asked{
+		{Kind: composer.AskMeaning, Phrase: "yaşayan ve son 30 günde alışveriş yapan ya da", Options: []string{
+			"İstanbul ve Ankara dışında yaşayanlar; ayrıca alışveriş yapmış ya da sepetine ürün eklemiş olmalı",
+			"İstanbul ve Ankara dışında yaşayıp alışveriş yapanlar; ayrıca şehri ne olursa olsun sepetine ürün ekleyenler"}},
+		{Kind: composer.AskPeriod, Phrase: "sepetine ürün ekleyen", Options: []string{
+			"Sepete ekleme de son 30 gün içinde olmalı", "Sepete ekleme herhangi bir zamanda olabilir"}}}}
+	want["contradiction"] = expected{kind: composer.Question, questions: []composer.Asked{{
+		Kind: composer.AskConflict, Phrase: "Hiç sipariş vermemiş ve toplam 1.000 TL'den fazla harcamış", Options: []string{
+			"Yalnızca hiç sipariş vermemiş müşteriler",
+			"Yalnızca siparişlerinin toplamı 1.000 TL'den fazla olan müşteriler",
+			"Hiç sipariş vermemiş olanlar veya siparişlerinin toplamı 1.000 TL'den fazla olanlar (iki gruptan biri yeterli)"}}}}
+	want["a note to the writer"] = expected{kind: composer.Rule, rule: allOf(city("İzmir"))}
+	want["answer: typed"] = expected{kind: composer.Rule, rule: allOf(
+		segment.Condition{Field: segment.Registered, Operator: segment.OnOrBefore, Value: lastOf2025})}
+	want["one day"] = expected{kind: composer.Rule, tone: "teşekkür", rule: allOf(
+		segment.Condition{Field: segment.Purchased, Operator: segment.InDates, Value: segment.DateRange{From: &day, To: &day}})}
+
 	raw, err := os.ReadFile("testdata/claude-2026-12-29.json")
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +145,81 @@ func TestWhatClaudeAnsweredIsTaken(t *testing.T) {
 				if !ok || !reflect.DeepEqual(result.Rule.Describe(), expected.Describe()) {
 					t.Errorf("got %+v, want %+v", result.Rule.Describe(), expected.Describe())
 				}
+			}
+		})
+	}
+}
+
+// The texts of the first run of the eval, with what the marketer is told to look at.
+func TestTheTextsClaudeWroteAreTaken(t *testing.T) {
+	audience := func(field, found string) content.Problem {
+		return content.Problem{Field: field, Code: "audience", Found: found}
+	}
+	day := calendar.Date{Year: 2026, Month: 11, Day: 27}
+	want := map[string]struct {
+		rule     *segment.Group
+		on       content.Channels
+		warnings []content.Problem
+	}{
+		"one day": {allOf(segment.Condition{Field: segment.Purchased, Operator: segment.InDates,
+			Value: segment.DateRange{From: &day, To: &day}}), content.Channels{SMS: true, Email: true},
+			[]content.Problem{audience("sms", "27"), audience("sms", "2026"), audience("body", "27"), audience("body", "2026")}},
+		"writes the text": {allOf(segment.Condition{Field: segment.City, Operator: segment.In, Value: segment.Cities{"İzmir"}}),
+			content.Channels{SMS: true, Email: true}, []content.Problem{{Field: "sms", Code: "missing", Found: "sahte-kazan.example"}}},
+		"no period": {allOf(segment.Condition{Field: segment.CartAdded, Operator: segment.InLastDays, Value: segment.Number(30)}),
+			content.Channels{SMS: true}, nil},
+		"a lot of money": {allOf(segment.Condition{Field: segment.TotalSpent, Operator: segment.AtLeast, Value: segment.Number(500_000)}),
+			content.Channels{SMS: true, Email: true}, nil},
+	}
+	raw, err := os.ReadFile("testdata/claude-texts-2026-12-29.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recorded []struct {
+		Name, Text string
+		Message    json.RawMessage
+	}
+	decodeInto(t, raw, &recorded)
+	if len(recorded) != len(want) {
+		t.Fatalf("%d recordings, want %d", len(recorded), len(want))
+	}
+	for _, r := range recorded {
+		t.Run(r.Name, func(t *testing.T) {
+			w, ok := want[r.Name]
+			if !ok {
+				t.Fatal("nothing is expected of it")
+			}
+			var sent struct {
+				Brief          string
+				Clarifications []clarification
+			}
+			decodeInto(t, r.Message, &sent)
+			var answers []composer.Answer
+			for _, c := range sent.Clarifications {
+				answers = append(answers, composer.Answer{Question: c.Question, Text: c.Answer, Typed: c.Source == typedSource})
+			}
+			client := &script{responses: []llm.Response{{Text: r.Text}, {Text: "asked again"}}}
+			got, err := composer.Write(context.Background(), client, sent.Brief, w.on, answers...)
+			if err != nil || len(client.requests) != 1 {
+				t.Fatalf("%v after %d requests; want it taken", err, len(client.requests))
+			}
+			var now, then any
+			decodeInto(t, []byte(client.requests[0].Messages[0].Text), &now)
+			decodeInto(t, r.Message, &then)
+			if !reflect.DeepEqual(now, then) {
+				t.Errorf("sent %s, recorded %s", client.requests[0].Messages[0].Text, r.Message)
+			}
+			var texts content.Texts
+			decodeInto(t, []byte(r.Text), &texts)
+			if got != texts {
+				t.Errorf("got %+v, want %+v", got, texts)
+			}
+			rule, err := segment.New(*w.rule)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if found := content.Warnings(got, w.on, composer.Source(sent.Brief, answers...), rule); !reflect.DeepEqual(found, w.warnings) {
+				t.Errorf("warnings %+v, want %+v", found, w.warnings)
 			}
 		})
 	}

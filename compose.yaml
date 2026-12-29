@@ -30,6 +30,9 @@ services:
       WORKER_DATABASE_URL: postgres://campaign_worker:campaign_worker@postgres:5432/campaign?sslmode=disable&connect_timeout=5
       # Adds the 5,000 fake people to a database that has nobody.
       SEED_PEOPLE: "true"
+      # From the shell or .env. Without a key the mock LLM answers.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

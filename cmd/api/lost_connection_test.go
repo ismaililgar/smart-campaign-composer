@@ -230,7 +230,7 @@ func TestLoginOfTheProcessThatLosesEveryConnection(t *testing.T) {
 		}
 	}
 	if status, body := request(t, "POST", base+"/api/campaigns", `{"brief":"`+everyone+`"}`); status != 500 ||
-		!strings.Contains(body, "Kampanya kaydedilemedi.") {
+		!strings.Contains(body, "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.") {
 		t.Errorf("a brief without a database: %d %s", status, body)
 	}
 	model.release <- struct{}{}

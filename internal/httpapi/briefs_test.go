@@ -78,7 +78,7 @@ func TestBriefsAtTheSameTimeKeepTheirOwnConditions(t *testing.T) {
 			return llm.Response{}, fmt.Errorf("only %d of %d briefs at the same time", arrived.Load(), n)
 		}
 		return mock.Respond(ctx, r)
-	})})
+	}), AtOnce: n})
 
 	briefs, ids := [n]string{}, [n]int64{}
 	want := [n][]string{}
