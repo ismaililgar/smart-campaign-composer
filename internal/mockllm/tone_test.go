@@ -99,3 +99,15 @@ func TestTheOccasionGivesWayToTheLink(t *testing.T) {
 		}
 	}
 }
+
+// Row 8: the longest sentence with the longest code and no discount.
+func TestTheOccasionGivesWayToALongCode(t *testing.T) {
+	const thanks = "teşekkür ederiz"
+	for length, has := range map[int]bool{3: true, 20: false} {
+		brief := "Herkese teşekkür mesajı gönder " + strings.Repeat("A", length) + " koduyla"
+		sms := written(t, brief, content.Channels{SMS: true}).SMS
+		if longest(sms) > content.MaxSMS || strings.Contains(sms, thanks) != has || !strings.Contains(sms, "Kod: AAA") {
+			t.Errorf("%q: %q has %d characters with the longest values", brief, sms, longest(sms))
+		}
+	}
+}
