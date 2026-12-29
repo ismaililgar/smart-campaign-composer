@@ -209,6 +209,24 @@ describe('texts that are being written', () => {
     app.unmount()
   })
 
+  it('of an earlier production are not shown with a new one', async () => {
+    const { answers } = stub({
+      'GET /api/campaigns/3': running(),
+      'POST /api/campaigns/3/content': json(campaign({ version: 6, content: content('running') }), 202),
+    })
+    const app = await page()
+    await open()[0]!.tell('text', { sms: 'Eski', subject: '', body: '' })
+    await open()[0]!.tell('end')
+    answers['GET /api/campaigns/3'] = json(campaign({ version: 5 }))
+    await vi.advanceTimersByTimeAsync(1000)
+    answers['GET /api/campaigns/3'] = running(texts)
+    await get(app, 'produce').trigger('click')
+    await settle()
+    expect(open()).toHaveLength(1)
+    expect(find(app, 'live').exists()).toBe(false)
+    app.unmount()
+  })
+
   it('are not asked for when nothing is written, and those of a page that was left are not shown', async () => {
     stub()
     const app = await page()

@@ -77,7 +77,7 @@ var listedClarify = []mutant{
 	{"a list of days counts as a card", maskFile, "(plain || cardShape.MatchString(strings.Join(shape, \" \")))", "(plain || true)"},
 	{"a card with commas is stored", maskFile, "(plain || cardShape.MatchString(strings.Join(shape, \" \")))", "plain"},
 	{"a hidden character hides a card", maskFile, "if unicode.Is(unicode.Cf, r) {", "if unicode.Is(unicode.Cf, r) && false {"},
-	{"a card in wide digits is stored", maskFile, "if r >= '０' && r <= '９' {", "if false {"},
+	{"a card in wide digits is stored", maskFile, "return r - '！' + '!'", "return r"},
 	{"only the first secret is masked", maskFile, "for _, s := range secrets(text) {", "for _, s := range secrets(text)[:min(1, len(secrets(text)))] {"},
 	{"a link is taken for a key", maskFile, "`(?:^|[^\\p{L}\\p{N}])(sk-", "`(sk-"},
 	{"a card with dots is stored", maskFile, `(?:(?:[\s\p{Zs}\p{Pd}./_]+|[^\p{L}\p{N}]{1,3})[0-9]+)*`, `(?:[\s\p{Zs}\p{Pd}]+[0-9]+)*`},
