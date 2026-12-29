@@ -119,7 +119,9 @@ var listedSending = []mutant{
 	{"a wait too large is short", postFile, "\t\t\treturn db.LongestWait\n", "\t\t\treturn defaultWait\n"},
 	{"Retry-After 0 does not wait", postFile, "max(time.Duration(seconds)*time.Second, leastWait)", "time.Duration(seconds)*time.Second"},
 	{"a date is measured by the clock of the worker", postFile, "\tif err != nil {\n\t\tfrom = time.Now()\n\t}", "\tif err != nil || !from.IsZero() {\n\t\tfrom = time.Now()\n\t}"},
-	{"the result is written though the wait is not", sendingFile, "\t\t\t\t\t}) {\n\t\t\t\t\t\treturn\n\t\t\t\t\t}", "\t\t\t\t\t}) {\n\t\t\t\t\t}"},
+	// Not listed: the result written after the wait could not be. That is only so
+	// when the lease is over or the worker ends, and then the result is refused
+	// by the same two bounds (tried for 70 s, also with a slow take: no difference).
 	{"what is held stays held", sendingFile, "\t\tif slot.Blocked {", "\t\tif slot.Blocked && slot.Given {"},
 	{"given back unsent may have arrived", verdictFile, "NOT IN\n\t\t\t\t\t('rate_limited', 'no_permission', 'not_sent', 'found', 'no_record', 'no_answer')), false)", "NOT IN\n\t\t\t\t\t('rate_limited', 'no_permission', 'found', 'no_record', 'no_answer')), false)"},
 
