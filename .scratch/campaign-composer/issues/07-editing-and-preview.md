@@ -6,7 +6,7 @@
 
 **Status:** in-progress
 
-**Estimate:** 2.5 h, 40 min of them the user. **Actual:** 1 h 5 min (counted by the hook)
+**Estimate:** 2.5 h, 40 min of them the user. **Actual:** 1 h 29 min (counted by the hook)
 
 **Must have (user, 2026-12-28):** the plainest form of the content streamed to the screen, which the case names (`docs/case.md:202`). What touches the output of the LLM or the text of a brief is critical and is worked on as in 04; the rest is done in one session.
 
@@ -130,7 +130,7 @@ Run in a copy outside the repository before the scope (2026-12-29).
 
 `red`: the main session saw the test fail on an assertion at its `test:` commit. `planted`: it passes from the start and fails with that fault put into the code. Files without a folder of `internal/` in front are of the page (`*.test.ts`) or `cmd/api`.
 
-`make test` passes at `a5ba0ce` (273 tests of the page, all Go packages, the chaos test with its fixed seed). The mutation list: 765 faults, 764 caught in the whole run; the last one ran out of time because a new test waited without an end. With a limit in that test the list of its package, `internal/httpapi`, was run again: 43 of 43. Only that test file had changed. The tests of the `Red-Test` commits were run in copies by the main session: 26 failed, one passes from the start (`TestALengthCountsLettersAndEmoji`). Blind check: 19 tests, one failed and was right.
+`make test` passes at `2e115e7` (273 tests of the page, all Go packages, the chaos test with its fixed seed). The mutation list after the limit of the length: 772 faults, 771 caught in the whole run; the test of the last one stood in another package. With a test beside the code the list of `internal/content` was run again: 67 of 67. Only that test file had been added. The tests of the `Red-Test` commits were run in copies by the main session: 26 failed, one passes from the start (`TestALengthCountsLettersAndEmoji`). Blind check: 19 tests, one failed and was right.
 
 **Not covered**
 
@@ -143,7 +143,7 @@ Run in a copy outside the repository before the scope (2026-12-29).
 | An invented discount while the text is written | It stands on the screen for 1 to 2 seconds under the label; with a refused answer it disappears | Blind check: an answer with a repeated key was shown and then refused | Accepted by the user (S4) |
 | An emoji joined from several (👨‍👩‍👧) | The save is refused with a sentence that names the character; the page had counted it as 5 characters | In the browser: counted as 5 | Accepted with S1, `DECISIONS.md` |
 | Many open streams | Nothing is noticed | 1,000 readers of one production: all got the end, `/readyz` in 1 ms, text stored. No upper bound in the code | One marketer on this computer |
-| Every event repeats all texts so far | Nothing is noticed with texts that may be stored | An answer of 200,000 letters in pieces of 16 bytes: up to 64 KB of it is shown, 268 MB to one reader, 18.7 s with the race detector; the blind check | Texts that may be stored have at most 4,000 letters; what the real Claude sends is seen in 06 |
+| The tokens an answer really takes | A right text could be cut off by a limit that is too low, and the marketer would see an error | Not with the real Claude: the 8,000 are reckoned from 2,240 letters and room for thinking, measured only with fake answers | No API key here; 06 measures it (criterion added) |
 | Pieces of the real Claude | The live view could come in larger steps | 25 ms and 4 letters a piece in the mock: 23 steps in 0.8 s | No API key in the evaluation; 06 |
 
 **Closed by another ticket**
@@ -162,6 +162,14 @@ Run in a copy outside the repository before the scope (2026-12-29).
 | composer/stream_test.go:109 | A second try starts empty; a channel that is off is never shown | red |
 | composer/stream_test.go:124 | Unknown keys, nested values and nonsense show nothing | red |
 | composer/stream_test.go:163 | Only the whole answer makes the result, never the pieces | red |
+| composer/answer_limit_test.go:41 | An answer is stopped at the 4,001st letter of a text, in both tries | red |
+| composer/answer_limit_test.go:73 | What goes on beside the texts is stopped at 64 KB | red |
+| composer/answer_limit_test.go:90 | A good answer after a stopped one is taken; no piece goes back | red |
+| composer/answer_limit_test.go:121 | 4,000 letters in every text are not stopped | planted: stopped at 4,000 |
+| composer/answer_limit_test.go:142 | The end of the caller is no bad answer | planted: taken for one |
+| composer/answer_limit_test.go:158 | Every request has a limit of 8,000 tokens | red |
+| httpapi/long_answer_test.go:18 | 200,000 letters: the earlier text stays, the reason is shown, at most 6 MB reach the browser | red (268 MB) |
+| content/too_long_test.go:11 | 4,000 letters are not too long, 4,001 are, in every text | planted: 4,000 counts as too long |
 | composer/stream_limits_test.go:14 | A repeated key changes nothing on the screen | planted: the last one counts |
 | composer/stream_limits_test.go:27 | 200,000 letters are not shown whole | planted: no bound |
 | mockllm/pieces_test.go:34 | The pieces of the mock make up its answer | red |
@@ -227,5 +235,6 @@ By hand, in Chrome with the mock and briefs that are not among the examples, in 
 - **Fault found and fixed:** a browser that stands still while its connection is full held the end of `api` up for 4.7 to 5.0 s, at times with an error. The subagent had named it as untried; `0171b82`, `88a225a`.
 - **Gaps in the tests:** the list had left 12 of 41 new faults uncaught. Nine were held by a second layer; bad texts with an old version, a version to come, and an earlier production that ends beside a new one had no test. All 12 are caught now. In the page 1 of 24 planted faults showed a missing test (an earlier live text at the start of a new production); two others change nothing, because `save()` and `change()` stop the same case.
 - **User decided (2026-12-29):** `GET /approval` has seven keys instead of six. The AI proposed `samples` in the same answer, so that numbers and samples are of one moment, or an endpoint of its own; the user took the first.
+- **User found a limit missing (2026-12-29):** the AI had presented 268 MB to one reader for an answer of 200,000 letters as harmless. The user answered that this makes no sense when a text that may be stored has at most 4,000 letters, asked to limit the production too, and to set a limit of tokens for the real LLM in 06, which the documents did not have. Only what was shown had been limited; the LLM wrote on and would have been paid for. Now the call ends at the first text above 4,000 letters: 3.2 MB instead of 268 MB, 0.65 s instead of 34 s in the same test.
 - **Test changes approved:** `b1b5679` (two tests of 12 measured differently, S5), `afb769d` (seven keys).
 - **A subagent called `TestABadRequestForContentOrChannelsChangesNothing` wrong** after one failure in three runs. Not seen again: 60 times on the code before this ticket and 60 on the new one, each also with one processor. It stays as it is; if it fails again, its reading of the race with `Stop` is the first thing to look at.

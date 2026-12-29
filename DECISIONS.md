@@ -252,6 +252,13 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** An emoji joined from several (👨‍👩‍👧) is refused, because its joiner is a character that is not seen. An invented discount can stand on the screen for a moment while the text is written; it cannot be approved.
 - **User accepted** the proposals and required that everything the AI had marked as not tried (the question before "Yeniden üret", the label, the closed approval with unsaved changes, the stream in a real browser) be tried and closed.
 
+## Length of an answer: stopped while it is written
+
+- **Choice:** The content call ends as soon as one of its texts has more than 4,000 letters, or the whole answer more than 64 KB. It counts as a bad answer: asked for once more, then an error, and the earlier text stays. Every request to the LLM also has a limit of 8,000 tokens (`llm.Request.MaxTokens`).
+- **Why:** Such an answer can never be stored, so everything after that point is only paid for and sent. `max_tokens` holds the thinking of Claude Sonnet 5.6 too, which cannot be turned off; a limit close to the length of the texts would cut right answers off. The longest texts that can be sent have 2,240 letters. At $10 for a million tokens an answer costs at most $0.08, a brief with all its tries at most $0.56 for output.
+- **Limitation:** 8,000 is reckoned, not measured with the real Claude; 06 does that.
+- **User found it:** The AI had limited only what is shown and presented 268 MB for one reader as harmless. The user asked to limit the production, and for a limit of tokens for 06.
+
 ## Live tracking: full summary over SSE
 
 - **Choice:** Once a second the server sends the current full summary from the database over SSE.

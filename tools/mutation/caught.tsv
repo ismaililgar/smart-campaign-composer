@@ -204,6 +204,7 @@ a spoken link	TestALinkWrittenAroundIsRefusedInAnOption
 a start does not wait for the commits left at work	TestAStopWhileACommitIsAtWorkEndsTheProviderWithoutError
 a stop can be removed	TestAStopCannotBeUndone
 a stop leaves the requests	TestNeverMoreThan100ASecondOnAChannel
+a stopped answer ends the production	TestAnAnswerIsStoppedAtTheLongestText
 a stopped campaign asks in a loop	TestAFailedSendOfAStoppedCampaignIsDueAtOnce
 a stream does not say that it ended	TestLinesOfTheStreamInATextStayText
 a subject counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
@@ -212,8 +213,10 @@ a subject of 81 characters	TestATextLongerThanTheAppAllowsIsRefused
 a subject that shows nothing	TestATextThatShowsNothingIsRefused
 a temporary error stores the message	TestATemporaryErrorAndARandom429StoreNothing
 a text for a channel that is off	TestEveryChannelThatIsOnAndNoOtherHasItsText
+a text of 4,000 letters is stopped	TestTooLongNamesTheFirstTextAboveTheLimit
 a text of any size	TestATemplateHasAtMost4000Characters
 a text over a limit	TestNameChangedAfterPreviewMakesTooLong
+a text that is too long is written on	TestAnAnswerIsStoppedAtTheLongestText
 a third round	TestAThirdQuestionEndsInRewrite
 a tone the marketer did not write	TestAToneTheMarketerDidNotWriteGoesBack
 a total does not ask for its period	TestATotalThatMayShareAPeriodIsAsked
@@ -372,7 +375,8 @@ an answer comes back without itself	TestAnswersAreStoredAndStartTheNextAttempt
 an answer does not start a new attempt	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 an answer is missing	TestAnswersThatDoNotFitAreRefused
 an answer may hold more than an answer	TestAnAnswerThatIsNotUnderstoodIsAskedAgain
-an answer of any size is read for showing	TestAVeryLongAnswerIsNotShownWhole
+an answer of any size is written on	TestAnAnswerThatIsNoTextIsStopped
+an answer that is too long is not stopped	TestAnAnswerIsStoppedAtTheLongestText
 an answer that shows nothing	TestAnswersThatCannotBeTaken
 an answer to another question counts	TestAnUnknownWordIsAsked
 an approval of another version gets the receipt	TestTheSameApprovalAgainGivesTheFirstReceipt
@@ -658,6 +662,7 @@ the date range value is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChange
 the day of the clock, not of the approval	TestAChangedListIsNotApproved
 the days of the offer become the period	TestWhatOnlyLooksLikeThoseWordings
 the draws of the rates overlap	TestTheRatesAreDrawnAsOftenAsTheySay
+the end of the caller counts as a long answer	TestTheEndOfTheCallerIsNoBadAnswer
 the ends of a range are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the first day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the first try stays on the screen	TestEveryViewIsABeginningOfTheRealTexts
@@ -710,6 +715,7 @@ the same brief is no repeat	TestThePreviewNamesTheApprovedRepeats
 the same option twice	TestAQuestionOfTheWrongShapeGoesBack
 the same question twice	TestAQuestionOfTheWrongShapeGoesBack
 the same rule is no repeat	TestManyApprovalsAtOnce
+the segment has no limit of tokens	TestEveryRequestHasALimitOfTokens
 the shorter wait counts	TestTheLongerOfTwoWaitsCounts
 the state is told while the request is undecided	TestTheStateOfAKeyUndecidedTooLongIsNotTold
 the stop cancels what is being sent	TestTheStopCancelsOnlyWhatIsQueued
@@ -723,6 +729,7 @@ the text of an approved message can change	TestTheContentOfAnApprovedMessageCann
 the texts are checked against the brief alone	TestWhatATypedAnswerSaysIsAllowedInTheText
 the texts are not checked	TestABadAnswerIsAskedForOnceMoreWithItsProblems
 the texts do not know the answers	TestTheContentCallHoldsTheBriefAndTheAnswers
+the texts have no limit of tokens	TestEveryRequestHasALimitOfTokens
 the time a message was settled is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
 the time is read before the turn	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the wait does not grow	TestTheWaitBeforeTheNextQuestionGrows
