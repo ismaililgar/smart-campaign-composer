@@ -269,7 +269,7 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Bu istek anahtarı başka bir brief için kullanılmış.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Kampanya kaydedilemedi.")
+		writeError(w, http.StatusInternalServerError, "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.")
 	case !created:
 		writeJSON(w, http.StatusOK, map[string]int64{"id": campaign.ID})
 	default:
@@ -354,7 +354,7 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Bu kampanya şu anda yeniden denenemez.")
 	case err != nil:
 		log.Print(err)
-		writeError(w, http.StatusInternalServerError, "Kampanya yeniden denenemedi.")
+		writeError(w, http.StatusInternalServerError, "Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.")
 	default:
 		writeJSON(w, http.StatusAccepted, map[string]int64{"id": campaign.ID})
 	}
