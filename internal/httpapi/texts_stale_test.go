@@ -99,6 +99,8 @@ func TestLinesOfTheStreamInATextStayText(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer response.Body.Close()
+	// A stream that does not end fails the test instead of holding it up.
+	defer time.AfterFunc(10*time.Second, func() { response.Body.Close() }).Stop()
 	close(start)
 	all, err := io.ReadAll(response.Body)
 	if err != nil {
