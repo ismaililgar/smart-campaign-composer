@@ -50,7 +50,6 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 		earlier   []past
 		withdrawn bool
 		verdict   db.Verdict
-		uncertain bool // "no record" does not count yet
 	}{
 		"none":                     {verdict: db.Close},
 		"none, no permission":      {withdrawn: true, verdict: db.Close},
@@ -68,8 +67,8 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 		"asked, found":             {earlier: []past{ago("unknown", later), ago("found", time.Minute)}, verdict: db.Ask},
 		"no answer, hour over":     {earlier: []past{ago("unknown", 61*time.Minute)}, verdict: db.Ask},
 		"no answer, no permission": {earlier: []past{ago("unknown", later)}, withdrawn: true, verdict: db.Ask},
-		"503 a second ago":         {earlier: []past{ago("unavailable", time.Second)}, verdict: db.AskLater},
-		"no answer 30 s ago":       {earlier: []past{ago("unknown", 30*time.Second)}, verdict: db.Ask, uncertain: true},
+		"503 a second ago":         {earlier: []past{ago("unavailable", time.Second)}, verdict: db.Ask},
+		"no answer 30 s ago":       {earlier: []past{ago("unknown", 30*time.Second)}, verdict: db.Ask},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -89,15 +88,6 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 			d := decide(t, q, m)
 			if d.Verdict != c.verdict {
 				t.Fatalf("%q, want %q", d.Verdict, c.verdict)
-			}
-			if c.verdict == db.AskLater {
-				return
-			}
-			if c.uncertain {
-				if d.Final.State != "" {
-					t.Errorf("no record closes it as %q already", d.Final.State)
-				}
-				return
 			}
 			if d.Final.State != "cancelled" {
 				t.Fatalf("closed as %q, want cancelled", d.Final.State)

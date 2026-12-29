@@ -1,7 +1,7 @@
 package db_test
 
 // What the check finds for a message with earlier attempts: when the provider
-// is asked, when "no record" counts and when the hour is over.
+// is told to cancel, what that closes and when the hour is over.
 
 import (
 	"context"
@@ -51,58 +51,39 @@ func between(d, low, high time.Duration) bool { return d >= low && d <= high }
 
 const s = time.Second
 
-// Row 14: not asked before 10 s after the last request; "no record" counts 10 s
-// after a 5xx and 60 s after a request without an answer.
+// Ticket 24, design 1: the provider is told to cancel at once, at every age of
+// the last request, and "cancelled" closes the message at once.
 func TestWhenTheProviderIsAskedAndWhenNoRecordCounts(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		earlier []past
-		later   time.Duration // > 0: asked this much later, not now
-		certain time.Duration // > 0: "no record" counts only this much later
-	}{
-		"9 s after a 503":            {earlier: []past{{"unavailable", 9 * s}}, later: s},
-		"11 s after a 503":           {earlier: []past{{"unavailable", 11 * s}}},
-		"9 s after no answer":        {earlier: []past{{"unknown", 9 * s}}, later: s},
-		"11 s after no answer":       {earlier: []past{{"unknown", 11 * s}}, certain: 49 * s},
-		"59 s after no answer":       {earlier: []past{{"unknown", 59 * s}}, certain: s},
-		"61 s after no answer":       {earlier: []past{{"unknown", 61 * s}}},
-		"59 s after a crash":         {earlier: []past{{"", 59 * s}}, certain: -1},
-		"130 s after a crash":        {earlier: []past{{"", 130 * s}}},
-		"a 503 after no answer":      {earlier: []past{{"unknown", 30 * s}, {"unavailable", 11 * s}}, certain: 30 * s},
-		"no answer after a 503":      {earlier: []past{{"unavailable", 30 * s}, {"unknown", 11 * s}}, certain: 49 * s},
-		"9 s after the second of 2":  {earlier: []past{{"unknown", 90 * s}, {"unavailable", 9 * s}}, later: s},
-		"2 minutes after no answers": {earlier: []past{{"unknown", 130 * s}, {"unknown", 120 * s}}},
+	for name, earlier := range map[string][]past{
+		"9 s after a 503":            {{"unavailable", 9 * s}},
+		"11 s after a 503":           {{"unavailable", 11 * s}},
+		"9 s after no answer":        {{"unknown", 9 * s}},
+		"11 s after no answer":       {{"unknown", 11 * s}},
+		"59 s after no answer":       {{"unknown", 59 * s}},
+		"61 s after no answer":       {{"unknown", 61 * s}},
+		"59 s after a crash":         {{"", 59 * s}},
+		"130 s after a crash":        {{"", 130 * s}},
+		"a 503 after no answer":      {{"unknown", 30 * s}, {"unavailable", 11 * s}},
+		"no answer after a 503":      {{"unavailable", 30 * s}, {"unknown", 11 * s}},
+		"9 s after the second of 2":  {{"unknown", 90 * s}, {"unavailable", 9 * s}},
+		"2 minutes after no answers": {{"unknown", 130 * s}, {"unknown", 120 * s}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			f, q, m := tried(t, c.earlier...)
+			f, q, m := tried(t, earlier...)
 			exec(t, f.pool, "UPDATE people SET sms_permission = false")
 			d := decide(t, q, m)
-			if c.later > 0 {
-				if d.Verdict != db.AskLater || !between(d.Wait, c.later-600*time.Millisecond, c.later+50*time.Millisecond) {
-					t.Errorf("%q in %s, want ask_later in %s", d.Verdict, d.Wait, c.later)
-				}
-				return
-			}
-			if d.Verdict != db.Ask || !d.MayHaveArrived {
-				t.Fatalf("%q, may have arrived %t; want ask, true", d.Verdict, d.MayHaveArrived)
-			}
-			switch {
-			case c.certain == 0:
-				if d.Final.State != "skipped" {
-					t.Errorf("with no record it becomes %q in %s, want skipped now", d.Final.State, d.CertainIn)
-				}
-			case d.Final.State != "":
-				t.Errorf("no record closes it as %q already", d.Final.State)
-			case c.certain > 0 && !between(d.CertainIn, c.certain-700*time.Millisecond, c.certain+50*time.Millisecond):
-				t.Errorf("no record counts in %s, want %s", d.CertainIn, c.certain)
+			if d.Verdict != db.Ask || !d.MayHaveArrived || d.Final.State != "skipped" {
+				t.Errorf("%q, may have arrived %t, cancelled makes it %q; want ask, true, skipped",
+					d.Verdict, d.MayHaveArrived, d.Final.State)
 			}
 		})
 	}
 }
 
 // Row 14 and path 14: the clock of the database was set back by an hour. The
-// question does not wait for the hour and does not close too early.
+// cancel does not wait for the hour.
 func TestAQuestionWhenTheClockOfTheDatabaseWasSetBack(t *testing.T) {
 	t.Parallel()
 	for name, outcome := range map[string]string{"no answer": "unknown", "503": "unavailable"} {
@@ -110,17 +91,8 @@ func TestAQuestionWhenTheClockOfTheDatabaseWasSetBack(t *testing.T) {
 			t.Parallel()
 			f, q, m := tried(t, past{outcome, -time.Hour})
 			exec(t, f.pool, "UPDATE people SET sms_permission = false")
-			switch d := decide(t, q, m); d.Verdict {
-			case db.AskLater:
-				if !between(d.Wait, time.Millisecond, 10500*time.Millisecond) {
-					t.Errorf("asked in %s, want within 10 s", d.Wait)
-				}
-			case db.Ask:
-				if d.Final.State != "" || !between(d.CertainIn, time.Millisecond, 60500*time.Millisecond) {
-					t.Errorf("no record makes it %q, in %s; want not yet, within 60 s", d.Final.State, d.CertainIn)
-				}
-			default:
-				t.Errorf("%q, want a question", d.Verdict)
+			if d := decide(t, q, m); d.Verdict != db.Ask || d.Final.State != "skipped" {
+				t.Errorf("%q, cancelled makes it %q; want ask, skipped", d.Verdict, d.Final.State)
 			}
 		})
 	}

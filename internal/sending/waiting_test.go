@@ -6,7 +6,6 @@ package sending_test
 import (
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 )
@@ -155,10 +154,10 @@ func TestAChannelThatWaitsGivesBackWhatIsHeld(t *testing.T) {
 	}
 }
 
-// questions is how often the provider was asked about a message.
+// questions is how often the provider was told to cancel a key.
 func questions(d *door) (n int) {
 	for _, a := range d.arrivals() {
-		if a.method == "GET" && strings.HasPrefix(a.path, "/messages/") {
+		if isCancel(a.path) {
 			n++
 		}
 	}

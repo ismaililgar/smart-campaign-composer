@@ -37,33 +37,17 @@ func TestTheHourDoesNotBeginWithWhatWasNotSent(t *testing.T) {
 	}
 }
 
-// Row 14: a crashed worker can have sent until 49 s after its lease began, so
-// it is asked about from 59 s on and "no record" counts after 109 s.
+// Ticket 24, design 1: also after a crash the cancel does not wait, and it
+// closes at once.
 func TestAfterACrashTheTimesCountFromTheLatestSend(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		ago, later, certain time.Duration
-	}{
-		"50 s":  {ago: 50 * s, later: 9 * s},
-		"100 s": {ago: 100 * s, certain: 9 * s},
-		"111 s": {ago: 111 * s},
-	} {
+	for name, ago := range map[string]time.Duration{"50 s": 50 * s, "100 s": 100 * s, "111 s": 111 * s} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			f, q, m := tried(t, past{"", c.ago})
+			f, q, m := tried(t, past{"", ago})
 			exec(t, f.pool, "UPDATE people SET sms_permission = false")
-			d := decide(t, q, m)
-			switch {
-			case c.later > 0:
-				if d.Verdict != db.AskLater || !between(d.Wait, c.later-600*time.Millisecond, c.later+50*time.Millisecond) {
-					t.Errorf("%q in %s, want ask_later in %s", d.Verdict, d.Wait, c.later)
-				}
-			case c.certain > 0:
-				if d.Verdict != db.Ask || d.Final.State != "" || !between(d.CertainIn, c.certain-700*time.Millisecond, c.certain+50*time.Millisecond) {
-					t.Errorf("%q, no record closes it as %q, counts in %s; want ask, not yet, in %s", d.Verdict, d.Final.State, d.CertainIn, c.certain)
-				}
-			case d.Verdict != db.Ask || d.Final.State != "skipped":
-				t.Errorf("%q, no record closes it as %q; want ask, skipped", d.Verdict, d.Final.State)
+			if d := decide(t, q, m); d.Verdict != db.Ask || d.Final.State != "skipped" {
+				t.Errorf("%q, cancelled makes it %q; want ask, skipped", d.Verdict, d.Final.State)
 			}
 		})
 	}

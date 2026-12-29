@@ -1,6 +1,6 @@
 package sending_test
 
-// A message that may have arrived is asked for at the provider before it is
+// A message that may have arrived is cancelled at the provider before it is
 // closed.
 
 import (
@@ -37,7 +37,7 @@ func TestWithPermissionAMessageIsSentAgainWithoutAQuestion(t *testing.T) {
 			w := newWorld(t, 1)
 			w.campaign(1, 1, one)
 			w.history("true", earlier)
-			d := open(t, asked(noRecordOfIt, accepted))
+			d := open(t, asked(saysCancelled, accepted))
 			w.send(d.url).until("sent", func() bool { return w.states() == "sent 1" })
 			if p, q := postCount(d), questions(d); p != 1 || q != 0 {
 				t.Errorf("%d messages and %d questions, want 1 and 0", p, q)
@@ -62,7 +62,7 @@ func TestWhatCannotHaveArrivedIsSkippedWithoutAQuestion(t *testing.T) {
 			w.campaign(1, 1, one)
 			w.history("true", earlier...)
 			w.exec("UPDATE people SET sms_permission = false")
-			d := open(t, asked(noRecordOfIt, accepted))
+			d := open(t, asked(saysCancelled, accepted))
 			w.send(d.url).until("a final state", func() bool { return w.states() != "sending 1" })
 			if got := w.states(); got != "skipped 1" || d.count() != 0 {
 				t.Errorf("%s, %d requests; want skipped 1, 0", got, d.count())
@@ -91,7 +91,7 @@ func TestTheRecordOfTheProviderDecides(t *testing.T) {
 		}{
 			"accepted":  {reply(200, saysAccepted), "sent"},
 			"refused":   {reply(200, saysRefused), "failed"},
-			"no record": {noRecordOfIt, c.without},
+			"cancelled": {saysCancelled, c.without},
 		} {
 			t.Run(cause+", "+answer, func(t *testing.T) {
 				t.Parallel()
@@ -108,8 +108,8 @@ func TestTheRecordOfTheProviderDecides(t *testing.T) {
 				}
 				key := w.text(`SELECT c.send_key || ':1:sms' FROM campaigns c`)
 				got := d.arrivals()
-				if len(got) != 1 || got[0].method != "GET" || got[0].path != "/messages/"+key {
-					t.Errorf("requests %+v, want one question about %s", got, key)
+				if len(got) != 1 || got[0].method != "POST" || got[0].path != "/messages/"+key+"/cancel" {
+					t.Errorf("requests %+v, want one cancel of %s", got, key)
 				}
 				reason := w.text("SELECT reason FROM messages")
 				if a.state == "failed" && reason == "" {
@@ -265,32 +265,26 @@ func TestTheWaitBeforeTheNextQuestionGrows(t *testing.T) {
 	}
 }
 
-// Row 14: asked no earlier than 10 s after the request left, also when the
-// connection dropped at once; and "no record" then does not close it yet.
-func TestNotAskedWithin10SecondsOfTheRequest(t *testing.T) {
+// Ticket 24, design 1: the cancel does not wait for any time since the request
+// left, and closes the message at once.
+func TestAMessageIsCancelledWithoutAWaitAfterItsRequest(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		outcome, state string
-	}{
-		"503":     {"unavailable", "skipped 1"},
-		"dropped": {"unknown", "sending 1"},
-	} {
+	for name, outcome := range map[string]string{"503": "unavailable", "dropped": "unknown"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, 1)
 			w.campaign(1, 1, one)
-			w.history("true", answeredAs(c.outcome, 8*time.Second))
-			left := time.Now().Add(-8 * time.Second)
+			w.history("true", answeredAs(outcome, 8*time.Second))
 			w.exec("UPDATE people SET sms_permission = false")
-			d := open(t, asked(noRecordOfIt, accepted))
+			d := open(t, asked(saysCancelled, accepted))
+			began := time.Now()
 			r := w.send(d.url)
-			r.until("a question and its end", func() bool { return questions(d) > 0 && w.ended(1) > 0 })
-			time.Sleep(300 * time.Millisecond)
-			if after := d.arrivals()[0].at.Sub(left); after < 10*time.Second-100*time.Millisecond {
-				t.Errorf("asked %s after the request", after)
+			r.until("a cancel and its end", func() bool { return questions(d) > 0 && w.ended(1) > 0 })
+			if after := d.arrivals()[0].at.Sub(began); after > 1500*time.Millisecond {
+				t.Errorf("cancelled %s after the sender began, want at once", after)
 			}
-			if got := w.states(); got != c.state || postCount(d) != 0 {
-				t.Errorf("%s, %d messages; want %s, 0", got, postCount(d), c.state)
+			if got := w.states(); got != "skipped 1" || postCount(d) != 0 {
+				t.Errorf("%s, %d messages; want skipped 1, 0", got, postCount(d))
 			}
 		})
 	}
@@ -315,10 +309,9 @@ func TestAQuestionIsOneRequest(t *testing.T) {
 		switch {
 		case again:
 			panic(http.ErrAbortHandler)
-		case r.Method == "GET":
+		case isCancel(r.URL.Path):
 			rw.Header().Set("Content-Type", "application/json")
-			rw.WriteHeader(404)
-			io.WriteString(rw, `{"error":"no record of the key"}`)
+			io.WriteString(rw, `{"state":"cancelled"}`)
 		default:
 			accepted(rw, r)
 		}
@@ -358,10 +351,10 @@ func TestQuestionsAndMessagesTogetherStayWithinTheLimit(t *testing.T) {
 	}
 	t.Cleanup(network.open)
 	senders[0].until("150 requests", func() bool { return postCount(d)+questions(d) >= 150 })
-	left := network.left("POST /messages") + network.left("GET /messages/")
+	left := network.left("POST /messages") // the cancels too
 	network.stall()
 	time.Sleep(time.Second)
-	if held := network.left("POST /messages") + network.left("GET /messages/") - left; held < 5 {
+	if held := network.left("POST /messages") - left; held < 5 {
 		t.Errorf("the stall held %d requests: it proves nothing", held)
 	}
 	network.open()
@@ -378,7 +371,7 @@ func TestQuestionsAndMessagesTogetherStayWithinTheLimit(t *testing.T) {
 		if strings.HasPrefix(a.path, "/messages") {
 			all = append(all, a.at)
 		}
-		if a.method == "GET" && a.path != "/readyz" {
+		if isCancel(a.path) {
 			about[a.path]++
 		}
 	}
@@ -401,8 +394,8 @@ func TestQuestionsAndMessagesTogetherStayWithinTheLimit(t *testing.T) {
 }
 
 // Row 16, with a withdrawn permission: requests given up are still in the
-// network and arrive 14 s later. "No record" meanwhile closes nothing.
-func TestRequestsGivenUpThatArriveLateEndAsSent(t *testing.T) {
+// network and arrive after their keys were cancelled. Nothing is delivered.
+func TestRequestsGivenUpThatArriveLateAreNotDelivered(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, 5)
 	w.campaign(1, 5, one)
@@ -414,29 +407,10 @@ func TestRequestsGivenUpThatArriveLateEndAsSent(t *testing.T) {
 	r := start(t, w.workerPool(8), network.url, sending.Options{Timeout: 1500 * time.Millisecond})
 	t.Cleanup(network.open)
 	r.until("5 requests", func() bool { return network.messagesLeft(one) == 5 })
-	left := time.Now()
 	time.Sleep(2500 * time.Millisecond) // given up
 	w.exec("UPDATE people SET sms_permission = false")
 	network.open() // new connections pass, what was given up stays
-	r.until("5 questions", func() bool { return questions(d) >= 5 })
-	time.Sleep(time.Until(left.Add(14 * time.Second)))
-	if got := w.states(); got != "sending 5" || postCount(d) != 0 {
-		t.Fatalf("before they arrive: %s, %d messages arrived; want sending 5, 0", got, postCount(d))
-	}
-	network.deliver()
-	r.until("they arrive", func() bool {
-		var n int
-		err := records.QueryRow(t.Context(), "SELECT count(*) FROM messages").Scan(&n)
-		return err == nil && n == 5
-	})
-	w.exec("UPDATE messages SET next_at = now() WHERE state = 'sending' AND waiting") // instead of the growing wait
-	r.until("a final state", func() bool {
-		return w.text("SELECT count(*) FROM messages WHERE state IN ('queued', 'sending')") == "0"
-	})
-	if got := w.states(); got != "sent 5" || postCount(d) != 5 {
-		t.Errorf("%s, %d messages arrived; want sent 5, 5", got, postCount(d))
-	}
-	w.agrees(records)
+	r.arrivesLate(w, network, records, d, "skipped 5")
 }
 
 // Row 13: also when the 70 minutes are over, as after a long stop of the
