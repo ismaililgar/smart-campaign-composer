@@ -34,6 +34,10 @@ a call that failed costs nothing	TestACallCutByTheEndOfTheProcessIsRecorded
 a campaign that is being stopped is not followed	TestTheListSaysWhichCampaignsAreBeingSent
 a campaign that is not approved is stopped	TestAStopCannotBeUndone
 a campaign without an approval is watched	TestThereIsNoProgressToWatchWithoutAnApproval
+a cancel changes an accepted message	TestCancelSaysWhatBecameOfTheKey
+a cancel is answered but not stored	TestCancelSaysWhatBecameOfTheKey
+a cancel is recorded as passed	TestCancelSaysWhatBecameOfTheKey
+a cancelled key is another content	TestCancelsDoNotCountForTheLimitAndGoneMessagesDo
 a card in the digits of another script is stored	TestASecretInOtherCharactersIsFound
 a card in wide digits is stored	TestASecretInOtherCharactersIsFound
 a card number is stored	TestAKeyOrACardNumberIsNotStored
@@ -87,6 +91,7 @@ a freed lost place is not late	TestTheIntervalIsLongerWhilePlacesAreLate
 a fresh lease looks too far ahead	TestALeaseWhenTheClockOfTheDatabaseJumps
 a gift allows every promise	TestAWordOfGroupBOrAnOldPromiseIsNotAllowedByAnother
 a gift allows no other word for it	TestAWordOfGroupAIsAllowedByAnotherThatGivesTheSame
+a gone message is recorded as another content	TestAMessageWithACancelledKeyIsGone
 a group in a group is not read	TestDifferencesOfAReadingThatWasNotAsked
 a group takes the keys of a condition	TestAKeyThatDoesNotBelongIsRejected
 a hidden character hides a card	TestAKeyOrACardNumberInABriefIsMasked
@@ -118,6 +123,7 @@ a message may repeat	TestTheDatabaseRefusesASecondOrATooLongMessage
 a message not settled counts as settled long ago	TestMessagesNeverSettledCountAsJustNowUntilTheNextProviderSettlesThem
 a message of a campaign that is not approved	TestTakeLeavesAMessageOfACampaignThatIsNotApproved
 a message over the limit is stored	TestMessagesHeldBackByTheDatabaseDoNotComeOnTopOfTheLimit
+a message with a cancelled key is accepted	TestCancelsDoNotCountForTheLimitAndGoneMessagesDo
 a metric without its type	TestTheMetricsSayWhatKindTheyAre
 a missing parent is taken for a group	TestAListThatIsNoTreeIsRejected
 a missing period is not asked	TestMostClearBriefsEndInARuleOrAQuestion
@@ -196,6 +202,7 @@ a refused message is sent again	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArri
 a refused request goes on	TestTheProvidersOwnSecondHoldsAClockSetForward
 a repeat does not compare the body	TestSetTextsRefusalsAndRepeats
 a repeat gets a new time	TestADroppedRequestIsStoredAndNotAnswered
+a repeat is not marked	TestARepeatOverTheLimitIsNotMarkedReplayed
 a repeat replaces the content	TestEveryRequestIsRecordedOnce
 a repeat without confirmation	TestManyApprovalsAtOnce
 a repeated city allowed	TestNewRejectsBadCityLists
@@ -578,6 +585,7 @@ every attempt is a retry	TestTheTotalsOfEveryChannel
 every bizden is about a purchase	TestWhatWasBoughtFromUsIsNoPromise
 every campaign shows the same texts	TestTwoCampaignsWrittenAtOnceKeepTheirTexts
 every field has a period	TestNewChecksDatePeriods
+every message looks like a repeat to the database	TestOnlyARepeatOfAnAcceptedMessageIsMarkedReplayed
 every next word is another one	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 everyone may have items	TestEveryone
 excluded cities are the audience	TestNoWrongRuleWithoutAQuestion
@@ -654,7 +662,7 @@ nobody is approved	TestAnEmptyRecipientListCannotBeApproved
 nobody reachable counts as everyone	TestCountWithNobodyReachable
 not in is read as in	TestDifferencesOfCities
 not in last days is ignored	TestCountLastDaysBoundary
-nothing is settled	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+nothing is settled	TestCancelsDoNotCountForTheLimitAndGoneMessagesDo
 nothing warns of a typed link	TestPiecesThatAreNotInTheBriefWarn
 numbers arise between brief and answer	TestTheSourceIsTheBriefAndTheTypedAnswers
 older members are read as new ones	TestNoWrongRuleWithoutAQuestion
@@ -702,6 +710,8 @@ recent cart reads orders	TestAChangedListIsNotApproved
 recent purchase of any person	TestCountDaysFollowTurkishTime
 recent purchase reads carts	TestCountLastDaysBoundary
 recent registration excludes the first instant	TestCountLastDaysBoundary
+records of another boot do not count	TestMessagesOfAnotherBootHalfASecondOldStillShutTheChannel
+records of another boot that lie ahead shut the channel	TestMessagesOfAnotherBootDatedAheadDoNotShutTheChannel
 redirects are followed	TestARedirectIsNotFollowed
 refused requests count too	TestOfferedMoreThanTheLimitAChannelGoesOnAt100ASecond
 requests that store their work are not counted	TestAtMostFivePiecesOfWorkRunAtOnce
@@ -736,6 +746,7 @@ the check ignores who holds the message	TestCheckRefusesAnAttemptThatIsNotTheCur
 the children of a nested group are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the children of the root are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the city list is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the clock of the database judges this boot too	TestAClockSetEitherWayShutsTheChannelForNoMoreAndNoLessThanASecond
 the date period is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the date range value is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the day of the clock, not of the approval	TestAChangedListIsNotApproved
@@ -747,6 +758,7 @@ the end of the context is not seen	TestAnAnswerThatWasEndedFromInsideDoesNotCoun
 the end of the process counts as that of the campaign	TestTheEndOfTheProcessIsNotTheEndOfTheCampaign
 the ends of a range are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the environment changes the client	TestTheClientIgnoresTheEnvironment
+the first acceptance is marked as a repeat	TestARepeatOverTheLimitIsNotMarkedReplayed
 the first day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the first request is a retry	TestTheTotalsOfEveryChannel
 the first text runs outside the place of its segment	TestFiveFirstTextsTakeAllPlaces
@@ -766,7 +778,6 @@ the last days end before today	TestCountLastDaysBoundary
 the last days have no upper bound	TestTheLastDaysEndWithToday
 the last name for the first	TestGeneratedApprovals
 the last summary is not followed by the end	TestTheProgressIsSentAtOnceAndThenEverySecond
-the limit is open again exactly a second later	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the list calls a campaign with a message on its way completed	TestWhereTheSendingStands
 the list calls every stop a cancellation	TestWhereTheSendingStands
 the list calls no campaign being sent	TestTheListSaysWhichCampaignsAreBeingSent
@@ -774,6 +785,8 @@ the list names no channel	TestAPermissionThatMovesToTheOtherChannelChangesTheLis
 the longest SMS is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
 the longest body is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
 the longest subject is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
+the machine's second is longer	TestCancelsDoNotCountForTheLimitAndGoneMessagesDo
+the machine's second is shorter	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the mock gives no pieces	TestThePacedMockStopsWhenItIsToldTo
 the mock goes on after the end	TestThePacedMockStopsWhenItIsToldTo
 the named channels are dropped	TestWhatTheBriefStatesIsStoredWithTheRule
@@ -825,7 +838,7 @@ the texts do not know the answers	TestTheContentCallHoldsTheBriefAndTheAnswers
 the texts have no limit of tokens	TestEveryRequestHasALimitOfTokens
 the thinking is shown as text	TestPiecesArriveInOrderWhileWritten
 the time a message was settled is ignored	TestTheProvidersOwnSecondHoldsAClockSetForward
-the time is read before the turn	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+the time is read before the turn	TestARequestIsJudgedByTheTimeOfItsTurn
 the tokens of the end are not counted	TestOnlyToolUseAndEndTurnCount
 the wait does not grow	TestTheWaitBeforeTheNextQuestionGrows
 the wait is not random	TestTheWaitsAreNotAllTheSame
