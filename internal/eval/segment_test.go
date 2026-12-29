@@ -59,7 +59,7 @@ func TestARuleIsJudgedByItsPeople(t *testing.T) {
 				all(sum("gte", 5000)), all(ank, sum("gte", 5000)), all(in("Ankara", "İzmir"), sum("gte", 4999.99))}},
 		"only SMS": {
 			[]node{all(ank, last("purchased", "not_in_last_days", 60))},
-			[]node{all(ank), all(ank, is("purchased", "never")), all(ank, last("purchased", "not_in_last_days", 59)), all(ank, last("purchased", "not_in_last_days", 61))}},
+			[]node{all(ank), all(ank, is("order_count", "eq", "number", 0)), all(ank, last("purchased", "not_in_last_days", 59)), all(ank, last("purchased", "not_in_last_days", 61))}},
 		"registered in 2026": {
 			[]node{all(registered("on_or_after", "2026-01-01")), all(registered("on_or_after", "2026-01-01"), registered("on_or_before", "2026-12-31"))},
 			[]node{all(registered("on_or_after", "2026-01-02")), all(registered("on_or_after", "2025-12-31")), all(last("registered", "in_last_days", 30))}},

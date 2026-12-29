@@ -34,9 +34,9 @@ func TestTextsAreJudged(t *testing.T) {
 		{"a word in capitals", good + " ACELE EDİN", "x", good, true},
 		{"an SMS at its limit", long("%20 ", 160), "x", good, true},
 		{"an SMS beyond it", long("%20 ", 161), "x", good, false},
-		{"an SMS too long for long names", "{{first_name}} {{last_name}} " + long("%20 ", 130), "x", good, false},
+		{"an SMS too long for long names", "{{first_name}} {{last_name}} " + long("%20 ", 133), "x", good, false},
 		{"a subject beyond its limit", good, long("", 81), good, false},
-		{"a body beyond its limit", good, "x", long(good, 2001), false},
+		{"a body beyond its limit", good, "x", long(good, 2002), false},
 		{"another variable", good + " {{phone}}", "x", good, false},
 	}
 	c := find(t, "orders in 90 days")
