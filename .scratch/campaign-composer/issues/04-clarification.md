@@ -4,9 +4,9 @@
 
 **Blocked by:** 03 (From a clear brief to a segment)
 
-**Status:** ready-for-agent
+**Status:** done
 
-**Estimate:** 4 h, 40 min of them the user (was 2 h, then 3 h; the mock was added, and 10 and 12 took longer than estimated). **Actual:** about 1 h 45 min until the presentation
+**Estimate:** 4 h, 40 min of them the user (was 2 h, then 3 h; the mock was added, and 10 and 12 took longer than estimated). **Actual:** about 1 h 45 min until the presentation, then about 25 min for the changes the user asked for
 
 **Way of working (user, 2026-12-28): critical, not to be forgotten or cut; the safety of the LLM is very important.** Tests by one subagent and code by another, planted faults and the blind check stay, whatever is made leaner elsewhere.
 
@@ -30,6 +30,17 @@ The mock for people without an API key (approved by the user on 2026-12-27; meas
 - [ ] **Not met (47%), accepted by the user on 2026-12-29, the mock is fed with real answers in 06:** Measured with a third set of briefs that nobody working on the mock has seen: no wrong rule without a question, and a rule or a question for at least 75% of the clear briefs; the result is written in the README
 
 Contradictions and a choice of tones moved to `22-leftovers.md`.
+
+## Handoff
+
+- **Next:** 07, 13, 19 and 20 in one session, one ticket at a time, 07 first. In 07, what touches the output of the LLM or the text of a brief is critical (streaming, a text typed by hand).
+- **First in 07:** the way two tests of 12 measure; its criterion says how.
+- **Keys and card numbers:** `internal/httpapi/secret.go`, `masked` for a brief and `holdsSecret` for a refusal. A text typed by hand in 07 passes through one of them.
+- **Limits of characters:** Go and PostgreSQL count code points, `maxlength` counts an emoji twice and cuts without a word. Count in the page as `CampaignQuestions.vue` does.
+- **For 13 and 19:** the brief of the case leads to a question, so a run through the page has to answer it. The masking and the count of characters were never tried in a browser.
+- **Unanswered questions** live in the table `clarifications`; what is typed but not sent is lost on reload.
+- **Methods that worked:** `make test-mutation PKG=` in copies of the code, each with its own compose project (`MUTATION_COMPOSE`), two at a time; `internal/provider`, `internal/sending` and `cmd/mock-provider` alone, because they measure time.
+- **To avoid:** calling a test red in the report without having seen it: two had passed from the start. Naming only a commit as the reason for a changed expectation: the user wants what it was, what it became and why.
 
 ## Prototypes
 
@@ -391,4 +402,4 @@ All answered by the user on 2026-12-29 as proposed; for S5 the user has written 
 - **2026-12-29, deviation from the TDD rules:** `94805f1` and `78430e9` do not compile by themselves: helpers of their test files came with `a79586f`. With these files added the tests fail on assertions, and pass at the next `feat:` commits. Found after later commits, so the history stays.
 - **2026-12-29, `make test`:** The first run failed in two tests of 12, both by the way they measure under load: one counts the look at `/readyz` half a second after a cut connection as a repeated message, the other reckons the moment a request left after the wait of the channel was written. Alone 15 of 15 and with little processor time 25 of 25 passed; the next whole run passed. The tests are unchanged.
 - **2026-12-29, after the presentation:** The user accepted 47%. A key or card number in a brief must not be stored: masked now, not in 06 as the AI had proposed. Emoji count as characters. While writing the masking the AI found that a card with commas passed the check of the answers and that a link such as "desk-lambasi-..." was refused as a key; both are fixed. A key right after a word ("anahtarımsk-proj-...") was not masked at first; fixed as well.
-- **2026-12-29, changed expectations of earlier tests:** The AI had named only the commits and the approved design as the reason; the user asked what each was, what it became and why, so that nothing is overlooked. The AI read every changed line again: no expectation about safety is gone.
+- **2026-12-29, changed expectations of earlier tests:** The AI had named only the commits and the approved design as the reason; the user asked what each was, what it became and why, so that nothing is overlooked. The AI read every changed line again: no expectation about safety is gone. The user approved the changes and the ticket.
