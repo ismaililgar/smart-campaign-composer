@@ -45,7 +45,9 @@ Added by the user at the approval of 07 (2026-12-29).
 
 For whoever continues, also after the context was compacted. Updated after every behavior; becomes the handoff at the closing.
 
-- Scope approved, branch `ticket/06`. Order: B1-B9 and B13 (the app), then B10-B12 (the eval). Next: B1.
+- Scope approved, branch `ticket/06`. Order: B1-B9 and B13 (the app), then B10-B12 (the eval). B1-B5 are done inside `internal/claude`. B7 is written in a copy, outside the repository. Next: B7 into the branch, then B6 with the rest of B5 (log, API, database).
+- To look at in the review: a place when the 60 s are over (no test can shorten them); planted faults in `internal/claude`; the mutation list for it.
+- For the README: the limit of 5 is one of the process; a proxy in the environment (`HTTPS_PROXY`) is used.
 - No paid request without asking the user first, with the estimated cost.
 
 ## Prototypes
@@ -64,6 +66,8 @@ Outside the repository, 2026-12-29, without a request to the real API. SDK v2.26
 | P8 | 40 briefs at once | Today 40 may start: there is no limit. With 5 places in the process: 5 stored, 35 refused with nothing stored, 5 calls at once; the key of a stored brief finds its campaign although all places are taken. Tried for a new brief only |
 | P9 | A campaign of the mock, then `api` with another model | The page is the same byte for byte and the notice about the mock is gone. With `segment_by` and `content_by`, written with the result: a failed new text leaves "mock", a new text gives the name of the model, the segment stays "mock" |
 | P10 | Cities of the brief against those of the right rule, on the 226 clear briefs of `internal/mockllm/testdata` | A dropped city is seen in 117 of 123; missed: Antep, Urfa, İçel, Afyon, a typing error, "kocaelinde". 1 false warning in 226 |
+| P12 | Half an input of a tool, then a regular end of the stream | The SDK's `Accumulate` makes `{}` of it without an error (its source, `refreshContentBlockRaw`, and a run). `internal/claude` checks the events itself |
+| P13 | The API answers with a redirect to another host | The SDK follows it and sends the brief there, without the key. Closed: redirects are not followed |
 | P11 | Days of the right rule that the brief does not have, same briefs | 3 false warnings in 139. How many wrong ones it catches was not measured. The other direction gave 21 and is not built |
 
 Size of the prompt: tools 5.5 KB, system 0.6 KB. P12 of 04: about $0.01 a request.
@@ -75,6 +79,7 @@ Size of the prompt: tools 5.5 KB, system 0.6 KB. P12 of 04: about $0.01 a reques
 - Kinds: 400, 401, 402, 403, 404 and a spend limit that is reached (429 with `enforced_spend_limit_reached`) are `access`, because a lack of credit also comes as a 400; other 429, 408, 409, 5xx, no connection, an `error` event and the end of the time are `busy`; `refusal` is `refused`; every other stop reason, a cut stream and 413 are `broken`.
 - `llm.Response` has the usage. `internal/httpapi` records each call in `llm_calls` (campaign, purpose, attempt, model, tokens, how it ended); a failure to record does not fail the campaign.
 - `campaigns.segment_by` and `content_by`: written in the statement that stores the result; what exists becomes "mock". They are not derived from the last call: that would be wrong after a failed one.
+- `api` reads `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `LLM_BASE_URL` (empty: the real API; the tests of the process set their own server, compose does not pass it). Spaces around a value are cut; a key of spaces is no key.
 - Five places in the process of `api` (compose runs one). A place is taken before anything is stored and given back when the work ends, whatever the way.
 - The comparison of brief and rule is ours and knows nothing of the LLM. It warns beside the conditions and at the approval, it refuses nothing.
 
