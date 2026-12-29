@@ -67,6 +67,14 @@ var stateTexts = map[string]string{
 	"rewrite":        "Brief yeniden yazılmalı",
 }
 
+// sendTexts is what the screen calls a campaign once it is approved.
+var sendTexts = map[db.SendState]string{
+	db.SendRunning:   "Gönderiliyor",
+	db.SendStopping:  "Durduruluyor",
+	db.SendStopped:   "Durduruldu",
+	db.SendCompleted: "Tamamlandı",
+}
+
 // Routes registers the endpoints of the campaigns.
 func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/llm", func(w http.ResponseWriter, _ *http.Request) {
@@ -122,6 +130,9 @@ func view(c db.Campaign) campaignView {
 	v := campaignView{
 		ID: c.ID, Brief: c.Brief, State: state, StateText: stateTexts[state], CreatedAt: c.CreatedAt,
 		CanRetry: state != "preparing" && state != "ready" && state != "rewrite" && openRound(c) == nil,
+	}
+	if c.SendState != "" {
+		v.StateText = sendTexts[c.SendState]
 	}
 	switch state {
 	case "unsupported":

@@ -52,9 +52,10 @@ type Campaign struct {
 	// Progress is where the messages of an approved campaign stand, read by
 	// Campaign only.
 	Progress *Progress
-	// ByChannel is the same for each channel, with the speed.
+	// ByChannel is the same for each channel, with the speed. Read by Campaign only.
 	ByChannel *ByChannel
-	// SendState is where the sending stands; empty before the approval.
+	// SendState is where the sending stands; empty before the approval. Read by
+	// Campaign and Campaigns.
 	SendState SendState
 }
 
@@ -180,32 +181,55 @@ func (s *Store) CreateCampaignOnce(ctx context.Context, brief, key string) (c Ca
 	return c, false, nil
 }
 
+// speedWindow is the time the speed of a channel is the mean of.
+const speedWindow = 5 * time.Second
+
+// numbersOf counts the messages of a channel for progressOfCampaign, in the order
+// ChannelProgress.fields has. The last one is how many were accepted within
+// speedWindow, $2.
+func numbersOf(channel string) string {
+	counted := func(which string) string {
+		return "count(*) FILTER (WHERE m.channel = '" + channel + "' AND " + which + "), "
+	}
+	var sql string
+	for _, state := range []string{"queued", "sending", "sent", "failed", "skipped", "uncertain", "cancelled"} {
+		sql += counted("m.state = '" + state + "'")
+	}
+	return sql + counted(`m.state = 'sent' AND EXISTS (SELECT FROM attempts a
+		WHERE a.message_id = m.id AND a.number = m.attempt AND a.outcome IN ('accepted', 'found')
+			AND a.ended_at > clock_timestamp() - $2::interval AND a.ended_at <= clock_timestamp())`)
+}
+
+func (p *ChannelProgress) fields(accepted *int) []any {
+	return []any{&p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain, &p.Cancelled, accepted}
+}
+
 // progressOfCampaign counts the messages of the campaign it is joined to. In the
 // statement that reads the campaign it shares that snapshot: the numbers add up
 // to those of the receipt, and none is told as final before it is.
-const progressOfCampaign = `LATERAL (SELECT
-		count(*) FILTER (WHERE m.state = 'queued') AS queued,
-		count(*) FILTER (WHERE m.state = 'sending') AS sending,
-		count(*) FILTER (WHERE m.state = 'sent') AS sent,
-		count(*) FILTER (WHERE m.state = 'failed') AS failed,
-		count(*) FILTER (WHERE m.state = 'skipped') AS skipped,
-		count(*) FILTER (WHERE m.state = 'uncertain') AS uncertain,
-		count(*) FILTER (WHERE m.state = 'cancelled') AS cancelled,
-		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id) AS stopped
+var progressOfCampaign = `LATERAL (SELECT ` + numbersOf("sms") + numbersOf("email") + `
+		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id)
 	FROM messages m WHERE m.campaign_id = campaigns.id) AS progress`
 
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the
 // campaign without a rule.
 func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	var rule []byte
-	var p Progress
+	var by ByChannel
+	var smsAccepted, emailAccepted int
+	var stopped bool
+	more := append([]any{&rule}, by.SMS.fields(&smsAccepted)...)
+	more = append(append(more, by.Email.fields(&emailAccepted)...), &stopped)
 	c, err := scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+`, rule, progress.*
-		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id),
-		&rule, &p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain, &p.Cancelled, &p.Stopped)
+		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id, speedWindow), more...)
 	if c.Receipt != nil {
+		by.SMS.PerSecond = float64(smsAccepted) / speedWindow.Seconds()
+		by.Email.PerSecond = float64(emailAccepted) / speedWindow.Seconds()
+		p := by.total(stopped)
 		// An approval has at least one message.
 		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending == 0
-		c.Progress = &p
+		c.Progress, c.ByChannel = &p, &by
+		c.SendState = sendState(!p.Completed, stopped, p.Cancelled > 0)
 	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -221,13 +245,57 @@ func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	return c, nil
 }
 
+// total adds up the channels.
+func (b ByChannel) total(stopped bool) Progress {
+	return Progress{
+		Queued: b.SMS.Queued + b.Email.Queued, Sending: b.SMS.Sending + b.Email.Sending,
+		Sent: b.SMS.Sent + b.Email.Sent, Failed: b.SMS.Failed + b.Email.Failed,
+		Skipped: b.SMS.Skipped + b.Email.Skipped, Uncertain: b.SMS.Uncertain + b.Email.Uncertain,
+		Cancelled: b.SMS.Cancelled + b.Email.Cancelled, Stopped: stopped,
+	}
+}
+
+// sendState is where the sending stands. A stop that cancelled nothing leaves a
+// completed campaign.
+func sendState(open, stopped, cancelled bool) SendState {
+	switch {
+	case open && stopped:
+		return SendStopping
+	case open:
+		return SendRunning
+	case cancelled:
+		return SendStopped
+	}
+	return SendCompleted
+}
+
 // Campaigns returns every campaign, the newest first, without rules.
 func (s *Store) Campaigns(ctx context.Context) ([]Campaign, error) {
-	rows, err := s.pool.Query(ctx, "SELECT "+campaignColumns+" FROM campaigns ORDER BY id DESC")
+	// The open messages are few and have an index; only a stopped campaign can
+	// have cancelled ones. All in one statement, so that they fit together.
+	rows, err := s.pool.Query(ctx, `WITH open AS MATERIALIZED (
+			SELECT DISTINCT campaign_id FROM messages WHERE state IN ('queued', 'sending')
+		), stopped AS MATERIALIZED (
+			SELECT campaign_id, EXISTS (SELECT FROM messages m
+				WHERE m.campaign_id = s.campaign_id AND m.state = 'cancelled') AS cancelled
+			FROM campaign_stops s
+		)
+		SELECT `+campaignColumns+`,
+			EXISTS (SELECT FROM open o WHERE o.campaign_id = campaigns.id),
+			EXISTS (SELECT FROM stopped s WHERE s.campaign_id = campaigns.id),
+			EXISTS (SELECT FROM stopped s WHERE s.campaign_id = campaigns.id AND s.cancelled)
+		FROM campaigns ORDER BY id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list campaigns: %w", err)
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Campaign, error) { return scanCampaign(row) })
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Campaign, error) {
+		var open, stopped, cancelled bool
+		c, err := scanCampaign(row, &open, &stopped, &cancelled)
+		if c.Receipt != nil {
+			c.SendState = sendState(open, stopped, cancelled)
+		}
+		return c, err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list campaigns: %w", err)
 	}
