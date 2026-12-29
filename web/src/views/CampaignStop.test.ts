@@ -245,6 +245,20 @@ describe('a stop whose outcome is not what was asked for', () => {
     expect(has('stop')).toBe(false)
   })
 
+  it('is not undone by a read that was asked for before it', async () => {
+    const server = stub(running)
+    const { click, has, text } = await page()
+    await click('stop')
+    let old: (r: Response) => void = () => {}
+    server.read = () => new Promise<Response>((resolve) => (old = resolve))
+    await pass(1000)
+    await click('stop-yes')
+    old(campaign(running))
+    await pass(0)
+    expect(text()).toContain('Gönderim durduruluyor')
+    expect(has('stop')).toBe(false)
+  })
+
   it('shows a stop from another tab a second later', async () => {
     const server = stub(running)
     const { click, has, text } = await page()
