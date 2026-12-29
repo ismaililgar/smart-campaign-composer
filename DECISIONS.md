@@ -643,6 +643,8 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Alternative:** A queue in front of the preparation: the wait would use up the 60 s of an attempt.
 - **User accepted:** The user asked for details of the missing limit; the AI explained the cost and proposed the limit, the user placed it in 06.
 - **Extended in 06 (2026-12-29):** The 5 places count all work that calls Claude, also "try again", answers and a new text; otherwise three of four ways would stay without a limit. The user accepted the AI's proposal.
+- **Limitation:** It bounds the pace, not the total: that is the spending limit in the Anthropic Console. It counts per process, two `api` have 10. The number 5 comes from no measurement; the eval will show what a brief takes and costs.
+- **User decided** (2026-12-29): the 5 and the refusal with 429 stay, after weighing 10-20, a queue and no limit, on condition that a real test proves it (40 briefs through the real process, 5 requests at the API) and that the marketer sees a warning that fits what was asked.
 
 ## Comments are not evidence
 

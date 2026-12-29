@@ -43,12 +43,18 @@ Added by the user at the approval of 07 (2026-12-29).
 
 ## State
 
-For whoever continues, also after the context was compacted. Updated after every behavior; becomes the handoff at the closing.
+**Next** (2026-12-29, 17:57; the session was handed over in the middle of the ticket): a clean session does B8, the rest of B9, the warnings of B13 on the page, then the review of the app. The eval (B10-B12) follows, in the same session if there is room. After 06 comes 20.
 
-- Scope approved, branch `ticket/06`. Order: B1-B9 and B13 (the app), then B10-B12 (the eval). B1-B5 are done inside `internal/claude`. B7 is written in a copy, outside the repository. Next: B7 into the branch, then B6 with the rest of B5 (log, API, database).
-- To look at in the review: a place when the 60 s are over (no test can shorten them); planted faults in `internal/claude`; the mutation list for it.
-- For the README: the limit of 5 is one of the process; a proxy in the environment (`HTTPS_PROXY`) is used.
-- No paid request without asking the user first, with the estimated cost.
+- Done and committed on `ticket/06`: B1-B7, `composer.Differences` (B13, not on the page), the four texts of the 429 (part of B9). `go test -race` of `internal/claude`, `composer`, `httpapi`, `db` and `cmd/api`, the web tests and the browser test passed at their last run. `make test`, `make test-mutation` and `make audit` have not run in this ticket.
+- Time: 93 minutes since 16:24, waiting for the user included; 130% of the estimate is 195 minutes. B10 is cut first, B13 is not cut.
+- No request went to the real API. Before the first paid one the user sees the cost and is asked: $2 for a run, $5 in this ticket, $15 in all. The key is in `.env`: it is never printed, and no test gets it.
+- B8: migration 013, `llm_calls`, `segment_by` and `content_by`; `FinishAttempt`, `FinishContent`, `appRights`. B9: three kinds of `llm.CallError` (`Busy`, `Access`, the rest).
+- B13 on the 226 clear briefs of ticket 04: 1 of 121 dropped cities missed (a typing error, "İstnbul"), 2 needless warnings on right rules; the test logs 4, two are its own ("NOT in" in capitals).
+- Hole, outcome 5, found in the review of B13, tried and closed: "Ankara hariç herkese" with a rule for only Ankara gave no warning (`CityReversed`; 122 of 123 turned rules seen, no warning on a right rule). The words that leave out are a list: hariç, dışında, olmayan, yaşamayan, oturmayan, bulunmayan.
+- The 5 through the real process, counted at a server that answers as the API: 40 briefs at once give 5 requests, 5 campaigns and 35 times 429; without the limit 40 requests.
+- UNTRIED, for the review: is the place free when the 60 s of the work are over; is a text already shown live taken back when the answer fails later; can a logged panic value (`jobs.go`, `content.go`) hold text of a request; two `tool_use` with the same id; does the real API take `Authorization: Bearer <key>`; is a refused "Tekrar dene" in sight in the browser; the SDK tries a 429 of the spending limit three times.
+- Still to do for the closing: `## Matrix`, planted faults in `internal/claude`, `places.go` and `differences.go` with their lines in the mutation list, the blind check of B1-B7, README, `## Test report`.
+- For the README: the limit of 5 is one of the process and bounds the pace, not the total (that is the spending limit in the Anthropic Console); a proxy in the environment (`HTTPS_PROXY`) is used.
 
 ## Prototypes
 
@@ -172,3 +178,5 @@ All approved by the user on 2026-12-29.
 
 - **2026-12-29, scope:** The AI had listed a valid but wrong rule as something only the marketer and the eval can catch. The user called this path important; the AI then tried the comparison of brief and rule (P10, P11) and proposed it as B13. The user had the AI settle the label of the origin, which had only been read from the schema; the trial (P9) showed that deriving it from the last call would be wrong. The user approved everything.
 - **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
+- **2026-12-29, limit of 5:** Three older tests need 48 and 20 pieces of work at the same time. The AI proposed lowering them to 5; the user wanted to think the limit and its price through. The AI then proposed to keep the 5 with a refusal and to make the limit a setting (`LLM.AtOnce`), so that what the tests expect stays. The user agreed on condition that a real test proves the 5, called 429 right, and asked that the marketer sees a warning that fits the situation.
+- **2026-12-29, handover:** The AI had gone on without looking at its context. The user asked whether to stay in the session, said the AI can check this itself and that a handover is possible. Measured: 214,000 tokens, after one automatic summary at 373,000. Handed over after B7.
