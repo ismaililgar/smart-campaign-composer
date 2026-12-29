@@ -40,7 +40,21 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The campaign page names who made the conditions and who wrote the texts: the mock, the model, or the marketer by hand. It warns beside the conditions and at the approval if a city or a number of days stands only in the brief or only in the conditions, or if the conditions settle what "alışveriş yapmayan" means and the brief does not.
 - Every call of a model is recorded with its tokens and how it ended.
 
-**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The main goal is that nobody wrong is selected without a question: missed once in the first run, met in the second (0). It was set after these runs. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Our code now sends such a rule back once. In the second run Claude made the same kind of choice again, the check refused it, and the question came out: the model did not get better, the check caught it. New briefs that nobody has tuned for have not been tried yet. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (10 of 25), which says nothing about Claude.
+**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The main goal is that nobody wrong is selected without a question: missed once in the first run, met in the second (0). It was set after these runs. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Our code now sends such a rule back once. In the second run Claude made the same kind of choice again, the check refused it, and the question came out: the model did not get better, the check caught it. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (10 of 25), which says nothing about Claude.
+
+**Briefs nobody tuned for, and Haiku** (2026-12-29, one run each). An unsafe error is a rule that rests on an assumption the marketer was not asked about. It is counted as Claude first answered, and after our checks:
+
+| Run | Unsafe, as Claude gave it | Unsafe, after our checks | Briefs with an answer | Passed | Cost |
+|---|---|---|---|---|---|
+| Sonnet 5.6, 20 unseen briefs | 0 | 0 | 17 of 20 | 15 of 20 (75%) | $0.28 |
+| Haiku 5.5, 20 unseen briefs | 1 | 1 | 18 of 20 | 17 of 20 | $0.02 |
+| Haiku 5.5, the 25 briefs | 2 | 1 | 25 of 25 | 24 of 25 (96%) | $0.02 |
+
+- **What got through with Haiku:** for "sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü" it chose one of two groupings, and for "Sepetine ürün ekleyen müşteriler" it took "at any time". Neither was asked, and the page shows no warning: only the conditions tell the marketer. What our check caught was the brief of the case.
+- **Safe errors:** no needless question where a rule was expected. One needless stop: Sonnet refused a brief that asks for a piece of SQL as the city, so the marketer gets an error and no campaign.
+- **The other misses of Sonnet:** twice it took the kind of the message for its tone, with the right people. Two answers were cut off.
+- **Not a clean measurement:** the computer went to sleep during the first two runs. Four briefs, two of each, got no answer because the connection broke or the time ran out, most likely for that reason. They count as not passed and say nothing about the model. Of the 3 attempts to steer Sonnet only 1 was therefore answered in full (and failed); all 3 against Haiku failed.
+- 0 in 17 briefs does not show that there are none, and one run each does not rank the two models.
 
 ## Setup
 
@@ -130,7 +144,7 @@ make test-mutation PKG=internal/provider   # only the faults of one package
 make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=30 for more, SEED=7 for one
 make audit           # govulncheck and npm audit; needs the network
 make eval            # with a key in .env: shows what the eval with Claude costs and sends nothing; without one: the mock
-make eval SPEND=yes  # runs it, $0.35 the last time; stops before $2 a run and $5 in all
+make eval SPEND=yes  # runs it, $0.35 the last time with Sonnet; stops before $2 a run and $5 in all
 make eval BRIEFS=unseen   # the same with 20 briefs that nothing was tuned for; ANTHROPIC_MODEL=claude-haiku-5-5 before it takes Haiku
 ```
 

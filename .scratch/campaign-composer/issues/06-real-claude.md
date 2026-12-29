@@ -39,8 +39,8 @@ Eval (from 17):
 
 Added by the user at the approval of 07 (2026-12-29).
 
-- [ ] The outputs of the eval with Claude Sonnet 5.6 and with Claude Haiku are kept, one beside the other. The user said "Haiku" without a version; the AI took the current one, `claude-haiku-5-5`. Both runs count towards the $15
-- [ ] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude (user, 2026-12-29). The first number is the unsafe errors: a rule that is invented or rests on an assumption, once as Claude gave it and once as the marketer would see it, so that the work of our checks shows. Needless questions and refusals are counted apart, as safe. Prompt and checks are not fitted to them afterwards without new briefs again. It costs money: the user is asked before the run
+- [x] The outputs of the eval with Claude Sonnet 5.6 and with Claude Haiku are kept, one beside the other. The user said "Haiku" without a version; the AI took the current one, `claude-haiku-5-5`. Both runs count towards the $15
+- [x] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude (user, 2026-12-29). The first number is the unsafe errors: a rule that is invented or rests on an assumption, once as Claude gave it and once as the marketer would see it, so that the work of our checks shows. Needless questions and refusals are counted apart, as safe. Prompt and checks are not fitted to them afterwards without new briefs again. It costs money: the user is asked before the run
 
 ## State
 

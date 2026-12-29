@@ -45,10 +45,10 @@ By hand: the installation from a clean copy, every command in the documents, the
 
 ## State
 
-2026-12-29, 22:25. On `ticket/20`, not pushed; `main` was pushed to the private repository at `505a663`.
+2026-12-29, 23:45. On `ticket/20`, not pushed; `main` was pushed to the private repository at `505a663`.
 
 - **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed at `c0b32d1`; after it one pinning test in `internal/mockllm` and the list of faults changed, and that package was run again with its 47 faults.
-- **Next 1, the unseen briefs and Haiku:** `.scratch/campaign-composer/unseen-briefs.jsonl`, committed before any run; its author, a subagent, saw neither prompt nor code nor earlier briefs. The user has read the expected meanings. `make eval BRIEFS=unseen` is ready: 69 people on the boundaries, every brief told apart from wrong rules by tests; Haiku has its price ($0.10 and $0.50). No paid run was made yet. **The user approved three runs on 2026-12-29, about $1 at most together, each once:** Sonnet 5.6 with the unseen briefs, Haiku 5.5 with the unseen briefs, Haiku 5.5 with the 25. Any other paid run is asked for again. `make test` as a whole has not run since the eval changed. The first number is the unsafe errors, as Claude gave them and after our checks. Neither prompt nor checks are fitted to these briefs. The user is asked with the cost before each paid run; $0.90 of the $15 for the API are spent
+- **Done, the unseen briefs and Haiku:** the three approved runs were made once each, $0.32 together; about $1.22 of the $15 for the API are spent. Results in `README.md`, "How good Claude is", and `DECISIONS.md`, "Claude's accuracy". Nothing was fitted to them. The computer slept during the first two runs, and four briefs got no answer: a new run needs a new approval, with `caffeinate -i -s` before `make eval`. Open for the user: Haiku's two unasked rules reach the page without a warning.
 - **Next 2:** ticket 24, a session of its own, critical.
 - **Next 3, the rest of 20:** the other criteria. Found with the scope, not fixed yet: `internal/content` is missing in "Structure" of `CLAUDE.md`; the skill `setup-matt-pocock-skills` was never called; the README says of the clock jumps "will be solved together"; `docker compose up` without a build cache was not tried; the images were not looked at; the key-like texts in the history and in `ai-sessions/` look like examples and test data, each is still to be looked at. The whole mutation list runs once before the presentation.
 
