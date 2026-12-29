@@ -183,7 +183,7 @@ func TestLoginOfTheProcessKilledInTheMiddleOfAProduction(t *testing.T) {
 	})
 	c := contentOf(t, base, id, "running")
 	produceContent(t, base, id, c.Version, 409)
-	if _, err := observer.Exec(context.Background(), "UPDATE campaigns SET content_ends_at = now()"); err != nil {
+	if _, err := observer.Exec(context.Background(), "UPDATE campaigns SET content_ends_at = steady_now()"); err != nil {
 		t.Fatal(err) // instead of 70 s
 	}
 	c = contentOf(t, base, id, "interrupted")
@@ -215,7 +215,7 @@ func TestLoginOfTheProcessThatLosesTheDatabaseWhileStoringAText(t *testing.T) {
 	if err != nil || !kept {
 		t.Fatalf("the earlier text is not intact: %v", err)
 	}
-	if _, err := observer.Exec(context.Background(), "UPDATE campaigns SET content_ends_at = now()"); err != nil {
+	if _, err := observer.Exec(context.Background(), "UPDATE campaigns SET content_ends_at = steady_now()"); err != nil {
 		t.Fatal(err) // instead of 70 s
 	}
 	// The connection of the pool that was cut may fail once before it is replaced.

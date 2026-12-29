@@ -20,7 +20,7 @@ func tooMany(after string) http.HandlerFunc {
 }
 
 // Row 4a and path 20: a number too large for its type is a long wait, never a
-// short one.
+// short one. The longest at once is 1 hour.
 func TestARetryAfterTooLargeIsALongWait(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -46,9 +46,10 @@ func TestARetryAfterTooLargeIsALongWait(t *testing.T) {
 			r := w.send(d.url)
 			r.until("an outcome", w.answered)
 			time.Sleep(1500 * time.Millisecond)
-			if got := w.text(`SELECT blocked_until > clock_timestamp() + interval '1 day'
+			if got := w.text(`SELECT blocked_until - steady_now()
+				BETWEEN interval '59 minutes 50 seconds' AND interval '1 hour'
 				FROM send_slots WHERE channel = 'sms'`); got != "true" {
-				t.Errorf("the channel does not wait for more than a day (%q)", got)
+				t.Errorf("the channel does not wait for 1 hour (%q)", got)
 			}
 			if n := d.count(); n != 1 {
 				t.Errorf("%d requests, want 1", n)

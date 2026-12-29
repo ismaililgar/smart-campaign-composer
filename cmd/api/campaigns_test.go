@@ -212,7 +212,7 @@ func TestLoginOfTheProcessStopsInTheMiddleOfAnAttempt(t *testing.T) {
 	var state string
 	var ended bool
 	err := observer.QueryRow(context.Background(),
-		"SELECT state, attempt_ends_at <= now() FROM campaigns WHERE id = $1", id).Scan(&state, &ended)
+		"SELECT state, attempt_ends_at <= steady_now() FROM campaigns WHERE id = $1", id).Scan(&state, &ended)
 	if err != nil || state != "preparing" || !ended {
 		t.Errorf("after the stop: %s, ended %v, %v; want an ended attempt", state, ended, err)
 	}

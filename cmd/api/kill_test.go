@@ -99,7 +99,7 @@ func TestLoginOfTheProcessAfterItWasKilled(t *testing.T) {
 
 	ctx := context.Background()
 	var kept bool
-	err = observer.QueryRow(ctx, `SELECT brief = $2 AND state = 'preparing' AND rule IS NULL AND attempt_ends_at > now()
+	err = observer.QueryRow(ctx, `SELECT brief = $2 AND state = 'preparing' AND rule IS NULL AND attempt_ends_at > steady_now()
 		FROM campaigns WHERE id = $1`, id, everyone).Scan(&kept)
 	if err != nil || !kept {
 		t.Fatalf("after the kill the brief is not waiting in its attempt: %v", err)
@@ -113,7 +113,7 @@ func TestLoginOfTheProcessAfterItWasKilled(t *testing.T) {
 	if status, body := request(t, "POST", retry, ""); status != 409 {
 		t.Fatalf("a new attempt before the end: %d %s, want 409", status, body)
 	}
-	if _, err := observer.Exec(ctx, "UPDATE campaigns SET attempt_ends_at = now() WHERE id = $1", id); err != nil {
+	if _, err := observer.Exec(ctx, "UPDATE campaigns SET attempt_ends_at = steady_now() WHERE id = $1", id); err != nil {
 		t.Fatal(err) // instead of 70 s
 	}
 	reaches(t, base, id, "interrupted")
