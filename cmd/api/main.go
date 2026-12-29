@@ -64,6 +64,9 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		Handler:           httpapi.New(store, os.DirFS(s.staticDir), campaigns.Routes),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Shutdown waits for open responses, and a stream stays open while its
+	// text is written.
+	server.RegisterOnShutdown(campaigns.EndStreams)
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	log.Printf("listening on %s", listener.Addr())

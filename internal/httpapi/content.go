@@ -163,7 +163,10 @@ func (c *Campaigns) firstContent(campaign db.Campaign) {
 func (c *Campaigns) produce(campaign db.Campaign) {
 	ctx, cancel := context.WithTimeout(c.ctx, workLimit)
 	defer cancel()
-	texts, err := c.writeTexts(ctx, campaign)
+	// Deferred: the readers are told the end only after the result is stored.
+	show, done := c.live.begin(campaign.ID)
+	defer done()
+	texts, err := c.writeTexts(ctx, campaign, show)
 	if err != nil && c.ctx.Err() != nil {
 		c.endContent(campaign)
 		return
@@ -178,15 +181,15 @@ func (c *Campaigns) produce(campaign db.Campaign) {
 	})
 }
 
-// writeTexts is composer.Write that turns a panic into an error.
-func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign) (t content.Texts, err error) {
+// writeTexts is composer.Stream that turns a panic into an error.
+func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign, show func(content.Texts)) (t content.Texts, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("panic while writing: %v\n%s", p, debug.Stack())
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels, answersOf(campaign.Rounds)...)
+	return composer.Stream(ctx, c.model.Client, campaign.Brief, show, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {
