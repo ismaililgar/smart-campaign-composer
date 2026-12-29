@@ -31,7 +31,7 @@ func periodQuestion(c *condition) open {
 	}
 	q.option = func(i int) { c.values["last_days"] = periodOptions[i] }
 	q.typed = func(text string) bool {
-		days, ok := typedPeriod(text)
+		days, ok := typedPeriodOf(c, text)
 		if ok {
 			c.values["last_days"] = days
 		}

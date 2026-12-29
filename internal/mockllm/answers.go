@@ -21,17 +21,37 @@ func (c clarification) typed() bool { return c.Source == "typed by the marketer"
 // whole takes the whole of an answer.
 func whole(body string) *regexp.Regexp { return regexp.MustCompile(`^(?:` + body + `)$`) }
 
-const notBoughtAnswer = `(?:(?:alisveris|siparis) )?(?:yapmayan|yapmamis|vermeyen|vermemis|almayan|almamis)(?:lar|ler)?`
+const notBoughtAnswer = `(?:(?:alisveris|siparis) )?(?:yapmayan|yapmamis|vermeyen|vermemis|almayan|almamis)(?:lar|ler)?(?: olan(?:lar)?)?`
 
 var (
 	periodAnswer    = whole(periodBody + `(?: olsun)?`)
 	notBoughtPeriod = whole(periodBody + `(?: (?:hic )?` + notBoughtAnswer + `)?`)
-	sinceAnswer     = whole(`(?:sepetten|(?:sepete )?(?:son )?eklemesinden|sepete ekledikten) sonra ` + notBoughtAnswer)
+	sinceAnswer     = whole(`(?:sepetten|(?:sepete )?(?:son )?(?:urun )?eklemesinden|(?:son kez )?sepete ekledikten) sonra ` + notBoughtAnswer)
 	neverAnswer     = whole(`hic(?: bir zaman)? ` + notBoughtAnswer)
 	allTimeAnswer   = whole(`tum zamanlar(?:da)?`)
 	yesAnswer       = whole(`evet(?: , degistiriyor| degistiriyor)?|degistiriyor`)
 	noAnswer        = whole(`hayir(?: , degistirmiyor| degistirmiyor)?|degistirmiyor`)
 )
+
+// done says again, after the period, what the people of a field did.
+var done = map[string]*regexp.Regexp{
+	"cart_added": whole(periodBody + ` sepet(?:ine|e) (?:urun )?(?:ekleyen|eklemis)` + plural),
+	"purchased":  whole(periodBody + ` (?:(?:alisveris|siparis) (?:yapan|yapmis|veren|vermis)|satin (?:alan|almis))` + plural),
+	"registered": whole(periodBody + ` (?:kayit|uye) (?:olan|olmus)` + plural),
+}
+
+// typedPeriodOf is the period of an answer about c, which may name the people
+// again: "son 30 günde sepetine ürün ekleyenler".
+func typedPeriodOf(c *condition, text string) (int, bool) {
+	if days, ok := typedPeriod(text); ok {
+		return days, true
+	}
+	field, _ := c.values["field"].(string)
+	if re := done[field]; re != nil && c.values["operator"] == "in_last_days" {
+		return daysOf(re, text)
+	}
+	return 0, false
+}
 
 // daysOf is the period of an answer that re takes as a whole.
 func daysOf(re *regexp.Regexp, text string) (int, bool) {
