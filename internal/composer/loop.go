@@ -60,6 +60,7 @@ func Compose(ctx context.Context, client llm.Client, brief string, today calenda
 		"source": "typed by the marketer",
 		"brief":  brief,
 	}
+	addClarifications(message, answers)
 	first, err := json.Marshal(message)
 	if err != nil {
 		return Result{}, fmt.Errorf("brief: %w", err)

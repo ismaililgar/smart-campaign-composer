@@ -64,5 +64,28 @@ func written(brief string, answers []Answer) []string {
 // Source is what the marketer wrote: the brief and the typed answers, kept apart
 // so that no number or word arises across two of them.
 func Source(brief string, answers ...Answer) string {
-	return brief
+	return strings.Join(written(brief, answers), "\n;\n")
+}
+
+// clarification is an answer as the LLM gets it: data beside the brief.
+type clarification struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+	Source   string `json:"source"`
+}
+
+// addClarifications puts the answers, if there are any, into the first message.
+func addClarifications(message map[string]any, answers []Answer) {
+	if len(answers) == 0 {
+		return
+	}
+	list := make([]clarification, len(answers))
+	for i, a := range answers {
+		source := "option chosen by the marketer"
+		if a.Typed {
+			source = "typed by the marketer"
+		}
+		list[i] = clarification{a.Question, a.Text, source}
+	}
+	message["clarifications"] = list
 }
