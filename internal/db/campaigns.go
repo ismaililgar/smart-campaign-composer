@@ -196,7 +196,7 @@ func numbersOf(channel string) string {
 		sql += counted("m.state = '" + state + "'")
 	}
 	return sql + counted(`m.state = 'sent' AND EXISTS (SELECT FROM attempts a
-		WHERE a.message_id = m.id AND a.number = m.attempt AND a.outcome IN ('accepted', 'found')
+		WHERE a.message_id = m.id AND a.number = m.attempt
 			AND a.ended_at > clock_timestamp() - $2::interval AND a.ended_at <= clock_timestamp())`)
 }
 
