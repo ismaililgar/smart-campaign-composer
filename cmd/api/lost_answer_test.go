@@ -110,7 +110,7 @@ func TestLoginOfTheProcessThatLosesTheAnswerToABrief(t *testing.T) {
 			done := posting(base+"/api/campaigns", body, key)
 			h := wait(t, caught)
 			id := stored(t, observer, 1, "preparing")
-			lose(t, h, cut, done, "Kampanya kaydedilemedi.")
+			lose(t, h, cut, done, "Kampanyanın kaydedilip kaydedilmediği bilinmiyor; listeye bakın.")
 
 			again := <-posting(base+"/api/campaigns", body, key)
 			if again.status != 200 || again.body != fmt.Sprintf(`{"id":%d}`, id) {
@@ -163,7 +163,7 @@ func TestLoginOfTheProcessThatLosesTheAnswerToTryAgain(t *testing.T) {
 				t.Fatalf("the claim changed %s rows, want 1", n)
 			}
 			stored(t, observer, 2, "preparing")
-			lose(t, h, cut, done, "Kampanya yeniden denenemedi.")
+			lose(t, h, cut, done, "Yeni denemenin başlayıp başlamadığı bilinmiyor; kampanyanın durumuna bakın.")
 
 			if again := <-posting(retry, "", ""); again.status != 409 {
 				t.Errorf("again while the attempt runs: %d %s, want 409", again.status, again.body)
