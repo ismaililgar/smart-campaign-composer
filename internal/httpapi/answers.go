@@ -195,7 +195,7 @@ func (c *Campaigns) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, errFull):
-		writeError(w, http.StatusTooManyRequests, busy)
+		writeError(w, http.StatusTooManyRequests, busyAnswers)
 	case errors.Is(err, db.ErrNoCampaign):
 		writeError(w, http.StatusNotFound, noCampaign)
 	case errors.Is(err, db.ErrBadAnswers):

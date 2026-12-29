@@ -14,8 +14,14 @@ import (
 // money. The first text of a segment is part of the segment's piece.
 const maxWork = 5 // unless LLM.AtOnce says otherwise
 
-// busy is what the screen says when no place is free for more work.
-const busy = "Şu anda çok sayıda kampanya hazırlanıyor. Hiçbir şey kaydedilmedi; birazdan yeniden deneyin."
+// What the screen says at each door when no place is free for more work.
+const (
+	busy        = "Şu anda çok sayıda kampanya hazırlanıyor. "
+	busyBrief   = busy + "Brief'iniz kaydedilmedi ama burada duruyor; biraz sonra yeniden gönderin."
+	busyAnswers = busy + "Cevaplarınız kaydedilmedi ama burada duruyor; biraz sonra yeniden gönderin."
+	busyRetry   = busy + "Bu kampanya için yeni bir deneme başlamadı; biraz sonra yeniden deneyin."
+	busyContent = busy + "Yeni metin üretilmedi, kampanya olduğu gibi duruyor; biraz sonra yeniden deneyin."
+)
 
 // errFull: the request would start work and no place is free.
 var errFull = errors.New("no place for more work")

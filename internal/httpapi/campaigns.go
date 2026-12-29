@@ -255,7 +255,7 @@ func (c *Campaigns) create(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, errFull):
-		writeError(w, http.StatusTooManyRequests, busy)
+		writeError(w, http.StatusTooManyRequests, busyBrief)
 	case errors.Is(err, db.ErrKeyReused):
 		writeError(w, http.StatusConflict, "Bu istek anahtarı başka bir brief için kullanılmış.")
 	case err != nil:
@@ -325,7 +325,7 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 		}
 		return c.preparation(campaign)
 	}) {
-		writeError(w, http.StatusTooManyRequests, busy)
+		writeError(w, http.StatusTooManyRequests, busyRetry)
 		return
 	}
 	switch {

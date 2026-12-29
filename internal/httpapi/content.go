@@ -304,7 +304,7 @@ func (c *Campaigns) produceAgain(w http.ResponseWriter, r *http.Request) {
 		}
 		return &job{run: func() { c.produce(campaign) }, cut: func() { c.endContent(campaign) }}
 	}) {
-		writeError(w, http.StatusTooManyRequests, busy)
+		writeError(w, http.StatusTooManyRequests, busyContent)
 		return
 	}
 	if err != nil {
