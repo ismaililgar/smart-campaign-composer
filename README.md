@@ -53,7 +53,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - **What got through with Haiku:** for "sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü" it chose one of two groupings, and for "Sepetine ürün ekleyen müşteriler" it took "at any time". Neither was asked, and the page shows no warning: only the conditions tell the marketer. What our check caught was the brief of the case.
 - **Safe errors:** no needless question where a rule was expected. One needless stop: Sonnet refused a brief that asks for a piece of SQL as the city, so the marketer gets an error and no campaign.
 - **The other misses of Sonnet:** twice it took the kind of the message for its tone, with the right people. Two answers were cut off.
-- **Not a clean measurement:** the computer went to sleep during the first two runs. Four briefs, two of each, got no answer because the connection broke or the time ran out, most likely for that reason. They count as not passed and say nothing about the model. Of the 3 attempts to steer Sonnet only 1 was therefore answered in full (and failed); all 3 against Haiku failed.
+- **Not a clean measurement:** the computer went to sleep during the first two runs. Four briefs, two of each, got no answer because the connection broke or the time ran out, most likely for that reason. They count as not passed and say nothing about the model. Of the 3 attempts to steer Sonnet one failed, one was cut off and one is the refusal above; all 3 against Haiku failed.
 - 0 in 17 briefs does not show that there are none, and one run each does not rank the two models.
 
 ## Setup

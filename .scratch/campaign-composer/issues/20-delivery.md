@@ -47,7 +47,7 @@ By hand: the installation from a clean copy, every command in the documents, the
 
 2026-12-29, 23:45. On `ticket/20`, not pushed; `main` was pushed to the private repository at `505a663`.
 
-- **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed at `c0b32d1`; after it one pinning test in `internal/mockllm` and the list of faults changed, and that package was run again with its 47 faults.
+- **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed on 2026-12-29 with the code of `c8bd343`, the eval included; only documents and results changed after it.
 - **Done, the unseen briefs and Haiku:** the three approved runs were made once each, $0.32 together; about $1.22 of the $15 for the API are spent. Results in `README.md`, "How good Claude is", and `DECISIONS.md`, "Claude's accuracy". Nothing was fitted to them. The computer slept during the first two runs, and four briefs got no answer: a new run needs a new approval, with `caffeinate -i -s` before `make eval`. Open for the user: Haiku's two unasked rules reach the page without a warning.
 - **Next 2:** ticket 24, a session of its own, critical.
 - **Next 3, the rest of 20:** the other criteria. Found with the scope, not fixed yet: `internal/content` is missing in "Structure" of `CLAUDE.md`; the skill `setup-matt-pocock-skills` was never called; the README says of the clock jumps "will be solved together"; `docker compose up` without a build cache was not tried; the images were not looked at; the key-like texts in the history and in `ai-sessions/` look like examples and test data, each is still to be looked at. The whole mutation list runs once before the presentation.
