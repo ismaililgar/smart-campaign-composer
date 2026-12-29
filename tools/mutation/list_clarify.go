@@ -8,6 +8,7 @@ const (
 	roundsFile   = "internal/db/clarification.go"
 	roundsSQL    = "internal/db/migrations/010_clarifications.sql"
 	answersFile  = "internal/httpapi/answers.go"
+	maskFile     = "internal/httpapi/secret.go"
 )
 
 // listedClarify are the hand written faults of the questions to the marketer and
@@ -66,11 +67,20 @@ var listedClarify = []mutant{
 	{"an answer can be changed", roundsSQL, "IF OLD.answers IS NOT NULL\n        OR", "IF"},
 
 	// Answers over HTTP.
-	{"an API key is stored", answersFile, "if apiKey.MatchString(text) {", "if false {"},
-	{"a card number is stored", answersFile, "len(number) >= 13 && luhn(number)", "false"},
-	{"a card number of 13 digits is stored", answersFile, "len(number) >= 13", "len(number) >= 14"},
-	{"dates count as a card", answersFile, "FindAllString(withoutDates(text), -1)", "FindAllString(text, -1)"},
-	{"a card with dots is stored", answersFile, `[\s\p{Zs}\p{Pd}./_]+`, `[\s\p{Zs}\p{Pd}]+`},
+	{"an API key or a card number in an answer is stored", maskFile, "return len(secrets(text)) > 0", "return false"},
+	{"a brief is stored with its keys and cards", "internal/httpapi/campaigns.go", "return masked(body.Brief), 0", "return body.Brief, 0"},
+	{"an API key is stored", maskFile, "add(from, to, keyMask)", "_ = keyMask"},
+	{"a card number is stored", maskFile, "len(number) >= 13 && luhn(number)", "false"},
+	{"a card number of 13 digits is stored", maskFile, "len(number) >= 13", "len(number) >= 14"},
+	{"dates count as a card", maskFile, "[]*regexp.Regexp{date, amount}", "[]*regexp.Regexp{amount}"},
+	{"amounts count as a card", maskFile, "[]*regexp.Regexp{date, amount}", "[]*regexp.Regexp{date}"},
+	{"a list of days counts as a card", maskFile, "(plain || cardShape.MatchString(strings.Join(shape, \" \")))", "(plain || true)"},
+	{"a card with commas is stored", maskFile, "(plain || cardShape.MatchString(strings.Join(shape, \" \")))", "plain"},
+	{"a hidden character hides a card", maskFile, "if unicode.Is(unicode.Cf, r) {", "if unicode.Is(unicode.Cf, r) && false {"},
+	{"a card in wide digits is stored", maskFile, "if r >= '０' && r <= '９' {", "if false {"},
+	{"only the first secret is masked", maskFile, "for _, s := range secrets(text) {", "for _, s := range secrets(text)[:min(1, len(secrets(text)))] {"},
+	{"a link is taken for a key", maskFile, "(?:^|[^\\p{L}\\p{N}])(sk-", "()(sk-"},
+	{"a card with dots is stored", maskFile, `(?:(?:[\s\p{Zs}\p{Pd}./_]+|[^\p{L}\p{N}]{1,3})[0-9]+)*`, `(?:[\s\p{Zs}\p{Pd}]+[0-9]+)*`},
 	{"501 characters", answersFile, "maxAnswer = 500", "maxAnswer = 501"},
 	{"an answer that shows nothing", answersFile, "case !visible.Any(text):", "case visible.Any(text) && false:"},
 	{"an option is shown as typed", answersFile, "Typed: a.Option == 0}", "Typed: true}"},

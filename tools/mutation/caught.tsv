@@ -25,11 +25,14 @@ a bare number may be an amount	TestABareNumberIsNotTakenFromAPercentageOrAnAmoun
 a beginning is no same word	TestAWordNumberBeforeTheSameWordIsNotWarnedAbout
 a body counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
 a body that shows nothing	TestATextThatShowsNothingIsRefused
+a brief is stored with its keys and cards	TestAKeyOrACardNumberInABriefIsMasked
 a brief to rewrite is tried again	TestAThirdQuestionEndsInRewrite
 a brief without an audience goes to everyone	TestNoWrongRuleWithoutAQuestion
 a campaign that is not approved is stopped	TestAStopCannotBeUndone
+a card in wide digits is stored	TestAmountsAreNoCardAndWideDigitsAreOne
 a card number is stored	TestAKeyOrACardNumberIsNotStored
 a card number of 13 digits is stored	TestAKeyOrACardNumberIsNotStored
+a card with commas is stored	TestAKeyOrACardNumberInABriefIsMasked
 a card with dots is stored	TestAKeyOrACardNumberIsNotStored
 a changed list is approved	TestAChangedListIsNotApproved
 a channel keeps the version	TestAnApprovalOfAnOldVersionIsRefused
@@ -80,6 +83,7 @@ a late slot is used	TestASlowCheckMakesTheSlotLateAndIsMadeAgain
 a late slot keeps its place	TestThePlaceIsFreeWhenNothingWasSent
 a limited question never ends	TestAQuestionThatOnlyGets429Ends
 a line break outside the body	TestControlAndFormatCharactersAreRefused
+a link is taken for a key	TestAKeyOrACardNumberIsNotStored
 a link made with a variable	TestAVariableNextToALinkIsRefused
 a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
 a lira sign before a number is not read	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
@@ -334,7 +338,9 @@ allow TotalSpent Yes	TestTreesOfARuleShareNoMemory
 altı after any number is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 altı anywhere after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 altı is like any word	TestAltiAloneAwayFromAnAmountIsWarnedAbout
+amounts count as a card	TestAmountsAreNoCardAndWideDigitsAreOne
 an API key is stored	TestAKeyOrACardNumberIsNotStored
+an API key or a card number in an answer is stored	TestAKeyOrACardNumberIsNotStored
 an SMS although the channel is off	TestGeneratedApprovals
 an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an SMS of 161 characters	TestTheDatabaseRefusesASecondOrATooLongMessage
@@ -556,6 +562,7 @@ only 99 unknown results are counted	TestTheProvidersOwnSecondCounts100LostAnswer
 only one channel is read	TestTheChannelsOfABrief
 only the first city counts	TestGeneratedApprovals
 only the first place of a phrase counts	TestTheToneHasTheLimitsOfAPhrase
+only the first secret is masked	TestAKeyOrACardNumberInABriefIsMasked
 only the last attempt may have arrived	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
 or described as and	TestDescribeKeepsTheNesting
 orders at the same instant count once	TestCountOrderCountThreshold
