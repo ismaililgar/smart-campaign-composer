@@ -2,6 +2,8 @@ package eval_test
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -89,4 +91,16 @@ func TestTheReportOfAStoppedRun(t *testing.T) {
 	if strings.Contains(report, "): met") {
 		t.Error("a target is met by what was left out")
 	}
+}
+
+// A database that fails in the middle ends the run; the rest is still named.
+func TestARunThatFailsNamesWhatIsLeft(t *testing.T) {
+	broken := func(context.Context, segmentRule) ([]string, error) { return nil, errors.New("no database") }
+	f := &function{f: func(int, llm.Request) (llm.Response, error) { return everyone(), nil }}
+	m := &eval.Meter{Client: f, Model: "claude-sonnet-5-6", Price: sonnet, Limit: 2, Out: &bytes.Buffer{}}
+	outcomes, err := eval.Run(context.Background(), m, broken, eval.Cases)
+	if err == nil || len(outcomes) != 25 || notMeasured(outcomes) != 25 {
+		t.Fatalf("%v, %d outcomes, %d not measured", err, len(outcomes), notMeasured(outcomes))
+	}
+	has(t, eval.Report(eval.About{}, m, outcomes), "| all | 0 | 0 | 25 |", "no database", "SQL")
 }
