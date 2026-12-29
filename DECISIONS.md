@@ -248,6 +248,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 - **Choice:** A percentage, amount, number, link or code that is not in the brief is only a warning in a text typed by hand; the LLM is still refused. Unknown variables, characters that are not seen, API keys and card numbers are refused for both. The stream shows a text before it is checked, under the label "Yazılıyor, henüz denetlenmedi". The preview shows the recipients with the longest SMS, subject and body. "Yeniden üret" asks first if the text was typed by hand.
 - **Alternatives:** Refusing links and codes too: tried, it stops "bitti.Hemen" and "Posta kodunu". Streaming only what was checked: then nothing is live, because the whole answer is checked.
+- **Keys and card numbers:** Digits of every script and letters of full width are read as ASCII before the search, in a brief, an answer and a typed text. Without it a card in one of 66 other kinds of digits was stored (blind check of 07).
 - **Limitation:** An emoji joined from several (👨‍👩‍👧) is refused, because its joiner is a character that is not seen. An invented discount can stand on the screen for a moment while the text is written; it cannot be approved.
 - **User accepted** the proposals and required that everything the AI had marked as not tried (the question before "Yeniden üret", the label, the closed approval with unsaved changes, the stream in a real browser) be tried and closed.
 

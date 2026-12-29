@@ -29,7 +29,8 @@ a brief is stored with its keys and cards	TestAKeyOrACardNumberInABriefIsMasked
 a brief to rewrite is tried again	TestAThirdQuestionEndsInRewrite
 a brief without an audience goes to everyone	TestNoWrongRuleWithoutAQuestion
 a campaign that is not approved is stopped	TestAStopCannotBeUndone
-a card in wide digits is stored	TestAmountsAreNoCardAndWideDigitsAreOne
+a card in the digits of another script is stored	TestASecretInOtherCharactersIsFound
+a card in wide digits is stored	TestASecretInOtherCharactersIsFound
 a card number is stored	TestAKeyOrACardNumberIsNotStored
 a card number of 13 digits is stored	TestAKeyOrACardNumberIsNotStored
 a card with commas is stored	TestAKeyOrACardNumberInABriefIsMasked
@@ -69,6 +70,7 @@ a failed check keeps its place	TestThePlaceIsFreeWhenNothingWasSent
 a failed send of a stopped campaign waits on	TestAFailedSendOfAStoppedCampaignIsDueAtOnce
 a failure wipes the text	TestFailedProductionChannelsApproval
 a final state can be left	TestAMessageMovesOnlyAlongTheArrows
+a finished production stays in memory	TestAnEarlierProductionLeavesTheNextOneAlone
 a format character	TestControlAndFormatCharactersAreRefused
 a freed lost place is not late	TestTheIntervalIsLongerWhilePlacesAreLate
 a fresh lease looks too far ahead	TestALeaseWhenTheClockOfTheDatabaseJumps
@@ -87,6 +89,7 @@ a line break outside the body	TestControlAndFormatCharactersAreRefused
 a link is taken for a key	TestABriefWithoutASecretIsNotChanged
 a link made with a variable	TestAVariableNextToALinkIsRefused
 a link that is not in the brief	TestALinkThatIsNotInTheBriefIsRefused
+a link typed by hand is refused	TestPiecesThatAreNotInTheBriefWarn
 a lira sign before a number is not read	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
 a lira sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
 a lira sign right after a number is lost	TestANumberOfTheBriefIsAccepted
@@ -106,6 +109,7 @@ a missing parent is taken for a group	TestAListThatIsNoTreeIsRejected
 a missing period is not asked	TestMostClearBriefsEndInARuleOrAQuestion
 a missing value is accepted	TestAKeyThatDoesNotBelongIsRejected
 a mixed code is no code	TestACodeThatIsNotInTheBriefIsRefused
+a new production still counts as typed	TestTypedAndTheProblemFollowTheTexts
 a number in words of a text is warned about	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 a number of a condition is not named	TestAConditionInWeeksOrMonthsIsWarnedAbout
 a number of another kind	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
@@ -113,6 +117,7 @@ a number takes every lira sign after it	TestASignGoesWithTheNumberItTouches
 a number takes every percent sign after it	TestASignBetweenTwoSpacesAndSignsThatTouchAreReadAsBefore
 a number that is also promised is named	TestANumberThatIsAlsoPromisedIsNotWarnedAbout
 a number that is not in the brief	TestABareNumberIsNotTakenFromAPercentageOrAnAmount
+a number typed by hand is refused	TestPiecesThatAreNotInTheBriefWarn
 a percent sign of the number before is read again	TestASignOfTheNumberBeforeIsNotReadAgain
 a percent sign right after a number is lost	TestANumberOfTheBriefIsAccepted
 a percent sign that ends a number is free	TestASignOfTheNumberBeforeIsNotReadAgain
@@ -162,11 +167,14 @@ a refusal after a lost answer is final	TestA4xxAfterALostAnswerIsAskedAboutBefor
 a refusal in the records is told as sent	TestAStopWhileAMessageWaits
 a refused message is sent again	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
 a refused request goes on	TestTheProvidersOwnSecondHoldsAClockSetForward
+a repeat does not compare the body	TestSetTextsRefusalsAndRepeats
 a repeat gets a new time	TestADroppedRequestIsStoredAndNotAnswered
 a repeat replaces the content	TestEveryRequestIsRecordedOnce
 a repeat without confirmation	TestManyApprovalsAtOnce
 a repeated city allowed	TestNewRejectsBadCityLists
+a repeated key changes what is shown	TestARepeatedKeyDoesNotChangeWhatWasShown
 a repeated key is dropped	TestAnAnswerThatIsNotTheObjectAskedForIsBad
+a repeated save is refused	TestSetTextsRefusalsAndRepeats
 a request does not hold its key	TestTheStateAskedAtAnotherProviderIsToldWhenTheRequestIsDecided
 a request is undecided until its delay is over	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
 a request longer than its lease	TestCheckWantsElevenSecondsOfTheOwnLease
@@ -178,6 +186,10 @@ a result of an attempt that was taken over	TestALateResultIsNotWritten
 a reversed range allowed	TestNewRejectsBadDateRanges
 a round stays open after its answer	TestARetryKeepsTheRoundsAndCountsNone
 a rule in another order is another rule	TestARuleInAnotherOrderIsARepeat
+a save does not look at the campaign	TestSetTextsRefusalsAndRepeats
+a save is not marked as typed	TestTypedAndTheProblemFollowTheTexts
+a save keeps the version	TestSetTextsStoresWhatWasTypedWithANewVersion
+a save leaves the old problem	TestTypedAndTheProblemFollowTheTexts
 a second result of an attempt	TestAWaitingMessageTakesNoSecondResult
 a second stop is an error	TestTheStopCancelsOnlyWhatIsQueued
 a secret spelled out	TestMoreWordsForASecretAreRefused
@@ -193,6 +205,7 @@ a start does not wait for the commits left at work	TestAStopWhileACommitIsAtWork
 a stop can be removed	TestAStopCannotBeUndone
 a stop leaves the requests	TestNeverMoreThan100ASecondOnAChannel
 a stopped campaign asks in a loop	TestAFailedSendOfAStoppedCampaignIsDueAtOnce
+a stream does not say that it ended	TestLinesOfTheStreamInATextStayText
 a subject counted in bytes	TestATextLongerThanTheAppAllowsIsRefused
 a subject of 79 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 a subject of 81 characters	TestATextLongerThanTheAppAllowsIsRefused
@@ -205,6 +218,10 @@ a third round	TestAThirdQuestionEndsInRewrite
 a tone the marketer did not write	TestAToneTheMarketerDidNotWriteGoesBack
 a total does not ask for its period	TestATotalThatMayShareAPeriodIsAsked
 a transaction has no end of its own	TestAWriteThatArrivesAfterThe503StoresNothing
+a typed secret is stored	TestABadTextIsRefusedAndNeitherStoredNorLogged
+a typed text is not checked	TestABadTextIsRefusedAndNeitherStoredNorLogged
+a typed text with an unknown variable only warns	TestABadTextIsRefusedAndNeitherStoredNorLogged
+a version to come is saved unchecked	TestAVersionToComeIsNotSaved
 a violation names the group	TestAKeyThatDoesNotBelongIsRejected
 a wait too large is short	TestARetryAfterTooLargeIsALongWait
 a waiting channel is taken from	TestNothingOfAWaitingChannelIsTaken
@@ -215,6 +232,7 @@ a window shorter than a second	TestARequestExactlyOneSecondAfterThe100thBeforeIt
 a word that changes the audience is let through	TestAnUnknownWordIsAsked
 a word that may say who is meant is asked about	TestBriefsThatAreNotRecognized
 a word with a unit is doubtful	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+a zero byte reaches the database	TestABadTextIsNoRepeat
 after an amount altı may be a number	TestAltiRightAfterAnAmountInLiraIsNeverANumber
 after cart: anyone's cart is enough	TestCountJudgesEveryoneByTheirOwnHistory
 after cart: cart of any person	TestCountPurchaseAfterLastCartAmongOthers
@@ -344,6 +362,7 @@ amounts count as a card	TestAmountsAreNoCardAndWideDigitsAreOne
 an API key is stored	TestAKeyOrACardNumberIsNotStored
 an API key or a card number in an answer is stored	TestAKeyOrACardNumberIsNotStored
 an SMS although the channel is off	TestGeneratedApprovals
+an SMS for a channel that is off is stored	TestATextForAChannelThatIsOffIsNotStored
 an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an SMS of 161 characters	TestTheDatabaseRefusesASecondOrATooLongMessage
 an SMS without permission	TestGeneratedApprovals
@@ -353,6 +372,7 @@ an answer comes back without itself	TestAnswersAreStoredAndStartTheNextAttempt
 an answer does not start a new attempt	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 an answer is missing	TestAnswersThatDoNotFitAreRefused
 an answer may hold more than an answer	TestAnAnswerThatIsNotUnderstoodIsAskedAgain
+an answer of any size is read for showing	TestAVeryLongAnswerIsNotShownWhole
 an answer that shows nothing	TestAnswersThatCannotBeTaken
 an answer to another question counts	TestAnUnknownWordIsAsked
 an approval of another version gets the receipt	TestTheSameApprovalAgainGivesTheFirstReceipt
@@ -368,6 +388,7 @@ an email address with two @	TestAnAddressNoServiceWouldTakeIsRefused
 an email address without a dot in the domain	TestAnAddressNoServiceWouldTakeIsRefused
 an email address without a local part	TestAnAddressNoServiceWouldTakeIsRefused
 an email although the channel is off	TestGeneratedApprovals
+an email for a channel that is off is stored	TestATextForAChannelThatIsOffIsNotStored
 an email of 1999 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an email of 2001 characters	TestATextLongerThanTheAppAllowsIsRefused
 an email without permission	TestGeneratedApprovals
@@ -375,9 +396,11 @@ an empty city list allowed	TestNewRejectsBadCityLists
 an empty list is everyone	TestEveryone
 an empty range allowed	TestNewRejectsBadDateRanges
 an empty text	TestATextThatShowsNothingIsRefused
+an empty typed text counts as not sent	TestABadTextIsNoRepeat
 an id may repeat	TestAListThatIsNoTreeIsRejected
 an old holder frees a place	TestAnOldHolderDoesNotFreeThePlaceOfAnother
 an old holder makes a place late	TestAnOldHolderDoesNotFreeThePlaceOfAnother
+an old production removes the entry of a new one	TestAnEarlierProductionLeavesTheNextOneAlone
 an open question is tried again	TestAnAnswerBesideARetryAlwaysWins
 an option counts as the words of the marketer	TestAToneTheMarketerDidNotWriteGoesBack
 an option is shown as typed	TestTheAnswersGoToTheNextAttemptsAndToTheContent
@@ -405,6 +428,7 @@ answers of any campaign	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 any 404 is no record	TestAQuestionWithoutAnAnswerIsAskedAgain
 any address and text is taken	TestATextLongerThanTheAppAllowsIsRefused
 any confirmation is enough	TestARepeatNeedsToBeConfirmed
+any old save counts as a repeat	TestSetTextsRefusalsAndRepeats
 any part of a link is enough	TestOnlyTheLinkOfTheBriefIsAccepted
 any word after an amount is under	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
 approvals do not wait for each other	TestManyApprovalsAtOnce
@@ -485,6 +509,7 @@ ever described as never	TestDescribeTimelessCartConditions
 ever looks at anyone's cart	TestCountJudgesEveryoneByTheirOwnHistory
 ever reads orders	TestARuleInAnotherOrderIsARepeat
 every 200 is accepted	TestWhatEachAnswerMakesOfTheMessage
+every campaign shows the same texts	TestTwoCampaignsWrittenAtOnceKeepTheirTexts
 every field has a period	TestNewChecksDatePeriods
 every next word is another one	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 everyone may have items	TestEveryone
@@ -493,6 +518,7 @@ final messages are taken again	TestTakeLeavesWhatIsNotDue
 five options	TestAQuestionOfTheWrongShapeGoesBack
 four letters are no same word	TestAWordNumberBeforeTheSameWordIsNotWarnedAbout
 four levels allowed	TestNewRejectsAGroupThatContainsItself
+four people in the preview	TestThePreviewShowsThoseWithTheLongestTexts
 four questions at once	TestAQuestionOfTheWrongShapeGoesBack
 freed though the provider does not answer	TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady
 freed though the provider is not ready	TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady
@@ -503,10 +529,13 @@ given back unsent may have arrived	TestWhatTheCheckFindsAfterAStop
 given up at once	TestTheDecisionCountsTheTimeAndTheTries
 gt compares as gte	TestCountCartCountThreshold
 gte compares as gt	TestCountCartCountThreshold
+half a character is shown	TestEveryViewIsABeginningOfTheRealTexts
+half a pair of an emoji is shown	TestEveryViewIsABeginningOfTheRealTexts
 hundreds in words are lost	TestPercentagesAndAmountsInWordsCountLikeDigits
 kampanya müşterileri are everyone	TestANounOfTheMessageMaySayWhichPeople
 late places are not counted	TestTheIntervalIsLongerWhilePlacesAreLate
 left in the cart does not ask whether it was bought	TestNoWrongRuleWithoutAQuestion
+length is counted in bytes	TestTheLongestTextHasTheMostLetters
 less than is read as at most	TestNoWrongRuleWithoutAQuestion
 lira are taken as cents	TestEveryFieldWithEveryOperator
 lt compares as lte	TestCountCartCountThreshold
@@ -540,11 +569,13 @@ no permission comes before the stop	TestWhatTheCheckFindsAfterAStop
 no record closes too early	TestWhatTheCheckFindsAfterAStop
 no record counts after 10 s	TestWhatTheCheckFindsAfterAStop
 no record is told as sent	TestQuestionsAndMessagesTogetherStayWithinTheLimit
+no text at all is a save	TestABadTextIsNoRepeat
 no word is doubtful by itself	TestAltiAndYuzAloneAreWarnedAboutBeforeTheSameWord
 nobody is approved	TestAnEmptyRecipientListCannotBeApproved
 nobody reachable counts as everyone	TestCountWithNobodyReachable
 not in last days is ignored	TestCountLastDaysBoundary
 nothing is settled	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
+nothing warns of a typed link	TestPiecesThatAreNotInTheBriefWarn
 numbers arise between brief and answer	TestTheSourceIsTheBriefAndTheTypedAnswers
 older members are read as new ones	TestNoWrongRuleWithoutAQuestion
 on_or_after and on_or_before swapped	TestCountKeepsValuesOutOfTheSQL
@@ -583,6 +614,8 @@ questions follow redirects	TestAQuestionFollowsNoRedirect
 questions keep their connection	TestAQuestionIsOneRequest
 questions of an old attempt	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 rates of more than 100 in all	TestRatesThatAddUpToExactly100AreAccepted
+readers hear of the end before the text is stored	TestEveryReaderGetsTheTextsOfItsProduction
+readers never hear of a change	TestLinesOfTheStreamInATextStayText
 ready without the database	TestReadyzFollowsTheDatabaseAndHealthzDoesNot
 recent cart of any person	TestAChangedListIsNotApproved
 recent cart reads orders	TestAChangedListIsNotApproved
@@ -627,6 +660,7 @@ the days of the offer become the period	TestWhatOnlyLooksLikeThoseWordings
 the draws of the rates overlap	TestTheRatesAreDrawnAsOftenAsTheySay
 the ends of a range are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the first day of a range is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
+the first try stays on the screen	TestEveryViewIsABeginningOfTheRealTexts
 the hour begins with a lease that sent nothing	TestTheHourDoesNotBeginWithWhatWasNotSent
 the key changes with the attempt	TestTakeHandsOutTheOldestWithItsOwnTextAndRecordsTheAttempt
 the key names no person	TestTakeHandsOutTheOldestWithItsOwnTextAndRecordsTheAttempt
@@ -642,6 +676,11 @@ the last days have no upper bound	TestTheLastDaysEndWithToday
 the last name for the first	TestGeneratedApprovals
 the limit is open again exactly a second later	TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused
 the list names no channel	TestAPermissionThatMovesToTheOtherChannelChangesTheList
+the longest SMS is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
+the longest body is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
+the longest subject is not in the preview	TestThePreviewShowsThoseWithTheLongestTexts
+the mock gives no pieces	TestThePacedMockStopsWhenItIsToldTo
+the mock goes on after the end	TestThePacedMockStopsWhenItIsToldTo
 the named channels are dropped	TestWhatTheBriefStatesIsStoredWithTheRule
 the newest first	TestTakeHandsOutTheOldestWithItsOwnTextAndRecordsTheAttempt
 the next word is not looked at	TestPunctuationAfterBothNumbersIsNoSameWord
@@ -651,8 +690,10 @@ the number of days is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the options of a shared period are swapped	TestAnOptionGivesWhatItSays
 the options of a word are swapped	TestAnUnknownWordIsAsked
 the options of the meaning are swapped	TestAnOptionGivesWhatItSays
+the page does not learn that a text was typed	TestASavedTextIsStoredAsTypedAndARepeatChangesNothing
 the period is always 30 days	TestCountCartCountInAPeriod
 the permission of the other channel	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
+the preview does not reach the page	TestTheApprovalShowsRealRecipientsWithoutTheirAddresses
 the provider takes an SMS of 161 characters	TestATextLongerThanTheAppAllowsIsRefused
 the proxy of the environment	TestTheProxyOfTheEnvironmentIsNotUsed
 the questions do not wait longer	TestTheWaitBeforeTheNextQuestionGrows
@@ -677,6 +718,7 @@ the stop leaves what waits	TestTheStopCancelsOnlyWhatIsQueued
 the stop takes the lease of a held message	TestTheStopCancelsOnlyWhatIsQueued
 the stops can be emptied	TestAStopCannotBeUndone
 the text call does not get the answers	TestTheAnswersGoToTheNextAttemptsAndToTheContent
+the text of a channel that is off is shown	TestASecondTryStartsEmptyAndAChannelThatIsOffIsNeverShown
 the text of an approved message can change	TestTheContentOfAnApprovedMessageCannotBeChangedByTheOwner
 the texts are checked against the brief alone	TestWhatATypedAnswerSaysIsAllowedInTheText
 the texts are not checked	TestABadAnswerIsAskedForOnceMoreWithItsProblems
