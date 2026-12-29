@@ -121,3 +121,17 @@ func TestMoreSecretsInAnAnswerAreRefused(t *testing.T) {
 	s := modelSite(t, oneRound())
 	s.answerWith(t, open(t, s), `{"round":1,"answers":[{"text":"shop.com.tr/desk-lambasi-indirimleri-2026"}]}`, 202)
 }
+
+// Found by trying: a list of amounts whose digits pass for a card number, and a
+// card in digits of another width.
+func TestAmountsAreNoCardAndWideDigitsAreOne(t *testing.T) {
+	for brief, want := range map[string]string{
+		"1.000 5.000 10.000 20.000 TL kuponlar": "1.000 5.000 10.000 20.000 TL kuponlar",
+		"Kartım ４１１１ １１１１ １１１１ １１１１, sorma":     "Kartım " + hiddenCard + ", sorma",
+	} {
+		s := modelSite(t, oneRound())
+		if v := s.reaches(t, s.post(t, brief), "question"); v.Brief != want {
+			t.Errorf("%q became %q, want %q", brief, v.Brief, want)
+		}
+	}
+}
