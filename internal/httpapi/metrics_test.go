@@ -183,3 +183,14 @@ func TestTheMetricsAreValidForPrometheus(t *testing.T) {
 		t.Error("promtool takes a label without quotes")
 	}
 }
+
+// Row 10: a counter only rises, a gauge does not.
+func TestTheMetricsSayWhatKindTheyAre(t *testing.T) {
+	text := newSite(t, httpapi.LLM{}).metrics(t).Body.String()
+	for name, kind := range map[string]string{"campaign_messages": "gauge", "campaign_queue_length": "gauge",
+		"campaign_send_retries_total": "counter", "campaign_rate_limited_total": "counter"} {
+		if !strings.Contains(text, "\n# TYPE "+name+" "+kind+"\n") {
+			t.Errorf("%s is not told to be a %s", name, kind)
+		}
+	}
+}

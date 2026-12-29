@@ -148,7 +148,11 @@ func TestTheProgressIsSentAtOnceAndThenEverySecond(t *testing.T) {
 	w.exec(t, "UPDATE messages SET state = 'uncertain' WHERE channel = 'email'")
 	for _, r := range []reading{again, late, w.watch(t, id)} {
 		var last summary
+		ending := time.Now()
 		for {
+			if time.Since(ending) > 10*time.Second {
+				t.Fatal("the stream goes on after the last message")
+			}
 			e, _, open := r.event(t)
 			if open && e.kind == "progress" {
 				if err := json.Unmarshal([]byte(e.data), &last); err != nil {
@@ -247,5 +251,26 @@ func TestTheProgressStopsWhenTheDatabaseFails(t *testing.T) {
 				t.Errorf("it ended after %v", took)
 			}
 		})
+	}
+}
+
+// Row 4: the page asks again after a stream without an end.
+func TestTheEndOfTheProcessIsNotTheEndOfTheCampaign(t *testing.T) {
+	w, id := newWatched(t)
+	r := w.watch(t, id)
+	r.summary(t)
+	w.jobs.EndStreams()
+	start := time.Now()
+	for {
+		e, _, open := r.event(t)
+		if !open {
+			break
+		}
+		if e.kind != "progress" || time.Since(start) > 3*time.Second {
+			t.Fatalf("event %+v after %v", e, time.Since(start))
+		}
+	}
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("the stream ended after %v", took)
 	}
 }
