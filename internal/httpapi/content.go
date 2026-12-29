@@ -52,6 +52,7 @@ type contentView struct {
 	Subject  string          `json:"subject"`
 	Body     string          `json:"body"`
 	Warnings []string        `json:"warnings"`
+	Typed    bool            `json:"typed"` // by hand
 }
 
 type receiptView struct {

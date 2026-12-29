@@ -89,6 +89,14 @@ func (s *Store) SetChannels(ctx context.Context, id int64, version int, on conte
 	return s.changed(ctx, c, err, id)
 }
 
+// SetTexts stores texts typed by hand. A field that is empty was not sent and
+// stays; those of a channel that is off are never changed. A save with another
+// version that holds what is stored already succeeds and changes nothing: its
+// first answer was lost.
+func (s *Store) SetTexts(ctx context.Context, id int64, version int, t content.Texts) (Campaign, error) {
+	return Campaign{}, errors.New("not implemented")
+}
+
 // changeable selects campaign $1 if the marketer, who saw version $2, may change
 // it now.
 const changeable = `id = $1 AND version = $2 AND state = 'ready' AND approved_at IS NULL

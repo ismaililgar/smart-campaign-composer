@@ -40,6 +40,7 @@ type Campaign struct {
 	Version        int
 	Channels       content.Channels
 	Texts          content.Texts
+	Typed          bool // the texts were typed by hand
 	Content        ContentState
 	ContentProblem string
 	ContentAttempt int
