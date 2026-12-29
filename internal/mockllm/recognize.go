@@ -176,6 +176,23 @@ func questions(s *scan, all []*condition) (asked []open, out []*condition, fine 
 	return asked, out, fine
 }
 
+// contradicts reports whether "never ordered" stands beside something bought,
+// whether the brief or an answer says so.
+func contradicts(all []*condition) bool {
+	never := slices.ContainsFunc(all, func(c *condition) bool {
+		return c.values["field"] == "order_count" && c.values["operator"] == "eq" && c.values["number"] == 0
+	})
+	return never && slices.ContainsFunc(all, func(c *condition) bool {
+		switch operator := c.values["operator"]; c.values["field"] {
+		case "purchased":
+			return operator == "in_last_days"
+		case "total_spent":
+			return operator == "gt" || (operator == "gte" || operator == "eq") && c.values["amount_tl"] != json.Number("0")
+		}
+		return false
+	})
+}
+
 // quoteOfPeople takes the text of the message in quotation marks. may is true for
 // one that may say who is meant, with the word that does.
 func quoteOfPeople(s *scan) (word string, may bool) {
@@ -267,8 +284,8 @@ func read(brief string, answers []clarification) (llm.Response, error) {
 	case len(still) > maxQuestions:
 		return llm.Response{}, llm.ErrNotRecognized
 	}
-	// A value no rule can hold is never asked around.
-	if _, ok := described(all); !ok {
+	// A value no rule can hold is never asked around, nor is a rule for nobody.
+	if _, ok := described(all); !ok || contradicts(all) {
 		return llm.Response{}, llm.ErrNotRecognized
 	}
 	if len(still) > 0 {
