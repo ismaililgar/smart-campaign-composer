@@ -169,7 +169,7 @@ export interface Setting {
   default: boolean
 }
 
-export interface Campaign extends CampaignSummary {
+export interface Campaign extends Omit<CampaignSummary, 'sending'> {
   message: string
   can_retry: boolean
   conditions?: Condition

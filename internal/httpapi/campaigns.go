@@ -104,7 +104,6 @@ type campaignView struct {
 	Message    string         `json:"message"`
 	CanRetry   bool           `json:"can_retry"`
 	CreatedAt  time.Time      `json:"created_at"`
-	Sending    bool           `json:"sending,omitempty"` // not every message is final
 	Conditions *conditionView `json:"conditions,omitempty"`
 	Questions  *questionsView `json:"questions,omitempty"` // of the open round
 	Answered   []answeredView `json:"answered,omitempty"`
@@ -135,7 +134,6 @@ func view(c db.Campaign) campaignView {
 	}
 	if c.SendState != "" {
 		v.StateText = sendTexts[c.SendState]
-		v.Sending = c.SendState == db.SendRunning || c.SendState == db.SendStopping
 	}
 	switch state {
 	case "unsupported":
@@ -312,6 +310,12 @@ func (c *Campaigns) retry(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// listedView is a campaign in the list, which has no counts of its messages.
+type listedView struct {
+	campaignView
+	Sending bool `json:"sending,omitempty"` // not every message is final
+}
+
 func (c *Campaigns) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
@@ -321,9 +325,10 @@ func (c *Campaigns) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Kampanyalar okunamadı.")
 		return
 	}
-	views := make([]campaignView, len(campaigns))
+	views := make([]listedView, len(campaigns))
 	for i, campaign := range campaigns {
-		views[i] = view(campaign)
+		sending := campaign.SendState == db.SendRunning || campaign.SendState == db.SendStopping
+		views[i] = listedView{view(campaign), sending}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"campaigns": views})
 }
