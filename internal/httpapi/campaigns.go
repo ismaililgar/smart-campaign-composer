@@ -62,6 +62,7 @@ var stateTexts = map[string]string{
 	"unsupported":    "Desteklenmiyor",
 	"not_recognized": "Anlaşılamadı",
 	"failed":         "Hazırlanamadı",
+	"rewrite":        "Brief yeniden yazılmalı",
 }
 
 // Routes registers the endpoints of the campaigns.
@@ -74,6 +75,7 @@ func (c *Campaigns) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/campaigns/{id}", c.withCampaign(c.one))
 	mux.HandleFunc("GET /api/campaigns/{id}/recipients", c.withCampaign(c.recipients))
 	mux.HandleFunc("POST /api/campaigns/{id}/segment", c.retry)
+	mux.HandleFunc("POST /api/campaigns/{id}/answers", c.answer)
 	mux.HandleFunc("POST /api/campaigns/{id}/content", c.produceAgain)
 	mux.HandleFunc("PUT /api/campaigns/{id}/channels", c.setChannels)
 	mux.HandleFunc("GET /api/campaigns/{id}/approval", c.preview)
@@ -90,6 +92,8 @@ type campaignView struct {
 	CanRetry   bool           `json:"can_retry"`
 	CreatedAt  time.Time      `json:"created_at"`
 	Conditions *conditionView `json:"conditions,omitempty"`
+	Questions  *questionsView `json:"questions,omitempty"` // of the open round
+	Answered   []answeredView `json:"answered,omitempty"`
 	*readyView
 }
 
@@ -113,13 +117,18 @@ func view(c db.Campaign) campaignView {
 	}
 	v := campaignView{
 		ID: c.ID, Brief: c.Brief, State: state, StateText: stateTexts[state], CreatedAt: c.CreatedAt,
-		CanRetry: state != "preparing" && state != "ready",
+		CanRetry: state != "preparing" && state != "ready" && state != "rewrite" && openRound(c) == nil,
 	}
 	switch state {
-	case "question", "unsupported":
+	case "unsupported":
 		v.Message = c.Message
+	case "rewrite":
+		v.Message = "İki tur sorudan sonra da brief netleşmedi. Brief'i yeniden yazın."
 	case "not_recognized":
 		v.Message = "Mock LLM bu brief'i anlayamadı."
+		if c.Message != "" { // the word that stopped it
+			v.Message = "Mock LLM “" + c.Message + "” sözcüğünü anlayamadı."
+		}
 	case "failed":
 		v.Message = "Segment hazırlanamadı."
 	case "interrupted":

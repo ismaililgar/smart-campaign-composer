@@ -69,13 +69,16 @@ func (c *Campaigns) background(work, stopped func()) {
 func (c *Campaigns) attempt(campaign db.Campaign) {
 	ctx, cancel := context.WithTimeout(c.ctx, workLimit)
 	defer cancel()
-	result, err := c.compose(ctx, campaign.Brief)
+	result, err := c.compose(ctx, campaign)
 	if err != nil && c.ctx.Err() != nil {
 		c.end(campaign)
 		return
 	}
 	outcome := db.Outcome{State: db.State(result.Kind), Rule: result.Rule, Message: result.Text}
+	var unknown llm.NotRecognized
 	switch {
+	case errors.As(err, &unknown):
+		outcome = db.Outcome{State: db.NotRecognized, Message: unknown.Word}
 	case errors.Is(err, llm.ErrNotRecognized):
 		outcome = db.Outcome{State: db.NotRecognized}
 	case err != nil:
@@ -83,6 +86,8 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 		outcome = db.Outcome{State: db.Failed}
 	case result.Kind == composer.Rule:
 		outcome.State = db.Ready
+	case result.Kind == composer.Question:
+		outcome.Message, outcome.Questions = "", asked(result.Questions)
 	}
 	stored := c.write(campaign, func(ctx context.Context) error {
 		return c.store.FinishAttempt(ctx, campaign.ID, campaign.Attempt, outcome)
@@ -94,14 +99,15 @@ func (c *Campaigns) attempt(campaign db.Campaign) {
 
 // compose is composer.Compose that turns a panic into an error, so that a fault
 // in the background does not stop the process.
-func (c *Campaigns) compose(ctx context.Context, brief string) (result composer.Result, err error) {
+func (c *Campaigns) compose(ctx context.Context, campaign db.Campaign) (result composer.Result, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("panic while preparing: %v\n%s", p, debug.Stack())
 			err = fmt.Errorf("panic while preparing")
 		}
 	}()
-	return composer.Compose(ctx, c.model.Client, brief, calendar.Today(time.Now()))
+	return composer.Compose(ctx, c.model.Client, campaign.Brief, calendar.Today(time.Now()),
+		answersOf(campaign.Rounds)...)
 }
 
 // end ends an attempt that was cut off, so that it can be tried again at once.

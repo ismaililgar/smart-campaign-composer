@@ -59,9 +59,11 @@ type receiptView struct {
 	Email      int       `json:"email"`
 }
 
-// fullView is view with the version, the channels and the content.
+// fullView is view with the questions and answers, and of a ready campaign with
+// the version, the channels, the settings and the content.
 func fullView(c db.Campaign) campaignView {
 	v := view(c)
+	v.Questions, v.Answered = openRound(c), answeredOf(c.Rounds)
 	if c.State != db.Ready {
 		return v
 	}
@@ -74,7 +76,8 @@ func fullView(c db.Campaign) campaignView {
 	}
 	// A channel without a text has nothing to warn about.
 	written := content.Channels{SMS: c.Channels.SMS && c.Texts.SMS != "", Email: c.Channels.Email && c.Texts.Body != ""}
-	for _, w := range content.Warnings(c.Texts, written, c.Brief, c.Rule) {
+	source := composer.Source(c.Brief, answersOf(c.Rounds)...)
+	for _, w := range content.Warnings(c.Texts, written, source, c.Rule) {
 		v.Content.Warnings = append(v.Content.Warnings, sentence(w))
 	}
 	if c.Receipt != nil {
@@ -181,7 +184,7 @@ func (c *Campaigns) writeTexts(ctx context.Context, campaign db.Campaign) (t con
 			err = fmt.Errorf("panic while writing")
 		}
 	}()
-	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels)
+	return composer.Write(ctx, c.model.Client, campaign.Brief, campaign.Channels, answersOf(campaign.Rounds)...)
 }
 
 func (c *Campaigns) endContent(campaign db.Campaign) {
