@@ -13,7 +13,7 @@
 
 ## State
 
-2026-12-30: scope and design agreed, no code yet. **Next, first of all:** run the tests that were left out (`cmd`, `internal/httpapi`, `TestLogin...` of `internal/db`) against the prototype, bring what they add to "Approved tests that would change" to the user as a table, then the tests of rows 1-6. Design 1a ("belirsiz" on the page) and rows 14 (later than 60 s, message still open), 16, 21, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/132418666997/scratchpad/proto` (scenarios in `internal/*/proto_test.go`); it can be gone after a reboot.
+2026-12-30: scope, design and test changes 1-15 approved, no code yet. The tests that were left out have run against the prototype, which now has design 1a and a clock moved by `api` too. They add changes 16-21 below, which **wait for the approval of the user**. **Next:** the approval, then the tests of rows 1-3, 13 and 18 (provider) and 7, 8 and 19 (clock). Rows 14 (later than 60 s, message still open), 16, 22 and 24 were not tried in the prototype. Branch `ticket/24` from `main`; `ticket/20` is not merged and takes `main` in after this ticket. Prototype, for looking things up only: `/private/tmp/claude-501/s/232689390724/scratchpad/proto1d`; it can be gone after a reboot.
 
 ## Prototypes
 
@@ -136,7 +136,20 @@ Shown to the user on 2026-12-30 (see `## Comments`). **P**: failed against the p
 | 14 | `stop_test.go:83` | After the stop 1 "sending", also with an earlier lost answer | 1 "uncertain" there, not completed; 1 "sending" for the others | R |
 | 15 | `internal/chaos` | Every record of the provider is a delivery; events "found", "no record"; questions by GET | Records "cancelled" are none; events of the cancel. The six rules stay | P |
 
-No test holds the text of the page under the table ("Kişi aynı mesajı iki kez almasın diye bir daha gönderilmez"). It would be untrue while the worker tries again and is changed with row 21.
+Found on 2026-12-30 with the tests that had been left out and design 1a in the prototype. **Not approved yet.**
+
+| # | Test | Was | Becomes | Found |
+|---|---|---|---|---|
+| 16 | `web/src/views/CampaignWatch.test.ts:180` | The text under "Belirsiz" has the word "bilinmiyor" | It has "kesin yanıt alınamadı" and "iki kez almaz" | P |
+| 17 | `s/ask_test.go:405` `TestRequestsGivenUpThatArriveLateEndAsSent` | Permission withdrawn, 5 requests arrive after 14 s: "sent" 5, delivered 5 | "skipped" 5, delivered 0; the twin of 7 | P |
+| 18 | `s/ask_test.go:270` `TestNotAskedWithin10SecondsOfTheRequest` | 8 s after the request: not asked before 10 s; without an answer still "sending" | Cancelled at once in both cases, "skipped" | P |
+| 19 | `cmd/api`, 10 lines in 7 files (`content_ends_at`, `attempt_ends_at` against `now()`) | The test ends the 70 s by the clock of the database | By `steady_now()`; no expectation changes. 3 cases failed without it, all 113 tests pass with it | P |
+| 20 | `s/places_test.go:23`, `slot_test.go` (5 calls), `place_test.go:124` | `Slot(ctx, channel)` | `Slot(ctx, channel, message)`, so that a late place knows its message; no expectation changes | P |
+| 21 | `internal/chaos/proxy_test.go`, the headers passed on | `Content-Type`, `Retry-After`, `Date` | And `Idempotent-Replayed`; without it no late place is ever freed early in the chaos test | R |
+
+What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin...` of `internal/db`, the browser test, and `internal/httpapi` but for change 13.
+
+**A text of the page that becomes untrue with design 1a:** the question before a stop says "Bekleyen N mesaj var; en çok bu kadarı iptal edilir". Uncertain messages leave "bekleyen" but can still be cancelled, so more than N could be. Proposed, not tried: "Bekleyen ya da sonucu belirsiz N mesaj var; en çok bu kadarı iptal edilir", with N counting both. No test holds the sentence; row 21 gets one.
 
 ## Left open, accepted by the user (2026-12-30)
 
@@ -155,3 +168,5 @@ No test holds the text of the page under the table ("Kişi aynı mesajı iki kez
 - **User decided (2026-12-30):** after the hour a message is cancelled too: "gönderilemedi" if the provider confirms it, "belirsiz" for good without an answer after 70 minutes (proposed by the AI). The four cases under "Left open" stay as limitations. The test changes are to be shown in a table first.
 - 2026-12-30: the user saw the 15 test changes and the new sentence of the page, objected to none, and wants the tests that were not run against the prototype taken up in the next session too. The starting prompt of that session, sent by the user, names the approval.
 - 2026-12-30: the main session passed 250,000 tokens of context before the code (278,000), so the code starts in a new session.
+- **User approved (2026-12-30):** design 1-5 and 1a, test changes 1-15, and the new text under "Belirsiz": "Mesaj sağlayıcıya ulaşmış olabilir ama kesin yanıt alınamadı. Kampanya sürerken sonucu netleştirmeye devam ederiz; kişi aynı mesajı iki kez almaz."
+- 2026-12-30, found while running the left out tests: this file said that no test holds the text under "Belirsiz"; `CampaignWatch.test.ts:180` does. `apply_stop()` of migration 009 makes messages due by the clock of the database and has to use `steady_now()` (migration 015). If the database is silent while the processes live on, the steady clock stays behind by that time (17 s in the trial), so waits get longer by it, as the matrix says.
