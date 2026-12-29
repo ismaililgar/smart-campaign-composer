@@ -119,3 +119,18 @@ test('a new text refused for want of a place is seen at the button', async ({ pa
   await expect(at(page, 'produce')).toBeEnabled()
   expect(await at(page, 'body').innerText()).toBe(text)
 })
+
+// Row 18: the refusal of a new try is seen where the button is.
+test('a new try refused for want of a place is seen at the button', async ({ page }) => {
+  const message = 'Şu anda çok sayıda kampanya hazırlanıyor.'
+  await page.goto('/')
+  await page.locator('#brief').fill('merhaba')
+  await page.getByRole('button', { name: 'Gönder', exact: true }).click()
+  const retry = page.getByRole('button', { name: 'Tekrar dene' })
+  await expect(retry).toBeEnabled()
+  await page.route('**/segment', (route) => route.fulfill({ status: 429, json: { error: message } }))
+  await retry.click()
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeInViewport({ ratio: 1 })
+  await expect(retry).toBeInViewport()
+  await expect(retry).toBeEnabled()
+})
