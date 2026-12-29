@@ -148,3 +148,23 @@ func TestAListOfDaysIsNoCard(t *testing.T) {
 		t.Errorf("became %q", v.Brief)
 	}
 }
+
+// Found by trying: a key written right after a word is one, a link with "...sk-"
+// in it is none.
+func TestAKeyRightAfterAWordIsMasked(t *testing.T) {
+	const tail = "abcdefghijklmnopqrstuvwx"
+	for brief, want := range map[string]string{
+		"anahtarımsk-proj-" + tail:                         "anahtarım" + hiddenKey,
+		"anahtarımsk-ant-api03-" + tail:                    "anahtarım" + hiddenKey,
+		"anahtarımsk-" + tail:                              "anahtarım" + hiddenKey,
+		"TESTAKIAIOSFODNN7EXAMPLE":                         "TEST" + hiddenKey,
+		"kodghp_" + tail + "0123456789ab":                  "kod" + hiddenKey,
+		"shop.com.tr/desk-lambasi-indirimleri-2026-yeni":   "shop.com.tr/desk-lambasi-indirimleri-2026-yeni",
+		"shop.com.tr/risk-almadan-alisveris-kampanyasi-26": "shop.com.tr/risk-almadan-alisveris-kampanyasi-26",
+	} {
+		s := modelSite(t, oneRound())
+		if v := s.reaches(t, s.post(t, brief), "question"); v.Brief != want {
+			t.Errorf("%q became %q, want %q", brief, v.Brief, want)
+		}
+	}
+}
