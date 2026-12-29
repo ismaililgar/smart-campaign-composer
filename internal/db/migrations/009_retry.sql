@@ -17,3 +17,9 @@ ALTER TABLE send_slots
     ADD COLUMN blocked_until timestamptz; -- no slot before this
 
 GRANT UPDATE (blocked_at, blocked_until) ON send_slots TO campaign_worker;
+
+-- The stops of the campaigns.
+CREATE TABLE campaign_stops (
+    campaign_id bigint NOT NULL REFERENCES campaigns (id),
+    stopped_at  timestamptz NOT NULL DEFAULT now()
+);

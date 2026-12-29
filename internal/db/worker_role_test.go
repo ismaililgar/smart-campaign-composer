@@ -14,6 +14,7 @@ import (
 // workerRights is every table of the schema with what the worker may do with it.
 var workerRights = map[string][]string{
 	"attempts":          {"INSERT", "SELECT", "UPDATE"},
+	"campaign_stops":    {"SELECT"},
 	"campaigns":         {"SELECT"},
 	"cart_additions":    nil,
 	"messages":          {"SELECT", "UPDATE"},
