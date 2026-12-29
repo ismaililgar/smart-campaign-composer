@@ -20,6 +20,10 @@ type Request struct {
 	Tools    []Tool
 	Messages []Message
 	Output   json.RawMessage // the schema of the answer; Tools is then empty
+	// Piece, if set, gets the text of the answer to a request with Output piece by
+	// piece while it is written, in order and before Respond returns. The answer
+	// is the Response alone.
+	Piece func(string)
 }
 
 // Tool is something the model may call. Schema is the JSON schema of its input.

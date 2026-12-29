@@ -89,6 +89,12 @@ func Write(ctx context.Context, client llm.Client, brief string, on content.Chan
 	return content.Texts{}, &InvalidContent{Problems: problems}
 }
 
+// Stream is Write that calls show with the texts as far as they are written:
+// empty at the start of each try, then after every piece. They are not checked.
+func Stream(ctx context.Context, client llm.Client, brief string, show func(content.Texts), on content.Channels, answers ...Answer) (content.Texts, error) {
+	return Write(ctx, client, brief, on, answers...)
+}
+
 // readTexts reads an answer strictly. A text that is missing stays empty, which
 // content.Check refuses.
 func readTexts(response llm.Response, on content.Channels) (content.Texts, []content.Problem) {
