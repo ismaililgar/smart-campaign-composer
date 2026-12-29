@@ -39,3 +39,16 @@ func TestWordsAboutSomethingElseSettleNoReading(t *testing.T) {
 		}
 	}
 }
+
+// Row 22: a discount or an amount is no day of a date.
+func TestADiscountIsNoDayOfThePeriod(t *testing.T) {
+	first, last := november(15), november(20)
+	rule := all(t, between(segment.CartAdded, segment.InDates, first, last), between(segment.Purchased, segment.NotInDates, first, last))
+	want := []composer.Difference{{Code: composer.PeriodShared}}
+	for _, gift := range []string{"%15 indirim", "15% indirim", "yüzde 15 indirim", "15 TL indirim", "15 lira indirim", "15₺ indirim"} {
+		brief := "15-20 Kasım arasında sepetine ürün ekleyip almayanlara " + gift
+		if got := composer.Differences(brief, rule); !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", brief, got, want)
+		}
+	}
+}
