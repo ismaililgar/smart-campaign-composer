@@ -523,6 +523,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Limitation:** Images are not scanned by `make audit`; they are looked at again before delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule. It stays, because it fixes three vulnerabilities of 5.13. 5.14.1 (2026-12-26) fixes one more, in the simple protocol with arguments, which we do not use; it is taken once it is 7 days old.
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
+- **Added in 06 (2026-12-29):** `github.com/anthropics/anthropic-sdk-go/v2` v2.26.0, the official SDK (Anthropic; released 2026-12-21, Apache-2.0, 18 indirect modules, `govulncheck`: no findings). Streaming, retries and the types of the API by hand would be more work and easier to get wrong.
 
 ## Images stay official; attention goes to the packages
 
@@ -641,6 +642,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Choice:** At most 5 at once; a brief above that is refused before it is stored, with a text that says so. It is built in ticket 06, where a call starts to cost money.
 - **Alternative:** A queue in front of the preparation: the wait would use up the 60 s of an attempt.
 - **User accepted:** The user asked for details of the missing limit; the AI explained the cost and proposed the limit, the user placed it in 06.
+- **Extended in 06 (2026-12-29):** The 5 places count all work that calls Claude, also "try again", answers and a new text; otherwise three of four ways would stay without a limit. The user accepted the AI's proposal.
 
 ## Comments are not evidence
 
@@ -698,3 +700,18 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 - **Price:** No independent review of plain work; small faults on screens may be missed.
 - **Limitation:** `tdd-guard` does not see git inside a script file or a variable. `refusal-reminder` also fires on a text that quotes a refusal, and does not see what is read with another tool.
 - **User accepted** the result of the review and set what stays: the five critical outcomes, tests before the code and the blind check for critical code.
+
+## The brief is compared with the rule, without the LLM
+
+- **Choice:** Our own code looks for the cities of the brief in the rule and for the days of the rule in the brief. A difference is a warning beside the conditions and at the approval, no refusal.
+- **Why:** A rule that lost "İstanbul" is valid. Until now only the list of conditions could tell the marketer.
+- **Tried:** 226 clear briefs with their right meaning: a dropped city is seen in 117 of 123, 1 false warning; for days 3 false warnings in 139.
+- **Limitation:** A dropped cart condition or a reversed "yapmayan" gives no warning. Not tried on rules of the real Claude.
+- **User steered:** The AI had left this to the marketer and the eval. The user called the path important; the AI then tried and proposed the comparison, and the user approved it.
+
+## Who wrote a segment and a text is stored with them
+
+- **Choice:** A campaign keeps the name of the model, or "mock", for its segment and for its texts, written with the result. The page and the approval show both.
+- **Alternative:** Deriving it from the last recorded call: wrong when that call failed and the earlier text stayed (tried).
+- **Why:** With a key added later, a campaign of the mock looked exactly like one of Claude (tried).
+- **User** asked the AI to settle this path instead of leaving it untried, and approved the result.

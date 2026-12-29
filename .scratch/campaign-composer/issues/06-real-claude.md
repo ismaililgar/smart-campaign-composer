@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (Clarification, defaults and unsupported conditions), 07 (Streaming content, editing and preview)
 
-**Status:** ready-for-agent
+**Status:** in progress
 
 **Estimate:** 2.5 h, 40 min of them the user. **Actual:** -
 
@@ -40,3 +40,129 @@ Eval (from 17):
 Added by the user at the approval of 07 (2026-12-29).
 
 - [ ] The outputs of the eval with Claude Sonnet 5.6 and with Claude Haiku are kept, one beside the other. The user said "Haiku" without a version; the AI took the current one, `claude-haiku-5-5`. Both runs count towards the $15
+
+## State
+
+For whoever continues, also after the context was compacted. Updated after every behavior; becomes the handoff at the closing.
+
+- Scope approved, branch `ticket/06`. Order: B1-B9 and B13 (the app), then B10-B12 (the eval). Next: B1.
+- No paid request without asking the user first, with the estimated cost.
+
+## Prototypes
+
+Outside the repository, 2026-12-29, without a request to the real API. SDK v2.26.0 against a fake server over HTTP.
+
+| # | What | Result |
+|---|---|---|
+| P1 | The stream ends without `message_stop`: in half the JSON of a call, after the whole JSON, after `message_delta` | The SDK gives no error in all 3; the whole JSON looks like a call that may be run |
+| P2 | `max_tokens`, `refusal`, `schema_enforcement_failed` with a whole call | The SDK gives no error in all 3 |
+| P3 | The connection breaks; an `error` event in the stream | An error, 1 request: a stream that has begun is not retried |
+| P4 | 529 always; 429 with `Retry-After: 3600`; a stream that stands still | 3 requests in 1.4 s, then the error; the SDK waits until the context ends (6 s and 4 s); the server sees the end at once |
+| P5 | A 401 whose message quotes the key and the brief | Both stand in `err.Error()`, which `api` logs today |
+| P6 | A key with a line break; `ANTHROPIC_AUTH_TOKEN` set beside it | No request, the error does not show the key; with `option.WithoutEnvironmentDefaults` the other variable has no effect |
+| P7 | The response goes back with `ToParam` | Thinking block and signature unchanged |
+| P8 | 40 briefs at once | Today 40 may start: there is no limit. With 5 places in the process: 5 stored, 35 refused with nothing stored, 5 calls at once; the key of a stored brief finds its campaign although all places are taken. Tried for a new brief only |
+| P9 | A campaign of the mock, then `api` with another model | The page is the same byte for byte and the notice about the mock is gone. With `segment_by` and `content_by`, written with the result: a failed new text leaves "mock", a new text gives the name of the model, the segment stays "mock" |
+| P10 | Cities of the brief against those of the right rule, on the 226 clear briefs of `internal/mockllm/testdata` | A dropped city is seen in 117 of 123; missed: Antep, Urfa, İçel, Afyon, a typing error, "kocaelinde". 1 false warning in 226 |
+| P11 | Days of the right rule that the brief does not have, same briefs | 3 false warnings in 139. How many wrong ones it catches was not measured. The other direction gave 21 and is not built |
+
+Size of the prompt: tools 5.5 KB, system 0.6 KB. P12 of 04: about $0.01 a request.
+
+## Design
+
+- `internal/claude`: `llm.Client` over the SDK; the only package that knows it. Always streams. Options are explicit, nothing from the environment. A response counts only after `message_stop` with `tool_use` or `end_turn`.
+- Errors are `*llm.CallError` with a kind (`busy`, `access`, `refused`, `broken`) and the usage so far; its text has the status, the type and the request id, never the message of the API.
+- `llm.Response` has the usage. `internal/httpapi` records each call in `llm_calls` (campaign, purpose, attempt, model, tokens, how it ended); a failure to record does not fail the campaign.
+- `campaigns.segment_by` and `content_by`: written in the statement that stores the result; what exists becomes "mock". They are not derived from the last call: that would be wrong after a failed one.
+- Five places in the process of `api` (compose runs one). A place is taken before anything is stored and given back when the work ends, whatever the way.
+- The comparison of brief and rule is ours and knows nothing of the LLM. It warns beside the conditions and at the approval, it refuses nothing.
+
+## Paths
+
+From the look from outside (1-12) and the prototypes.
+
+| # | Path | Closed by |
+|---|---|---|
+| 1 | A valid rule that means something else | B13 for cities and days; the rest is measured in B11 and seen by the marketer. A dropped cart condition or a reversed "yapmayan" gives no warning |
+| 2 | A brief that steers | Closed tools, validation, the check of links and codes; B13; injection briefs in B11 |
+| 3 | A stream cut early, or by the limit of tokens, taken as whole | B2 |
+| 4 | Untrue or unfit texts | `content.Check` (05, 23), one more try; counted in B11 |
+| 5 | Answer lost, then "try again": paid twice, two results | One attempt at a time in the database (03); B7 for the key |
+| 6 | Two tabs: the rule of one, the text of the other | `ClaimAttempt`, `ClaimContent` with the version (03, 05); a row in B7 |
+| 7 | The process stops during a paid call | The attempt ends after 70 s, nothing repeats by itself (03); B8 records what is known. A killed process loses the use of its open call |
+| 8 | Streams that stand still take all places | 60 s for each attempt; B4, B7 |
+| 9 | The sixth brief | Refused before it is stored; the page keeps the text and its key; B7 |
+| 10 | Key added, removed, wrong | B6, B8, B9 |
+| 11 | Errors that "try again" cannot fix; a raw error shows the key | B4, B5, B9 |
+| 12 | Eval and cost say something untrue | B12 |
+
+## Test scope
+
+**Status:** approved by the user (2026-12-29) with Q1-Q7. B1-B7 are critical: two subagents and the blind check. B8-B13 are plain, but the warning of B13 protects outcome 5 and gets planted faults.
+
+| # | Case | Expected | Basis |
+|---|---|---|---|
+| **B1. Request** | | | |
+| 1 | Tools; an output schema; several turns with a refused call and with text | Model, effort `medium`, `Request.MaxTokens`, every tool `strict`, the schema unchanged; the response goes back unchanged with its thinking | Criteria 1, 4 |
+| 2 | One call, two calls, none; text beside thinking | Calls with id, name and raw input; the text without the thinking | Criterion 1 |
+| **B2. Only a whole response counts** | | | |
+| 3 | Every stop reason of the SDK, an unknown one and none, each with a whole call and with a whole text | Only `tool_use` and `end_turn` count; else an error and no call | Criterion 3 |
+| 4 | The stream ends after each of its events, cleanly and by a broken connection | An error every time, except after the last event | Criterion 3, P1 |
+| **B3. Pieces** | | | |
+| 5 | A text in pieces, with thinking before it | In order, before the return; no thinking among them; together the text | 07 |
+| 6 | The context ends in the middle, by time and by an answer that is too long | The server sees the end within 1 s; `Respond` returns | Criterion 5 |
+| **B4. Errors** | | | |
+| 7 | 400, 401, 402, 403, 404, 413, 429, 500, 529, no connection, `error` in the stream | The kind of the error; retried by the SDK or not | Criteria 6, 9 |
+| 8 | 529 twice, then right; `Retry-After` beyond the time; a stream that stands still | The answer; an end with the context | Criterion 6, P4 |
+| **B5. Secrets** | | | |
+| 9 | The API quotes the key and the brief in every error of row 7; a key with a line break or spaces | Neither stands in the error, the log, the API of ours or the database | Criterion 7, P5 |
+| **B6. The process** | | | |
+| 10 | No key, empty, spaces; a key; `ANTHROPIC_MODEL` missing, empty, set | Mock or Claude, the default model; `/api/llm` says which | Criteria 1, 2 |
+| 11 | Claude fails for the segment and for the text | The error and "try again"; the mock is never called | Criterion 2 |
+| 12 | Other `ANTHROPIC_...` variables are set | No effect | P6 |
+| **B7. At most 5** | | | |
+| 13 | 40 at once by each door: a brief, "try again", answers, a new text; mixed | 5 calls at once; the others get 429 and change nothing | Criterion 11, Q2 |
+| 14 | The same key again while full; a refused brief again later | Its campaign; one campaign | Paths 5, 9 |
+| 15 | After an error, a panic, the end of the time, a request that is not stored, the end of `api` | The place is free again | Path 8 |
+| **B8. Records** | | | |
+| 16 | Answers, errors after a part, a call ended by us; recording fails | One row per call with model and tokens; the campaign goes on | Criterion 8 |
+| 17 | Segment and text by the mock, by Claude, mixed; a new text fails; a text typed by hand; campaigns from before | The two names are those of what is stored; page and approval show them | P9 |
+| **B9. What the marketer reads** | | | |
+| 18 | The three kinds, for segment and text; the limit of 5 | A text of its own each; the brief, the answers and the earlier text stay | Q3 |
+| **B10. Recordings** | The recorded real answers through loop, schema and checks | The results of the recording; a changed prompt fails loudly | 04 |
+| **B11. Eval** | People with boundary cases; behavior; content | Right and wrong answers planted by the test are told apart; a wrong rule without a question is counted by itself | Criteria of the eval |
+| **B12. Report and budget** | No key; an error in the middle; the limit of $2 for a run; what was spent before | The mock is named; nothing left out in silence; the run stops, the report says so | Criteria of the eval |
+| **B13. Brief against rule** | | | |
+| 19 | A city dropped, added, right; without Turkish letters, with endings; in "hariç"; only in an answer | A warning that names it, or none | Path 1, P10 |
+| 20 | Days of the rule that neither brief nor answers have; weeks, months, years, words | A warning, or none | Path 1, P11 |
+| 21 | Everyone although the brief names a city | A warning beside the conditions and at the approval | Path 2 |
+
+By hand: the example briefs with the real API, the screens.
+
+## Matrix
+
+The names of the tests are entered with the tests.
+
+| Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
+|---|---|---|---|---|---|---|---|---|---|
+
+Rows to fill: a call to Claude; `INSERT INTO llm_calls`; `UPDATE campaigns` with the two names; the four doors with the limit of 5.
+
+## Questions
+
+All approved by the user on 2026-12-29.
+
+| # | Question | Answer | Tried |
+|---|---|---|---|
+| Q1 | 13 behaviors, above the 10 of the rule: split? | One ticket: the app first, then the eval. At 130% of the time B10 goes first; B13 is not cut | - |
+| Q2 | What do the 5 places count? | All work that calls Claude: brief, "try again", answers, a new text | A new brief only (P8) |
+| Q3 | Different texts for errors? | Three: not answering now, try later; access or credit, trying again does not help; Claude did not answer this brief | No |
+| Q4 | The SDK? | `anthropic-sdk-go` v2.26.0 | Yes: builds, `govulncheck` clean |
+| Q5 | Effort? | `medium`, explicit; measured before it is changed | No |
+| Q6 | Budget? | $2 a run, a record of the sum, at most $5 in this ticket | No |
+| Q7 | A key in `.env`? | `docker compose up` then calls Claude; no test gets the key | No |
+
+## Comments
+
+- **2026-12-29, scope:** The AI had listed a valid but wrong rule as something only the marketer and the eval can catch. The user called this path important; the AI then tried the comparison of brief and rule (P10, P11) and proposed it as B13. The user had the AI settle the label of the origin, which had only been read from the schema; the trial (P9) showed that deriving it from the last call would be wrong. The user approved everything.
+- **2026-12-29, context:** At the approval the user pointed out that a quarter of the context was used. The state is therefore kept in this file, and the eval can start from it with a clean context.
