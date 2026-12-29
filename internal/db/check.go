@@ -43,6 +43,10 @@ const (
 	askFor = 70 * time.Minute
 )
 
+// neverArrived are the outcomes of attempts that did not bring the message to
+// the provider.
+const neverArrived = `('rate_limited', 'no_permission', 'not_sent', 'found', 'no_record', 'no_answer')`
+
 // history is what the earlier attempts of a message tell.
 type history struct {
 	refused bool   // with a 4xx
@@ -94,11 +98,11 @@ func (q *Queue) Check(ctx context.Context, m Leased) (Decision, error) {
 		FROM messages m
 		JOIN campaigns c ON c.id = m.campaign_id
 		JOIN people p ON p.id = m.person_id
-		CROSS JOIN LATERAL (SELECT clock_timestamp() AS at) t
+		CROSS JOIN LATERAL (SELECT steady_now() AS at) t
 		CROSS JOIN LATERAL (
 			SELECT
 				coalesce(bool_or(a.outcome IS NULL OR a.outcome NOT IN
-					('rate_limited', 'no_permission', 'not_sent', 'found', 'no_record', 'no_answer')), false) AS may_have_arrived,
+					`+neverArrived+`), false) AS may_have_arrived,
 				count(*) FILTER (WHERE a.outcome IS NULL OR a.outcome IN ('unknown', 'unavailable')) AS tries,
 				count(*) FILTER (WHERE a.outcome = 'no_answer') AS questions,
 				count(*) FILTER (WHERE a.outcome = 'refused') > 0 AS refused,

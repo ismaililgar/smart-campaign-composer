@@ -16,7 +16,7 @@ const slotSetBack = time.Second
 type Slot struct {
 	Given bool
 	Wait  time.Duration // until the slot, or until it is worth asking again
-	Read  time.Time     // just before the clock of the database was read
+	Read  time.Time     // just before the clocks were read
 	Place int           // of the request among those of the channel that wait
 	Token int64         // proves that the place is still this holder's
 	// The channel waits after a 429: no slot, and what is held of it goes back.
@@ -50,26 +50,29 @@ func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
 
 	s := Slot{Read: time.Now()}
 	take := &pgx.Batch{}
-	// The clock is read once. A row no more than SlotAhead ahead is given; a time
-	// that has passed is not handed out. The places are read after the lock of the
-	// row of the channel, so no other taker holds the one chosen here. Free and
-	// Late lock one place and nothing else: no deadlock.
+	// Each clock is read once: at, of the database, spaces the slots; steady
+	// measures holds, late places and the wait of the channel. A row no more than
+	// SlotAhead ahead is given; a time that has passed is not handed out. The
+	// places are read after the lock of the row of the channel, so no other taker
+	// holds the one chosen here. Free and Late lock one place and nothing else: no
+	// deadlock.
 	take.Queue(`
 		WITH seen AS MATERIALIZED (
-			SELECT channel, next_at, blocked_at, blocked_until, clock_timestamp() AS at
+			SELECT channel, next_at, blocked_at, blocked_until, clock_timestamp() AS at,
+				steady_now() AS steady
 			FROM send_slots WHERE channel = $1
 		), used AS MATERIALIZED (
 			SELECT count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,
-				count(*) FILTER (WHERE p.late_until > seen.at) AS late
+				count(*) FILTER (WHERE p.late_until > seen.steady) AS late
 			FROM send_places p, seen WHERE p.channel = $1
 		), free AS (
 			SELECT p.place FROM send_places p, seen, used
-			WHERE p.channel = $1 AND p.held_until = '-infinity' AND p.late_until <= seen.at
+			WHERE p.channel = $1 AND p.held_until = '-infinity' AND p.late_until <= seen.steady
 				AND used.waiting < $5 AND seen.next_at <= seen.at + $2::interval
-				AND (seen.blocked_until > seen.at) IS NOT TRUE
+				AND (seen.blocked_until > seen.steady) IS NOT TRUE
 			ORDER BY p.place LIMIT 1
 		), held AS (
-			UPDATE send_places p SET held_until = seen.at + $6::interval, token = token + 1
+			UPDATE send_places p SET held_until = seen.steady + $6::interval, token = token + 1
 			FROM free, seen WHERE p.channel = $1 AND p.place = free.place
 			RETURNING p.place, p.token
 		)
@@ -83,7 +86,7 @@ func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
 		RETURNING EXISTS (SELECT FROM held),
 			least(greatest(seen.next_at - seen.at, '0'), $4::interval),
 			coalesce((SELECT place FROM held), 0), coalesce((SELECT token FROM held), 0),
-			coalesce(seen.blocked_until > seen.at, false), coalesce(seen.blocked_at > seen.at, false)`,
+			coalesce(seen.blocked_until > seen.steady, false), coalesce(seen.blocked_at > seen.steady, false)`,
 		channel, SlotAhead, slotWindow, slotSetBack, places, lostAfter, slotShare)
 	take.Queue("COMMIT")
 	results := conn.SendBatch(ctx, take)

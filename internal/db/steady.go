@@ -95,6 +95,33 @@ func move(ctx context.Context, pool *pgxpool.Pool, update string, args ...any) e
 	return nil
 }
 
+// TimeMoves returns once the steady clock has been seen to move, or ctx ended.
+// Until then, after all processes were away, the clock is behind by that time: a
+// lease, a place or a wait written now would end as soon as it is added.
+func TimeMoves(ctx context.Context, pool *pgxpool.Pool) {
+	var logged time.Time
+	var first, seen *time.Time
+	for looked := false; ; {
+		call, cancel := context.WithTimeout(ctx, beatLimit)
+		err := pool.QueryRow(call, "SELECT seen_at FROM steady_clock").Scan(&seen)
+		cancel()
+		switch {
+		case err != nil:
+			if ctx.Err() == nil && time.Since(logged) >= time.Minute {
+				log.Printf("steady clock: %v", err)
+				logged = time.Now()
+			}
+		case !looked:
+			first, looked = seen, true
+		case seen != nil && (first == nil || !seen.Equal(*first)):
+			return
+		}
+		if !pauseFor(ctx, beatEvery/3) {
+			return
+		}
+	}
+}
+
 // pauseFor waits for d and says whether ctx has not ended.
 func pauseFor(ctx context.Context, d time.Duration) bool {
 	select {
@@ -106,3 +133,6 @@ func pauseFor(ctx context.Context, d time.Duration) bool {
 
 // KeepTime is KeepTime on the database of the queue.
 func (q *Queue) KeepTime(ctx context.Context) { KeepTime(ctx, q.pool) }
+
+// TimeMoves is TimeMoves on the database of the queue.
+func (q *Queue) TimeMoves(ctx context.Context) { TimeMoves(ctx, q.pool) }

@@ -127,6 +127,8 @@ func (s *Sender) Run(ctx context.Context) {
 	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
 	var clock sync.WaitGroup
 	clock.Go(func() { s.queue.KeepTime(keeping) })
+	// Nothing is taken, asked for or freed before the clock has started.
+	s.queue.TimeMoves(ctx)
 	var work sync.WaitGroup
 	for _, channel := range channels {
 		work.Go(func() { s.runChannel(ctx, ends, channel) })
@@ -200,9 +202,20 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 	for time.Now().Before(until) && ends.begin.Err() == nil {
 		slot, ok := s.waitForSlot(ends.begin, m.Channel)
 		if slot.Blocked {
-			// Back unsent: a lease that ran out without a result would look as if
-			// the message may have arrived.
-			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "the channel waits"}, time.Time{}, until)
+			// What can end without a request ends now, such as a message of a
+			// stopped campaign that cannot have arrived. The rest goes back
+			// unsent: a lease that ran out without a result would look as if the
+			// message may have arrived.
+			result := db.Result{Outcome: "not_sent", Reason: "the channel waits"}
+			call, cancel := dbCall(ends.begin)
+			decision, err := s.queue.Check(call, m)
+			cancel()
+			if err != nil {
+				log.Print(err)
+			} else if decision.Verdict == db.Close {
+				result = decision.Final
+			}
+			s.finish(ends.finish, m, result, time.Time{}, until)
 			break
 		}
 		if !ok {

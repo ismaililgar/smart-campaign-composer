@@ -18,8 +18,8 @@ const (
 	// lostAfter is how long a place is held before it is lost: longer than its
 	// request can wait for an answer.
 	lostAfter = RequestTime + time.Second
-	// lostAhead is the furthest the end of a hold can be from the clock of the
-	// database. Further ahead comes from a clock that was set back.
+	// lostAhead is the furthest the end of a hold can be from the steady clock.
+	// Further ahead comes from a clock that was set back.
 	lostAhead = lostAfter + 500*time.Millisecond
 	// lateFor is how long after a lost place was freed its request may arrive.
 	lateFor = 60 * time.Second
@@ -40,7 +40,7 @@ func (q *Queue) Free(ctx context.Context, channel string, s Slot) error {
 func (q *Queue) Lost(ctx context.Context, channel string) ([]Slot, error) {
 	rows, err := q.pool.Query(ctx, `SELECT place, token FROM send_places
 		WHERE channel = $1 AND held_until > '-infinity'
-			AND (held_until <= clock_timestamp() OR held_until > clock_timestamp() + $2::interval)`,
+			AND (held_until <= steady_now() OR held_until > steady_now() + $2::interval)`,
 		channel, lostAhead)
 	if err != nil {
 		return nil, fmt.Errorf("lost %s places: %w", channel, err)
@@ -60,7 +60,7 @@ func (q *Queue) Lost(ctx context.Context, channel string) ([]Slot, error) {
 // if the place was given back or another holds it by now.
 func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 	_, err := q.pool.Exec(ctx, `UPDATE send_places
-		SET held_until = '-infinity', late_until = clock_timestamp() + $4::interval
+		SET held_until = '-infinity', late_until = steady_now() + $4::interval
 		WHERE channel = $1 AND place = $2 AND token = $3 AND held_until > '-infinity'`,
 		channel, s.Place, s.Token, lateFor)
 	if err != nil {

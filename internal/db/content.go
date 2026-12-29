@@ -37,12 +37,12 @@ var (
 )
 
 // ClaimContent starts a production of the texts of a campaign. It ends in the
-// database 70 s later, like an attempt of the segment.
+// database 70 s later by the steady clock, like an attempt of the segment.
 func (s *Store) ClaimContent(ctx context.Context, id int64, version int) (Campaign, error) {
 	// One statement decides, so that of claims at the same time one wins.
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
 		SET version = version + 1, content_attempt = content_attempt + 1, content_problem = '',
-		    content_ends_at = now() + interval '70 seconds'
+		    content_ends_at = steady_now() + interval '70 seconds'
 		WHERE `+changeable+` RETURNING `+campaignColumns, id, version))
 	return s.changed(ctx, c, err, id)
 }
@@ -75,7 +75,7 @@ func (s *Store) FinishContent(ctx context.Context, id int64, attempt int, t cont
 		    email_body = CASE WHEN $3::text = '' THEN $6 ELSE email_body END,
 		    texts_typed = CASE WHEN $3::text = '' THEN false ELSE texts_typed END,
 		    content_by = CASE WHEN $3::text = '' THEN $7 ELSE content_by END
-		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`,
+		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > steady_now() AND approved_at IS NULL`,
 		id, attempt, problem, t.SMS, t.Subject, t.Body, s.Model)
 	if err != nil {
 		return fmt.Errorf("finish the content of campaign %d: %w", id, err)
@@ -89,8 +89,8 @@ func (s *Store) FinishContent(ctx context.Context, id int64, attempt int, t cont
 // EndContent ends a running production without a result, so that another can be
 // started at once.
 func (s *Store) EndContent(ctx context.Context, id int64, attempt int) error {
-	_, err := s.pool.Exec(ctx, `UPDATE campaigns SET content_ends_at = now()
-		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`, id, attempt)
+	_, err := s.pool.Exec(ctx, `UPDATE campaigns SET content_ends_at = steady_now()
+		WHERE id = $1 AND content_attempt = $2 AND content_ends_at > steady_now() AND approved_at IS NULL`, id, attempt)
 	if err != nil {
 		return fmt.Errorf("end the content of campaign %d: %w", id, err)
 	}
@@ -138,7 +138,7 @@ func stands(sent, stored content.Texts) bool {
 // changeable selects campaign $1 if the marketer, who saw version $2, may change
 // it now.
 const changeable = `id = $1 AND version = $2 AND state = 'ready' AND approved_at IS NULL
-	AND (content_ends_at IS NULL OR content_ends_at <= now())`
+	AND (content_ends_at IS NULL OR content_ends_at <= steady_now())`
 
 // changed returns what a change of a changeable campaign gave, or why it was
 // refused, then with the campaign as it stands.
