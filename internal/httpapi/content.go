@@ -23,12 +23,14 @@ import (
 type readyView struct {
 	Version int `json:"version"`
 	// SegmentBy and Content.By are the LLM that made what is stored.
-	SegmentBy string        `json:"segment_by"`
-	Channels  channelsView  `json:"channels"`
-	Content   contentView   `json:"content"`
-	Settings  []settingView `json:"settings"`
-	Approved  *receiptView  `json:"approved,omitempty"`
-	Progress  *progressView `json:"progress,omitempty"`
+	SegmentBy string `json:"segment_by"`
+	// Differences are the places where the brief and the rule may not agree.
+	Differences []string      `json:"differences"`
+	Channels    channelsView  `json:"channels"`
+	Content     contentView   `json:"content"`
+	Settings    []settingView `json:"settings"`
+	Approved    *receiptView  `json:"approved,omitempty"`
+	Progress    *progressView `json:"progress,omitempty"`
 
 	ByChannel *byChannelView `json:"by_channel,omitempty"`
 }
@@ -96,7 +98,7 @@ func fullView(c db.Campaign) campaignView {
 		return v
 	}
 	v.readyView = &readyView{
-		Version: c.Version, SegmentBy: c.SegmentBy, Channels: channelsView(c.Channels), Settings: settingsOf(c),
+		Version: c.Version, SegmentBy: c.SegmentBy, Differences: differencesOf(c), Channels: channelsView(c.Channels), Settings: settingsOf(c),
 		Content: contentView{
 			State: c.Content, Problem: c.ContentProblem,
 			SMS: c.Texts.SMS, Subject: c.Texts.Subject, Body: c.Texts.Body, Warnings: []string{}, Typed: c.Typed, By: c.ContentBy,

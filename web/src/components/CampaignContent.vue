@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { Campaign, Channels, Preview, Texts } from '../api'
 import { counted, limits, llmName } from '../texts'
 import CampaignEditor from './CampaignEditor.vue'
+import DifferenceList from './DifferenceList.vue'
 import SendingNumbers from './SendingNumbers.vue'
 
 const props = defineProps<{
@@ -326,6 +327,11 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
         Yine de onaylamak istiyorum
       </label>
     </div>
+    <DifferenceList
+      v-if="campaign.differences?.length"
+      :differences="campaign.differences"
+      data-test="approval-differences"
+    />
     <p v-if="closed" data-test="approval-closed">{{ closed }}</p>
     <p>
       <button

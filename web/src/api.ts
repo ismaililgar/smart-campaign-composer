@@ -183,6 +183,8 @@ export interface Campaign extends Omit<CampaignSummary, 'sending'> {
   version?: number
   // The LLM that made the conditions, as in Content.
   segment_by?: string
+  // Where the brief and the conditions may not agree.
+  differences?: string[]
   channels?: Channels
   content?: Content
   approved?: Receipt

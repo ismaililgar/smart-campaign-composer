@@ -26,6 +26,7 @@ import {
 import CampaignContent from '../components/CampaignContent.vue'
 import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
+import DifferenceList from '../components/DifferenceList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
 import { llmName } from '../texts'
 
@@ -380,6 +381,11 @@ void load()
       <ul data-test="conditions">
         <ConditionList :condition="campaign.conditions" />
       </ul>
+      <DifferenceList
+        v-if="campaign.differences?.length"
+        :differences="campaign.differences"
+        data-test="differences"
+      />
       <p v-if="campaign.segment_by" data-test="segment-by">
         Koşulları hazırlayan: {{ llmName(campaign.segment_by) }}
       </p>
