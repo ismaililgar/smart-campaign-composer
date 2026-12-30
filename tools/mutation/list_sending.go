@@ -34,6 +34,7 @@ var listedSending = []mutant{
 	{"two workers wait for one message", queueFile, "FOR UPDATE SKIP LOCKED", "FOR UPDATE"},
 	{"two workers take one message", queueFile, "\t\t\tFOR UPDATE SKIP LOCKED\n", ""},
 	{"a fresh lease looks too far ahead", queueFile, " AND NOT waiting\n\t\t\t\t\t\tAND next_at > steady_now() + $4::interval\n", " AND NOT waiting\n"},
+	{"a fresh wait looks too far ahead", queueFile, " AND next_at > steady_now() + $5::interval\n", "\n"},
 	{"a message of a campaign that is not approved", queueFile, "AND c.approved_at IS NOT NULL)", ")"},
 	{"final messages are taken again", queueFile, "AND state IN ('queued', 'sending')\n", "AND state <> 'sent'\n"},
 	{"the newest first", queueFile, "ORDER BY id LIMIT $2", "ORDER BY id DESC LIMIT $2"},
