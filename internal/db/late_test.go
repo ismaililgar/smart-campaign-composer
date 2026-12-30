@@ -102,20 +102,87 @@ func TestALatePlaceOfAnOpenMessageCountsBeyondTheMinute(t *testing.T) {
 	spaced(t, f.pool, q, "after the 60 s", 5)
 }
 
-// Sending never stops for longer than 60 s for want of places.
+// none checks that no place of channel is given, though its time has come.
+func none(t *testing.T, pool *pgxpool.Pool, q *db.Queue, channel, when string) {
+	t.Helper()
+	setNextAt(t, pool, channel, databaseNow(t, pool))
+	if s := slot(t, q, channel); s.Given {
+		t.Errorf("%s: place %d was given, want none", when, s.Place)
+		free(t, q, channel, s)
+	}
+}
+
+func late(t *testing.T, q *db.Queue, channel string, s db.Slot) {
+	t.Helper()
+	if err := q.Late(context.Background(), channel, s); err != nil {
+		t.Fatalf("late: %v", err)
+	}
+}
+
+// Sending never stops for longer than 60 s for want of places, and goes on with
+// one request at a time: a place of an open message past its minute is taken
+// only while no place is held or late for less than 60 s. The held and the late
+// place of email do not count for SMS.
 func TestAfterTheMinutePlacesOfOpenMessagesAreTakenAgain(t *testing.T) {
 	t.Parallel()
 	f, q, open, _ := sendingTwo(t)
 	for range 6 {
 		lateOnes(t, f.pool, q, open.ID, places)
 	}
-	setNextAt(t, f.pool, "sms", databaseNow(t, f.pool))
-	if s := slot(t, q, "sms"); s.Given {
-		t.Fatalf("a slot with all 60 places late: %+v", s)
-	}
+	none(t, f.pool, q, "sms", "with all 60 places late")
 	older(t, f.pool, "61 seconds")
-	for range places {
-		grab(t, f.pool, q, "sms", open.ID)
+	grab(t, f.pool, q, "email", open.ID)
+	late(t, q, "email", grab(t, f.pool, q, "email", open.ID))
+	first := grab(t, f.pool, q, "sms", open.ID)
+	none(t, f.pool, q, "sms", "while one is held")
+	late(t, q, "sms", first)
+	none(t, f.pool, q, "sms", "after it is late again")
+	older(t, f.pool, "61 seconds")
+	second := grab(t, f.pool, q, "sms", open.ID)
+	none(t, f.pool, q, "sms", "while the next one is held")
+	free(t, q, "sms", second)
+	grab(t, f.pool, q, "sms", open.ID)
+}
+
+// 59 places of an open message are past their minute, and one more is late for
+// less, or held, for a message that is decided.
+func TestNoPlaceOfAnOpenMessageIsTakenBesideAFreshOne(t *testing.T) {
+	t.Parallel()
+	for name, held := range map[string]bool{"late for less than 60 s": false, "held": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, q, open, decided := sendingTwo(t)
+			for range 5 {
+				lateOnes(t, f.pool, q, open.ID, places)
+			}
+			lateOnes(t, f.pool, q, open.ID, places-1)
+			older(t, f.pool, "61 seconds")
+			one := grab(t, f.pool, q, "sms", decided.ID) // the free one comes first
+			if !held {
+				late(t, q, "sms", one)
+			}
+			if !finish(t, q, decided, db.Result{State: "sent", Outcome: "accepted"}) {
+				t.Fatal("the result was not written")
+			}
+			none(t, f.pool, q, "sms", "beside the fresh place")
+			if got := collect(t, q, "email", places); len(got) != places {
+				t.Errorf("%d places of email, want %d", len(got), places)
+			}
+		})
+	}
+}
+
+// The places of decided messages are free after their minute, all of them.
+func TestAfterTheMinutePlacesOfDecidedMessagesAreAllTaken(t *testing.T) {
+	t.Parallel()
+	f, q, _, decided := sendingTwo(t)
+	for range 6 {
+		lateOnes(t, f.pool, q, decided.ID, places)
+	}
+	finish(t, q, decided, db.Result{State: "sent", Outcome: "accepted"})
+	older(t, f.pool, "61 seconds")
+	if got := collect(t, q, "sms", places+1); len(got) != places {
+		t.Errorf("%d places, want %d", len(got), places)
 	}
 }
 
@@ -263,7 +330,7 @@ func TestAPlaceTakenByAnotherMessageIsNotFreedByArrived(t *testing.T) {
 	f, q, m, other := sendingTwo(t)
 	p := lateOnes(t, f.pool, q, m.ID, 1)[0]
 	older(t, f.pool, "61 seconds")
-	onlyPlace(t, f.pool, p)
+	exec(t, f.pool, fmt.Sprintf("DELETE FROM send_places WHERE channel = 'sms' AND place <> %d", p))
 	s := grab(t, f.pool, q, "sms", other.ID)
 	arrived(t, q, m.ID, db.Slot{})
 	if got := placeState(t, f.pool, "sms", p); s.Place != p || got != "held" {

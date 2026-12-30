@@ -33,6 +33,7 @@ type holding struct {
 	stayOpen bool // later requests of a held message get a 503
 	mu       sync.Mutex
 	want     int
+	all      bool // keeps every request, repeats too
 	bodies   [][]byte
 	keys     map[string]bool
 	t        *testing.T
@@ -51,7 +52,7 @@ func hold(t *testing.T, d *door, h http.Handler) *holding {
 		var m struct{ Key string }
 		json.Unmarshal(body, &m)
 		n.mu.Lock()
-		keep := n.want > 0 && !n.keys[m.Key]
+		keep := n.all || n.want > 0 && !n.keys[m.Key]
 		if keep {
 			n.want--
 			n.keys[m.Key] = true
@@ -352,11 +353,12 @@ func TestACancelThatFindsARecordEndsTheLatePlace(t *testing.T) {
 }
 
 // Every request is cut, more of them than there are places: sending goes on
-// when the 60 s of a place are over, though its message is still open.
+// when the 60 s of a place are over, though its message is still open, with one
+// request at a time.
 func TestSendingGoesOnWhileEveryRequestIsCut(t *testing.T) {
 	w := newWorld(t, 300)
 	w.campaign(1, 300, one)
-	w.exec("UPDATE send_places SET late_until = clock_timestamp() + interval '60 seconds' WHERE channel = 'sms' AND place > 20")
+	w.exec("DELETE FROM send_places WHERE channel = 'sms' AND place > 20")
 	d := open(t, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
 			panic(http.ErrAbortHandler)
@@ -367,18 +369,68 @@ func TestSendingGoesOnWhileEveryRequestIsCut(t *testing.T) {
 	r.until("20 cut", func() bool { return postCount(d) >= 20 })
 	time.Sleep(2 * time.Second)
 	if n := postCount(d); n != 20 {
-		t.Fatalf("%d requests with 20 places left, want 20: every cut one is late", n)
+		t.Fatalf("%d requests with 20 places, want 20: every cut one is late", n)
 	}
-	for _, want := range []int{60, 80} {
-		if want == 60 {
-			w.exec("UPDATE send_places SET late_until = late_until - interval '61 seconds' WHERE late_until > '-infinity'")
+	for _, want := range []int{21, 22} {
+		w.exec("UPDATE send_places SET late_until = late_until - interval '61 seconds' WHERE late_until > '-infinity'")
+		r.until("a further request", func() bool { return postCount(d) >= want })
+		time.Sleep(3 * time.Second)
+		if n := postCount(d); n != want {
+			t.Fatalf("%d requests 3 s after the 60 s, want %d", n, want)
 		}
-		r.until("further requests", func() bool { return postCount(d) >= want })
 	}
 	if n := most(posts(d)[one]); n > 100 {
 		t.Errorf("%d requests arrived in one second", n)
 	}
 	r.stop()
+}
+
+// Every request is cut and kept by the network, the messages stay open, and
+// minute after minute passes. Then the network is well again and passes all of
+// them on together.
+func TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive(t *testing.T) {
+	const each = 1200
+	const older = "UPDATE send_places SET late_until = late_until - interval '61 seconds' WHERE late_until > '-infinity'"
+	w := newWorld(t, each)
+	w.campaign(1, each, one)
+	h, records := mock(t, nil)
+	d := open(t, h)
+	network := hold(t, d, h)
+	network.all = true
+	r := w.send(network.url)
+	r.until("all places late", func() bool { return w.text(lateNow) == "60" })
+	for range 5 {
+		w.exec(older)
+		time.Sleep(2500 * time.Millisecond) // what was sent after it is late too
+	}
+	network.mu.Lock()
+	network.all = false
+	kept := len(network.bodies)
+	network.mu.Unlock()
+	t.Logf("%d requests kept", kept)
+	w.exec(older)
+	grows(t, r, d, 10) // sending goes on
+	network.release()
+	released := time.Now()
+	for {
+		last := 0
+		for _, at := range posts(d)[one] {
+			if time.Since(at) < time.Second {
+				last++
+			}
+		}
+		// A second that begins after all of the kept ones have arrived.
+		if time.Since(released) > time.Second && last >= 70 {
+			break
+		}
+		if time.Since(released) > 10*time.Second {
+			t.Errorf("%d requests in the last second, 10 s after the release: want 70", last)
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	r.stop()
+	within(t, d, records)
 }
 
 // 1% of the connections are cut after the request arrived. Each retry is told
