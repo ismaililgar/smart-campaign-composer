@@ -83,7 +83,7 @@ From outside 1-12 (Sonnet 5.6, 46,595 tokens, 10 s), 13-17 found while trying.
 | 14 | Cancel and send at the same moment | Row 3 |
 | 15 | Worker dies between cancel and result | Row 5 |
 | 16 | All processes away, then started | Row 8 |
-| 17 | More late requests than places | Row 16: a place is free again after 60 s |
+| 17 | More late requests than places | Rows 16, 26: a place whose message is open is free again after 60 s, one at a time |
 
 ## Matrix
 
@@ -116,7 +116,7 @@ From outside 1-12 (Sonnet 5.6, 46,595 tokens, 10 s), 13-17 found while trying.
 | 13 | A repeated key at the provider | Header only then | Design 4 |
 | 14 | 1, 3 and 10 cut, kept, passed on together; given up, then a jump | At most 100 requests in a second | Path 6 |
 | 15 | The retry says "replayed", or not | One late place less; stays | Design 4 |
-| 16 | 100% cut; more late ones than places | Sending goes on | Path 17 |
+| 16 | 100% cut; more late ones than places | Sending goes on, with one request a minute (changed on 2026-12-30, change 22) | Path 17 |
 | 17 | 1% cut | At least 80 a second | Ticket 10 |
 | 18 | Provider full, clock 1 h back and forward | Open 1 s later, never more than 100 | 09 |
 | 19 | Rights of both roles on the new table | As in the migration | `CLAUDE.md` |
@@ -126,6 +126,8 @@ From outside 1-12 (Sonnet 5.6, 46,595 tokens, 10 s), 13-17 found while trying.
 | 24 | The hour is over, permission there: the cancel is answered "cancelled", "accepted", not at all until 70 min | "Gönderilemedi", "gönderildi", "belirsiz" for good | User, question 1 |
 | 23 | Not known, permission there, campaign running | Sent again with the same key, permission and stop checked before every try; one delivery | User, case 1 |
 | 25 | The question before a stop: waiting, on their way, uncertain and still tried, uncertain for good, final ones | N is the number of messages that are not final, those uncertain for good left out; the approved sentence | User, question before a stop |
+| 26 | Every request is cut and kept for minutes, the messages stay open; then all arrive together | At most 100 requests in a second, none refused; then sending gets its speed back | Hole 1 of 2026-12-30 |
+| 27 | A worker whose lease is over is told "replayed" because of the request of the next worker | No late place is freed | Hole 2 of 2026-12-30; the code only if the test shows the hole |
 
 ## Approved tests that would change
 
@@ -159,6 +161,15 @@ Found on 2026-12-30 with the tests that had been left out and design 1a in the p
 | 19 | `cmd/api`, 10 lines in 7 files (`content_ends_at`, `attempt_ends_at` against `now()`) | The test ends the 70 s by the clock of the database | By `steady_now()`; no expectation changes. 3 cases failed without it, all 113 tests pass with it | P |
 | 20 | `s/places_test.go:23`, `slot_test.go` (5 calls), `place_test.go:124` | `Slot(ctx, channel)` | `Slot(ctx, channel, message)`, so that a late place knows its message; no expectation changes | P |
 | 21 | `internal/chaos`: the headers passed on; `letTimePass`; the events that have to happen | `Content-Type`, `Retry-After`, `Date`; a wait is cut short after 0.2 s; no event for a late place | And `Idempotent-Replayed`; a wait is cut short 2 s after the attempt at the earliest; "late place freed by a repeat" has to happen, counted by a trigger of the test | P |
+
+22-24 approved by the user on 2026-12-30 with the fix of hole 1; 25 only if a test proves hole 2 first.
+
+| # | Test | Was | Becomes | Found |
+|---|---|---|---|---|
+| 22 | `s/late_test.go` `TestSendingGoesOnWhileEveryRequestIsCut` | After the 60 s from 20 to 80 requests | One request after the 60 s, the next one 60 s later | P |
+| 23 | `late_test.go` `TestAfterTheMinutePlacesOfOpenMessagesAreTakenAgain` | 10 places at once after 60 s | One; no second one while it is held or late for less than 60 s | P |
+| 24 | `late_test.go` `TestAPlaceTakenByAnotherMessageIsNotFreedByArrived` | Prepared with the other places late | Prepared without the other places; the expectation stays | P |
+| 25 | `late_test.go`, 3 calls of `Arrived` | `Arrived(ctx, channel, message, own)` | With the number of the attempt; no expectation changes | R |
 
 Change 21 was tried on 2026-12-30 with change 15 in a copy of the prototype. Late places freed early:
 
@@ -205,3 +216,4 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 - 2026-12-30, **hole (2, too fast), found by the main session by trying path (a) of the state:** every request is cut and kept by the network, `/readyz` answers, the messages stay open. A place is given again after 60 s and forgets its first request, so every minute 60 more may be on their way: 60 kept after 59 s, 120 after 75 s, 180 after 135 s. Passed on together: **180 requests in a second**, 80 of them refused by the provider. Path 17 and row 16 ("sending goes on") wanted it so, without this number. Prototype: such a place is given again only while no request waits and none is late for less than 60 s. 62 kept after 135 s, at most 88 in a second, 0 refused; the price is that a channel which was stuck goes on up to 60 s later (643 sent 65 s after the network was back). Needs test changes 22-24.
 - 2026-12-30, path (b) of the state is **no hole**, tried: `Free` of a paused worker after another made its place late takes the message off the place, which counts for its 60 s and then no more. `Free` is only called for a request that was answered or never left, so nothing of it is on its way.
 - 2026-12-30, **hole (2, too fast), small, found by trying what a worker does with `Arrived` after its lease:** request 1 is cut and late, the worker of request 2 stands still until its lease is over, request 3 of another worker arrives first, so request 2 is answered "replayed". That frees the place of request 1, which may still be on its way: one late request too few is counted. The state expected the opposite. Not shown to exceed 100. Fix: `Arrived` frees nothing unless its attempt is the current one. Needs test change 25.
+- **User decided (2026-12-30):** the fix of hole 1 as the AI proposed it, with test changes 22-24, and the README is updated for it. Hole 2: its test is written first, and the fix enters only if the test proves the hole.
