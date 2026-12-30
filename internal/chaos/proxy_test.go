@@ -26,8 +26,8 @@ const (
 	lost                // the worker loses the connection; never passed on
 )
 
-// lateBy is longer than the 10 s before a question and shorter than the 60 s
-// before "no record" counts.
+// lateBy is longer than the first wait before a message is tried again, so that a
+// repeat or the cancel of its key is at the provider before the late request.
 const lateBy = 16 * time.Second
 
 // trap catches the next count messages of a campaign, or of a worker.
@@ -99,7 +99,8 @@ func newProxy(t *testing.T, provider string, workers int) *proxy {
 				return
 			}
 			key, message := strings.CutPrefix(r.URL.Path, "/messages/")
-			post := r.Method == "POST"
+			key, cancel := strings.CutSuffix(key, "/cancel")
+			post := r.Method == "POST" && !cancel
 			if post {
 				var m struct{ Key string }
 				_ = json.Unmarshal(body, &m)
@@ -171,7 +172,7 @@ func newProxy(t *testing.T, provider string, workers int) *proxy {
 				p.mu.Unlock()
 				panic(http.ErrAbortHandler)
 			}
-			for _, name := range []string{"Content-Type", "Retry-After", "Date"} {
+			for _, name := range []string{"Content-Type", "Retry-After", "Date", "Idempotent-Replayed"} {
 				if v := response.Header.Get(name); v != "" {
 					w.Header().Set(name, v)
 				}
