@@ -200,7 +200,7 @@ func (s *Sender) runChannel(ctx context.Context, ends ends, channel string) {
 // without one. free gives the place of m back.
 func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *sync.WaitGroup, free func()) {
 	for time.Now().Before(until) && ends.begin.Err() == nil {
-		slot, ok := s.waitForSlot(ends.begin, m.Channel)
+		slot, ok := s.waitForSlot(ends.begin, m.Channel, m.ID)
 		if slot.Blocked {
 			// What can end without a request ends now, such as a message of a
 			// stopped campaign that cannot have arrived. The rest goes back
@@ -294,9 +294,9 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 
 // waitForSlot asks for a slot of channel and waits: until the slot if one was
 // given, else until it is worth asking again.
-func (s *Sender) waitForSlot(begin context.Context, channel string) (db.Slot, bool) {
+func (s *Sender) waitForSlot(begin context.Context, channel string, message int64) (db.Slot, bool) {
 	call, cancel := dbCall(begin)
-	slot, err := s.queue.Slot(call, channel)
+	slot, err := s.queue.Slot(call, channel, message)
 	cancel()
 	switch {
 	case err != nil:

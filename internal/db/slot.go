@@ -28,7 +28,7 @@ type Slot struct {
 // without one the time does not move on. After an error no slot is given, though
 // the row may have moved on: that time goes unused, and a place held with it is
 // lost.
-func (q *Queue) Slot(ctx context.Context, channel string) (Slot, error) {
+func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, error) {
 	// A connection released inside a transaction is closed by the pool, not reused.
 	conn, err := q.pool.Acquire(ctx)
 	if err != nil {

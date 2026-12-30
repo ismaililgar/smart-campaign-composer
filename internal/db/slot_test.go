@@ -69,7 +69,7 @@ func slot(t *testing.T, q *db.Queue, channel string) db.Slot {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	s, err := q.Slot(ctx, channel)
+	s, err := q.Slot(ctx, channel, 0)
 	if err != nil {
 		t.Fatalf("slot of %s: %v", channel, err)
 	}
@@ -255,7 +255,7 @@ func TestSlotsOfManyTakersAreApartAndTheChannelsIndependent(t *testing.T) {
 			<-start
 			deadline := time.Now().Add(20 * time.Second)
 			for given := 0; given < 2; {
-				s, err := q.Slot(context.Background(), channel)
+				s, err := q.Slot(context.Background(), channel, 0)
 				if err != nil || time.Now().After(deadline) {
 					t.Errorf("slot of %s: %v", channel, err)
 					return
@@ -328,7 +328,7 @@ func TestAWaiterGetsATimeFromAfterItsWait(t *testing.T) {
 	}
 	got := make(chan db.Slot, 1)
 	go func() {
-		s, err := q.Slot(ctx, "sms")
+		s, err := q.Slot(ctx, "sms", 0)
 		if err != nil {
 			t.Errorf("slot: %v", err)
 		}
@@ -459,7 +459,7 @@ func TestASilentHolderDoesNotKeepTheRow(t *testing.T) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				faulty.Slot(ctx, "sms")
+				faulty.Slot(ctx, "sms", 0)
 			}()
 			defer func() {
 				cancel()
@@ -501,7 +501,7 @@ func TestACutWhileTakingASlotNeverGivesItTwice(t *testing.T) {
 		defer cancel()
 		before := databaseNow(t, f.pool)
 		setNextAt(t, f.pool, "sms", before)
-		s, err := faulty.Slot(ctx, "sms")
+		s, err := faulty.Slot(ctx, "sms", 0)
 		gone()
 
 		advanced := nextAt(t, f.pool, "sms").Sub(before)

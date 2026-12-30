@@ -121,7 +121,7 @@ func TestAtMostTenRequestsOfAChannelHaveAPlace(t *testing.T) {
 		wg.Go(func() {
 			<-begin
 			for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
-				s, err := q.Slot(context.Background(), "sms")
+				s, err := q.Slot(context.Background(), "sms", 0)
 				if err != nil {
 					t.Errorf("slot: %v", err)
 					return

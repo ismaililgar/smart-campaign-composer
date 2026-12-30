@@ -68,3 +68,8 @@ func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 	}
 	return nil
 }
+
+// Arrived is a stub.
+func (q *Queue) Arrived(ctx context.Context, channel string, message int64, own Slot) error {
+	return nil
+}
