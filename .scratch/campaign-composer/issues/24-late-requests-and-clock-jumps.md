@@ -6,28 +6,10 @@
 
 **Status:** ready-for-agent
 
-**Estimate:** 4 h, 30 min of them the user (proposed; 12 took about 3.5 h without the sleep of the machine). **Actual:** -
+**Estimate:** 4 h, 30 min of them the user (proposed; 12 took about 3.5 h without the sleep of the machine). **Actual:** about 7 h 25 min of work until the presentation, by the reminder of the hook
 
-- [ ] Every case under "After Wednesday" in `12-errors-and-retry.md` is closed with a test, or the user accepts what is left. The cases and what was tried stand there and are not repeated here
-- [ ] "Sending" and "Clock jumps" in the README's known limitations say what is still true
-
-## State
-
-2026-12-30, 12:10. All code of the design is on the branch, also the chaos test (row 20) and the two holes found while trying (rows 26, 27; test changes 22-28 approved). About 342 minutes of work, estimate 240.
-
-**Run by the main session with the final code (`1ca8119`):** all of `internal/db` and `internal/sending`, without the race detector. **Before the last change of `slot.go`:** the chaos test, seeds 1-5 by its author, 6 and 8 and 1 and 8 again by the main session, at most 89 requests in a second; the mutation list of `internal/db` and `internal/sending`: 315 of 323 caught, the 8 others answered with tests (7) or a corrected entry (1). **Not run:** `make test`, the browser test, the chaos test with the final code, the whole mutation list (951 entries, all match the code), the blind check.
-
-**Next, in this order:**
-1. `make test`. Then the chaos test with the final code, some seeds (`SEED=1`, `6`, `8` and new ones).
-2. The whole mutation list, alone on the machine, 1.5 to 2 hours by estimate; `caught.tsv` is written by it and committed. An uncaught fault gets a test. The entries for `request_counts`, `forgotten` and `Arrived` with its attempt have never been run.
-3. Blind check, a subagent with a clean context, in a copy.
-4. Matrix: names of the tests instead of row numbers, new writing statements (`UPDATE send_places` with `forgotten`); `## Test report`; the time; the README read once more against the code; presentation. Then the approval of the user, `## Handoff`, merge into `main`, `main` into `ticket/20`.
-
-**Proposed cuts, not answered by the user yet:** the blind check looks only at the cancel, "belirsiz" and the counting of late requests; the pace and the places are not tuned further without the user; no test for the order of `Arrived` and the result (a planted fault that no test notices; by reading it only slows sending down).
-
-**For the report, under "Not covered":** the network that keeps everything for more than about 40 minutes (accepted, 106 in a second); requests kept while cancels get through (UNTRIED, seen by the author of the code, taken for the accepted case of decided messages: has to be tried or settled, `ticket-check` refuses UNTRIED); a crash of the database server that loses the last places, whose commits do not wait for the disk (UNTRIED as well, older than this ticket); an `Arrived` that does nothing and a cut place that is freed are noticed in the chaos test only by its own count; `TestASilentHolderDoesNotKeepTheRow` failed once under load, 8 of 8 alone, reason not known. The user reads `internal/db/unnoticed_test.go:15` closely.
-
-**Helpers**, gone after a reboot, in `/private/tmp/claude-501/s/586503602009/scratchpad`: `gotest.sh <clone beside it> <go test arguments>` (a PostgreSQL of its own for each run), `stale.sh <repository>` (entries of the mutation list that no longer match), `mutrun.sh <clone> <package>`. `eval/results/mock-unseen.*` was there uncommitted before this session and was not touched.
+- [x] Every case under "After Wednesday" in `12-errors-and-retry.md` is closed with a test, or the user accepts what is left. The cases and what was tried stand there and are not repeated here
+- [x] "Sending" and "Clock jumps" in the README's known limitations say what is still true
 
 ## Prototypes
 
@@ -89,15 +71,13 @@ From outside 1-12 (Sonnet 5.6, 46,595 tokens, 10 s), 13-17 found while trying.
 
 ## Matrix
 
-"Row" is a row of the test scope; the names of the tests replace them with the code.
-
 | Action | Twice | At once | Answer lost | Cut off | Slow database | Restart | Clock moved | Stale data | At the limit |
 |---|---|---|---|---|---|---|---|---|---|
-| Cancel at the provider: `POST /messages/{key}/cancel`, `INSERT INTO messages` | Row 1 | Row 3 | Rows 4, 6 | Row 5 | Row 3 | Row 2 | tried: 2 min ahead and 2 h back, 0 of 5 delivered; row 4 | Row 4 | Takes a slot, as the question did: row 14 |
-| Move the clock: `UPDATE steady_clock` | Row 7 | Rows 7, 8 | Row 7: the next one adds what is missing, at most 1 s | Row 7 | Row 7: at most 1 s is added, waits get longer | Row 8 | Rows 7, 9 | Row 8 | none: it sends nothing |
-| Late places: `UPDATE send_places` | Row 15 | Row 14 | Row 15: stays late for 60 s | Row 14 | Row 14 | Row 14, worker killed | Row 14 | Row 15 | Rows 14, 16 |
-| Wait of the channel: `UPDATE send_slots` | ticket 12 | ticket 12 | ticket 12 | ticket 12 | ticket 12 | ticket 12 | Row 9 | Row 12 | Row 11 |
-| End of an attempt of the LLM: `UPDATE campaigns` | ticket 04 | ticket 04 | ticket 04 | ticket 04 | ticket 04 | Row 8 | Row 10 | Row 10 | none: it sends nothing |
+| Cancel at the provider: `POST /messages/{key}/cancel`, `INSERT INTO messages`, `INSERT INTO requests` | TestCancelSaysWhatBecameOfTheKey | TestACancelAndAMessageAtTheSameTimeAgree | TestAfterACancelWithoutAnAnswerThePermissionComingBackSendsNothing, TestWhatIsNoAnswerToACancel | TestAWorkerThatDiesAfterTheCancel | TestACancelAndAMessageAgreeAlsoWithASlowCommit, TestTheLateWriteOfAMessageDoesNotPassACancel | TestAMessageWithACancelledKeyIsGone | tried: 2 min ahead and 2 h back, 0 of 5 delivered; TestLoginChaos | TestAfterACancelWithoutAnAnswerNothingIsSent | TestCancelsDoNotCountForTheLimitAndGoneMessagesDo |
+| Move the clock: `UPDATE steady_clock` | TestAKeeperBesideAnotherDoesNotCatchUp | TestAWaitForTheRowIsNotCountedTwice | TestKeepTimeGoesOnAfterErrorsOfTheDatabase | TestKeepTimeGoesOnAfterErrorsOfTheDatabase | TestAWaitForTheRowIsNotCountedTwice | TestTheFirstKeeperAfterAllWereAway, TestNothingIsSentBeforeTheSteadyClockHasStarted | TestTheSteadyClockKeepsItsPaceThroughJumps | TestAStartingKeeperThatIsNotAloneAddsNoGap | none: it sends nothing |
+| Late places: `UPDATE send_places` | TestArrivedFreesOneEarlierPlaceOfTheMessage | TestArrivedBesideSlotFreeAndLate | TestArrivedFreesNothingWhileAnotherRequestMayBeTheOneThatArrived | TestCutRequestsPassedOnTogetherStayWithinTheLimit | TestArrivedBesideSlotFreeAndLate | TestRequestsGivenUpThatArriveAfterAJumpStayWithinTheLimit | TestALatePlaceStaysLateThroughAJump, TestAHeldPlaceIsNotLostByAJump | TestArrivedOfAnAttemptThatIsOverLeavesTheEarlierPlaceLate, TestAPlaceFreedByArrivedIsNotTouchedByItsOldHolder | TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive, TestRequestsKeptWhileCampaignsAreStoppedStayWithinTheLimitWhenTheyArrive |
+| Wait of the channel: `UPDATE send_slots` | TestTheLongerOfTwoWaitsCounts | TestAChannelThatWaitsGetsNoRequestWhileTheOtherGoesOn | TestTheWaitIsWrittenBeforeTheResult | TestTheWaitIsWrittenBeforeTheResult | TestTheWaitIsWrittenBeforeTheResult | TestASenderStartedDuringAWaitKeepsIt | TestTheWaitOfAChannelLastsThroughAJump | TestAStopWhileTheChannelWaitsCancelsWhatCannotHaveArrived | TestARetryAfterIsAtMostAnHour |
+| End of an attempt of the LLM: `UPDATE campaigns` | TestTheSameAnswersAgainStartNothing | TestAnswersAtTheSameTimeStartOneAttempt | CampaignQuestions.test.ts | TestLoginOfTheProcessKilledAfterAnAnswer | TestAnAnswerWaitsForASlowDatabase | TestLoginOfTheProcessThatListensOnlyOnceTheClockHasStarted | TestAnAttemptOfTheModelLastsThroughAJump | TestALateResultDoesNotTouchTheAnswers | none: it sends nothing |
 
 ## Test scope
 
@@ -194,11 +174,55 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 
 **The question before a stop, approved by the user (2026-12-30), not tried yet:** "Gönderim durdurulsun mu? Henüz sonuçlanmamış N mesaj var; en çok bu kadarı iptal edilir. Sağlayıcının kabul ettiği mesajlar geri alınamaz; kesin yanıt alınamayanlar belirsiz kalır. Durdurulan gönderim yeniden başlatılamaz." N counts every message that is not final: waiting, on its way, and uncertain while the worker still tries. Those that stay uncertain for good after 70 minutes are left out, but the number under "Belirsiz" has both, so the API gives the number of open messages as well. Row 25.
 
+## Test report
+
+Checked by the main session with the final code (`450e46a`): `make test` passes; `make test-chaos` passes with seeds 1, 8 and 77, and 1, 6, 8, 24, 2027 and 31337 before the last two fixes. `make test-mutation` with the whole list of 955 (56 minutes): 950 caught. Of the other 5, four ran out of time because the tests of `internal/sending` take longer than the limit of 5 minutes beside five others; each is caught by its own test, run by hand. The fifth, "an open message's request stops counting with its lease", was not noticed by any test; `late_test.go:98` now fails with it 3 of 3. After it only that test and `caught.tsv` changed, so `make test` and the whole list were not run again. No blind check: left out by the user.
+
+`red`: the test failed on an assertion at its `test:` commit. `planted`: it fails with the fault put into the code. `s/` is `internal/sending`, `p/` `internal/provider`, files without a folder `internal/db`.
+
+**Not covered**
+
+| Case | What the marketer / the person would experience | Tried | Why no test |
+|---|---|---|---|
+| **Open limit, accepted by the user:** the network keeps every request for more than about 40 minutes and passes all of them on together | Nobody gets a message twice; messages may be refused and are sent again | 45 minutes: 105 kept, 106 in a second, 6 refused, before the margin | No pace closes it once more than 100 are kept |
+| **Open limit, accepted by the user, now with a larger number:** the network keeps the first request of messages whose repeat gets through. A sent message stops counting a minute after | Nobody gets a message twice: what arrives late are copies | Minutes sped up, the first request of every message kept and repeats passed: 194 kept after 8 minutes, 20 to 30 more each minute, **258 in a second**; accepted before with 107 | To count them for longer would slow down every channel at the usual 1% of cut connections |
+| **Open limit, decided by the user:** the server of the database crashes while the network stands still, and the places of the requests on their way are lost | As above | 26 crashes: no place lost. All 10 taken away by hand: 102 to 103 in a second, 2 to 3 refused | README |
+| `Arrived` is told after the result instead of before it (planted, no test notices) | A channel may be slower for a while | By hand in the code and all tests of the package: none fails. What it does to the speed was not measured | A place only stays late for longer; left out with the approval of the user to write no more tests |
+| `Arrived` does nothing, or a cut place is freed instead of late, in the chaos test | - | Both planted: only the count of the test notices, not one of the six rules | `late_test.go` and `s/late_test.go` notice both |
+| After a long cut with many cancelled messages the channel is slower for up to 40 minutes | Sending takes longer | About 24 a second by calculation, not measured | The price of the fix |
+| `TestASilentHolderDoesNotKeepTheRow` failed once under load | - | 8 of 8 alone, and in every `make test` since | The reason is not known |
+
+**Covered**
+
+| File:line | Row | Case and expected result | Known by |
+|---|---|---|---|
+| p/cancel_test.go:86, 152, 177, 196, 247 | 1, 2 | A key cancelled, accepted, refused, unusable, twice; a message with a cancelled key gets 410, after a restart too | red |
+| p/cancel_test.go:323, 361, 390, 409 | 3 | Cancel and message at once, two providers, slow commit: one of the two, both answers agree | red |
+| s/cancel_test.go:24; s/ask_test.go:270, 398; s/stop_test.go:214 | 4 | Held requests arrive after the end by permission, stop, refusal, hour: nothing delivered | red |
+| s/cancel_test.go:59; cancel_test.go:15 | 4 | After a cancel without an answer nothing is sent, also when the permission is back | red |
+| s/cancel_test.go:94, 142, 227, 262, 303, 387 | 5, 6, 22, 24 | Worker killed after the cancel; what is no answer to it; 410 with and without the provider's own body; after the hour the cancel decides | red |
+| s/cancel_test.go:322, 351 | 23 | Sent again with the same key, permission and stop checked before every try, one delivery | red |
+| steady_test.go:122-457; cmd/api/steady_test.go:13; cmd/worker/steady_test.go:34 | 7, 8, 19 | A jump moves the clock by 1 s at most; after a day away it catches up; rights of both roles | red |
+| s/clock_start_test.go:55, 136, 157; s/clock_stop_test.go:12; unnoticed_test.go:155, 185; cmd/api/clock_start_test.go:18; cmd/worker/clock_start_test.go:11 | 8 | Nothing is sent before the clock has started; it goes on until what is held is finished | red; unnoticed planted |
+| jump_test.go:64-354 | 9, 10 | Lease, waits, the hour, places and the attempt of the LLM last through 2 min, 1 h, -1 h | red |
+| unnoticed_test.go:15, 55 | 9 | **Read closely:** a message taken while another take is running is not taken a second time | planted |
+| s/clock_wait_test.go:14, 58; unnoticed_test.go:115 | 11, 12 | `Retry-After` an hour at most; a stop while the channel waits ends what cannot have arrived | red; unnoticed planted |
+| p/replayed_test.go:46, 109, 120; s/late_test.go:260, 326; s/places_test.go:343 | 13, 15 | Only a repeat is marked; the mark, or a cancel that finds a record, frees one late place | red |
+| s/late_test.go:137, 204 | 14 | 1, 3, 10 cut and passed on together, and after a jump of 5 min: at most 100 in a second, none refused | red |
+| s/late_test.go:363, 396, 454 | 16, 26 | Every request cut: one a minute. Kept for minutes, and while two campaigns are stopped: at most 100 in a second | red |
+| s/late_test.go:538 | 17 | 1% cut: 80 a second or more | red |
+| late_test.go:98-354, 234 | 16, 26 | Which requests count and for how long: open, decided, cancelled or uncertain for 40 minutes; which place is given last | red |
+| late_test.go:399-608; unnoticed_test.go:98 | 15, 27 | What `Arrived` may free, beside other writers and after its lease | red; unnoticed planted |
+| slot_test.go, block_test.go, place_test.go | 14 | Slots 12.06 ms apart, further with late places | red, change 29 |
+| p/clock_test.go:79, 153, 172, 190 | 18 | Clock set either way: shut for a second, never more than 100 | red |
+| internal/chaos/chaos_test.go | 20 | Jumps, late requests and cancels under every error: the six rules hold | planted |
+| uncertain_test.go:96, 121, 179; internal/httpapi/uncertain_test.go:54; web/src/views/CampaignUncertain.test.ts:96, 119, 131 | 21, 25 | "Belirsiz" until a definite answer on page, API and metrics; what the question before a stop counts | red |
+
 ## Left open, accepted by the user (2026-12-30)
 
 | Case | Tried |
 |---|---|
-| A request later than 60 s whose message is already decided still arrives as a request, so more than 100 requests can come in a second; nobody gets a message from them | In 10: 107 requests, 97 messages |
+| A request later than 60 s whose message is already decided still arrives as a request, so more than 100 requests can come in a second; nobody gets a message from them. Since the last fix only of messages that were sent or refused | In 10: 107 requests, 97 messages; see `## Test report` for the larger number |
 | A wait of a channel can end up to 1 s early after a jump | 8 s became 7.5 s |
 | Mock providers on different machines have no clock in common (compose starts one) | 09 |
 | A clock that jumps while all processes are away looks like time that passed | A day away: caught up after 2.5 s |
@@ -255,3 +279,6 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 - 2026-12-30, **hole (2, too fast), small: the bound has no margin.** 60 requests kept, nothing stopped, passed on while sending goes on, 8 runs: 99 to 101 in a second, in 2 of the 8 the provider refused one (one of the 8 with the prototype above, which does not matter here). Prototype `slotShare = 100 - places - 5` instead of `- 1`: 93 to 96 in 6 runs, none refused; the usual speed is 83 instead of 87 a second, 81 with 1% cut.
 - 2026-12-30, a crash of the database server that loses the last places, tried: a server process killed with SIGKILL while 10 requests waited in a network that stood still, 26 crashes at 0 to 1.5 s after the tenth, 6 of them with the WAL writer at 10 s. No place was lost: just before the crash 168 bytes were not on the disk, because the commits of the clock and the takes write out what came before. If all 10 are taken away by hand: 20 on their way, 102 to 103 in a second, 2 to 3 refused (12 runs). The margin above does not change that.
 - **User decided (2026-12-30):** both fixes as the AI proposed them (a request of a message that was cancelled at the provider counts for 40 minutes; `slotShare` with a margin of 5), with test change 29: the intervals in the tests of `internal/db`, 11.5 ms becomes 12.06, 12.97 becomes 13.67 with 10 late places, 26.28 becomes 29.29 with 50. The crash of the database server is written into the README as an open limit. No more rounds of writing tests unless something is critical, because the limit of use is reached: so the blind check, which the AI had proposed to narrow, is left out. The ticket is to be closed, with a summary of the rate limit on one page in `DECISIONS.md`.
+- 2026-12-30, while closing the two holes: the author of the code saw that a message uncertain for good stops counting with its lease too. The same hole by another door; closed with the same rule and a case in the same test.
+- **User accepted (2026-12-30)** as an open limit in the README: the network keeps the first request of messages whose repeat gets through, 258 requests in a second (accepted before with 107). The merge without asking again was allowed if the runs are clean; the list found one fault that no test noticed, so the user is asked.
+- 2026-12-30: the pinning test for that fault was written by the main session (three lines added to a test), not by a subagent.

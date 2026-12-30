@@ -195,6 +195,39 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
 
 ## Rate limit: one central row per channel
 
+### On one page
+
+The bound: at most 100 requests of a channel arrive at the provider in any second, whatever the number of workers. An interval alone does not give it, because it bounds what leaves and not what arrives. So everything that may still arrive is counted, in four steps, all in PostgreSQL and the same for every worker:
+
+| Step | What it does | Where |
+|---|---|---|
+| 1. Slots | One row per channel gives the time of the next request, 12.06 ms after the last. A worker that misses its slot by 25 ms takes a new one | `send_slots`, `Slot` |
+| 2. Places | At most 10 requests of a channel wait for an answer at once | `send_places`, `Slot`, `Free` |
+| 3. Late requests | A request without an answer may still be in the network. It counts as late, and each late one makes the slots further apart: 1.025 s / (85 - late) | `Late`, `Arrived` |
+| 4. A stuck channel | With all 60 places late, one request is tried at a time, about one a minute, until the network is well again | `Slot` |
+
+The sum: 10 that wait + the late ones + the slots of 1.025 s (85 less the late ones) = 95, and 5 to spare. A cancel at the provider takes a slot and a place like a message.
+
+A late request stops counting
+
+- at once, when the provider answers a repeat with `Idempotent-Replayed: true` or a cancel with "accepted" or "refused": it has arrived;
+- else after 60 s at the earliest, and not before its message is decided and the last lease of it has ended;
+- 40 minutes after that, if the message was cancelled at the provider: that says that nobody gets it, not that the request is gone.
+
+A 429 makes the channel wait for all workers as long as `Retry-After` says, an hour at most at once. It should not happen: each refusal of the provider counts as a fault of ours. The waits use `steady_now()`, which a jump of the clock moves by a second at most.
+
+| Measured on arrival | Most in a second |
+|---|---|
+| Usual sending, 1 to 4 workers | 84 (83 a second on average) |
+| 60 requests kept by the network and passed on together | 93 to 96 |
+| The same after 2 campaigns were stopped meanwhile | 84 (175 to 193 before the last fix) |
+
+What it does not bound, open, accepted by the user and in the README: a network that keeps everything for more than about 40 minutes (106), one that keeps the first request of messages whose repeat gets through (258 after 8 minutes; all copies of messages that were sent, and counting them for longer would slow every channel down at the usual 1% of cut connections), and a crash of the database server that loses the places of requests on their way (103 when all 10 were taken away by hand, none lost in 26 crashes).
+
+The price: 83 instead of 100 messages a second, one short transaction for each, and slower sending after a long cut. The history of each step follows.
+
+### How it came about
+
 - **Choice:** Each channel has a single row in PostgreSQL. Every send attempt takes the next time slot from this row. A slot is slightly longer than 10 milliseconds, because with exactly 10 milliseconds small variations in network delay could push the provider's count above 100. The interval is 11.5 ms, and at most 10 requests of a channel wait for an answer at once (below). A worker that misses its slot takes a new one. The wait of a 429 is written here too and stops all workers of that channel (ticket 12).
 - **Measured (ticket 10, 1, 2 and 4 workers as processes against the real provider code):** a slot every 10.5 ms gave at most 96 to 98 requests in any second and 95 a second on each channel. With 10 and 10.2 ms the provider judged 102 and 101 in a second and refused 13 and 2; with 10.3 ms its records reached 100. A slot is given at most 25 ms ahead and used at most 25 ms late, so (1 s + 50 ms) / 10.5 ms = 100 fit in a second even if the clock jumps. If the clock is set back, the row is put to one second from now; without that rule sending stood still.
 - **What waits counts too (ticket 10):** an interval bounds what leaves, not what arrives. With 10.5 ms and 10 requests per worker, a network that stood still for 1 s delivered 115 requests in a second with 2 workers and 135 with 4. Now `send_places` holds the 10 places of a channel for all workers, and 10 + (1 s + 25 ms) / 11.5 ms, rounded up, = 100. A place without an answer is freed only after the provider has answered `GET /readyz` and 1.1 s have passed, and then counts for 60 s as a request that may still arrive. Measured: at most 97 to 100 in a second over stalls of 0.1 to 40 s, 87 a second without one.
@@ -202,6 +235,7 @@ The "User ..." line says how a decision was made: the user **rejected the AI's p
   - A cut connection keeps its place until the provider is ready. It counts for 60 s too if the provider was away meanwhile or more than 4 were cut at once (107 and 128 in a second without); single ones do not, or the 1% that the provider drops on purpose would bring the channel down to about 38 a second.
   - **Changed in ticket 24 (2026-12-30):** every cut request counts, also a single one, until the provider answers a repeat with `Idempotent-Replayed: true`; that keeps the speed at the usual 1%. While its message is open it counts beyond the 60 s. Before, 21 requests that were kept and passed on together made 103 to 109 in a second.
   - **When all 60 places are late (ticket 24):** a place whose message is open is given again only while no request waits and none is late for less than 60 s, so a stuck channel tries one request a minute. Before, every minute 60 more could be on their way: after 135 s 180 requests arrived in a second and the provider refused 80; the rule alone gave 102 and 2 after 5 minutes. So a request goes on counting when its place is given again (`send_places.forgotten`), and when its message is decided until the last lease of it ends: at most 99 after 5 minutes and 90 after 25, none refused. **User approved** this stricter rule and its price, slower sending for about a minute after a long cut. **Limitation, accepted by the user:** a network that keeps everything for more than about 40 minutes and passes it on together (45 minutes: 105 kept, 106 in a second, 6 refused). More than 100 are kept then, so no pace closes it; only a channel that sends nothing would, and it could not see that the network is well again. The price: sending goes on up to a minute after the network is well again. **User approved** the AI's proposal, and asked for a second, smaller case (`Arrived` of a worker whose lease is over) to be proved by a test before anything is changed for it.
+  - **Two more holes (ticket 24, 2026-12-30), found while trying a case the author of the code had called accepted:** requests of messages cancelled at the provider stopped counting with their lease, so every campaign stopped while the network kept requests made room for 60 more (132, 193 and 373 in a second after 1, 2 and 5 stops). They count for 40 minutes now. And the bound had no margin: 99 to 101 in a second with 60 requests kept. The slots went from 11.5 to 12.06 ms, 87 to 83 messages a second. Both proposed by the AI with a trial, approved by the user. **Limitation, decided by the user:** the crash of the database server stays open and is written into the README.
   - **User rejected the AI's proposal** to leave the hole and let the provider refuse the rest: the limit cannot be left to the provider, and accepting more than 100 would be not caring about the priorities of the case.
 - **What it costs:** one short transaction for each message (median 0.9 ms) and one read of permission and lease (0.1 ms). The commit of a slot does not wait for the disk: after a crash of the database a slot could be given again, but it is good for 50 ms at most, and the fastest of 6 crashes took 67 ms to come back.
 - **Alternative:** Dividing the 100 messages/s among the workers.
