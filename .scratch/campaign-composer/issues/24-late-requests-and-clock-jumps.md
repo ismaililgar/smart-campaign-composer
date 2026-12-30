@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing. Critical: two subagents, matrix, planted faults and blind check (`CLAUDE.md`, "How a ticket is carried out")
 
-**Status:** ready-for-agent
+**Status:** done (approved by the user on 2026-12-30)
 
 **Estimate:** 4 h, 30 min of them the user (proposed; 12 took about 3.5 h without the sleep of the machine). **Actual:** about 7 h 25 min of work until the presentation, by the reminder of the hook
 
@@ -282,3 +282,12 @@ Checked by the main session with the final code (`450e46a`): `make test` passes;
 - 2026-12-30, while closing the two holes: the author of the code saw that a message uncertain for good stops counting with its lease too. The same hole by another door; closed with the same rule and a case in the same test.
 - **User accepted (2026-12-30)** as an open limit in the README: the network keeps the first request of messages whose repeat gets through, 258 requests in a second (accepted before with 107). The merge without asking again was allowed if the runs are clean; the list found one fault that no test noticed, so the user is asked.
 - 2026-12-30: the pinning test for that fault was written by the main session (three lines added to a test), not by a subagent.
+
+## Handoff
+
+- **Next:** the rest of 20 on `ticket/20`, which has `main` with this ticket in it; then the two rules for Haiku; then the last copy of `ai-sessions/`. Target Friday 2027-01-01 15:00, delivery 17:00.
+- The limit of use is reset on Thursday 2026-12-31 in the evening; until then only what the user asks for. No paid run without the user.
+- `make test` ran at `e27b832`; after it one test got three lines (`c8e1baf`). The first `make test` of 20 covers it.
+- `make test-mutation` for the whole list takes about 56 minutes; four faults of `internal/sending` ran out of time in it because no test was known for them. `caught.tsv` names their tests now.
+- 20 compares the documents with the code once more: numbers of speed (83 a second, slots of 12.06 ms) are new, those measured before the margin are marked so or older.
+- `eval/results/mock-unseen.*` lies uncommitted in the working tree, from before this ticket; not looked at.
