@@ -50,6 +50,50 @@ func TestAMessageTakenWhileATakeIsRunningIsNotTakenAgain(t *testing.T) {
 	}
 }
 
+// The same, and the one that took the message failed to send it: it has just
+// begun the longest wait there is.
+func TestAMessageThatWaitsIsNotTakenByATakeThatWasRunning(t *testing.T) {
+	t.Parallel()
+	f, q := queued(t, 1)
+	exec(t, f.pool, `CREATE SCHEMA moved;
+		CREATE FUNCTION moved.steady_now() RETURNS timestamptz LANGUAGE plpgsql VOLATILE AS $$
+			DECLARE t timestamptz := pg_catalog.clock_timestamp();
+			BEGIN PERFORM pg_catalog.pg_sleep(3); RETURN t; END $$;
+		GRANT USAGE ON SCHEMA moved TO campaign_worker`)
+	slow := db.NewQueue(workerPool(t, f.pool, func(c *pgxpool.Config) {
+		c.ConnConfig.RuntimeParams["search_path"] = "moved, pg_catalog, public"
+		c.ConnConfig.RuntimeParams["statement_timeout"] = "30s"
+	}))
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	var got []db.Leased
+	var err error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		got, err = slow.Take(ctx, "sms", 1)
+	}()
+	if !eventually(10*time.Second, func() bool {
+		return queryInt(t, f.pool, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event = 'PgSleep'`) == 1
+	}) {
+		t.Fatal("the slow take did not start")
+	}
+	time.Sleep(time.Second) // further on than the margin of a wait
+	m := takeOne(t, q)
+	failed := db.Result{Outcome: "unknown", Reason: "no answer", SentAgo: time.Millisecond, Wait: db.MaxWait}
+	if !finish(t, q, m, failed) {
+		t.Error("the result was not written")
+	}
+	<-done
+	if err != nil {
+		t.Fatalf("slow take: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("message %d was taken before its wait was over, attempt %d", m.ID, got[0].Attempt)
+	}
+}
+
 // A place given back after an answer is not late, though its message is open.
 func TestAPlaceGivenBackDoesNotCountAsLate(t *testing.T) {
 	t.Parallel()
