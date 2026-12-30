@@ -103,7 +103,7 @@ func TestNoBunchAfterAWait(t *testing.T) {
 		t.Fatal("a slot during the wait")
 	}
 	moveClock(t, f, start.Add(10*time.Second+time.Millisecond))
-	// Three fit between now and 25 ms ahead: at 0, 11.5 and 23 ms.
+	// Three fit between now and 25 ms ahead: at 0, 12 and 24 ms.
 	for i := range 3 {
 		s := slot(t, q, "sms")
 		free(t, q, "sms", s)

@@ -210,7 +210,7 @@ func TestALatePlaceStaysLateThroughAJump(t *testing.T) {
 			}
 		}
 		jump(by)
-		// The late places show in the spacing of the slots: 1025 ms over 89 less
+		// The late places show in the spacing of the slots: 1025 ms over 85 less
 		// the late ones. The least of a few tries, as a slow call only adds.
 		spacing := func() time.Duration {
 			t.Helper()
@@ -231,16 +231,16 @@ func TestALatePlaceStaysLateThroughAJump(t *testing.T) {
 			}
 			return least
 		}
-		if got := spacing(); got < 12900*time.Microsecond || got > 13100*time.Microsecond {
-			t.Fatalf("slots %s apart, want 12.97 ms with 10 places late", got)
+		if got := spacing(); got < 13600*time.Microsecond || got > 13800*time.Microsecond {
+			t.Fatalf("slots %s apart, want 13.667 ms with 10 places late", got)
 		}
 		exec(t, f.pool, "UPDATE send_places SET late_until = late_until - interval '56 seconds' WHERE late_until > '-infinity'")
-		if got := spacing(); got < 12900*time.Microsecond {
+		if got := spacing(); got < 13600*time.Microsecond {
 			t.Errorf("slots %s apart about 4 s before the places stop being late", got)
 		}
 		time.Sleep(4500 * time.Millisecond)
-		if got := spacing(); got > 11600*time.Microsecond {
-			t.Errorf("slots %s apart after the 60 s, want 11.5 ms", got)
+		if got := spacing(); got > 12150*time.Microsecond {
+			t.Errorf("slots %s apart after the 60 s, want 12.059 ms", got)
 		}
 	})
 }

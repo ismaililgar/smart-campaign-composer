@@ -76,7 +76,7 @@ func leasesEnd(t *testing.T, pool *pgxpool.Pool, message int64) {
 }
 
 // spaced checks how far apart the slots of SMS are with that many late places:
-// 1025 ms over 89 less those. The least of a few tries, as a slow call only adds.
+// 1025 ms over 85 less those. The least of a few tries, as a slow call only adds.
 func spaced(t *testing.T, pool *pgxpool.Pool, q *db.Queue, when string, late int) {
 	t.Helper()
 	least := time.Hour
@@ -89,7 +89,7 @@ func spaced(t *testing.T, pool *pgxpool.Pool, q *db.Queue, when string, late int
 			least = min(least, nextAt(t, pool, "sms").Sub(from))
 		}
 	}
-	want := 1025 * time.Millisecond / time.Duration(89-late)
+	want := 1025 * time.Millisecond / time.Duration(85-late)
 	if d := least - want; d < -2*time.Microsecond || d > 2*time.Microsecond {
 		t.Errorf("%s: slots %s apart, want %s as with %d late places", when, least, want, late)
 	}
@@ -271,7 +271,7 @@ func TestEveryLostRequestOfAPlaceGivenAgainCounts(t *testing.T) {
 	spaced(t, f.pool, q, "after the lease", 0)
 }
 
-// 110 requests of SMS count, more than the 89 of a second. The slots stay
+// 110 requests of SMS count, more than the 85 of a second. The slots stay
 // 1025 ms apart, and email keeps its speed.
 func TestWithMoreRequestsCountingThanASecondHoldsSMSGoesOnAndEmailIsNotSlower(t *testing.T) {
 	t.Parallel()
@@ -286,9 +286,9 @@ func TestWithMoreRequestsCountingThanASecondHoldsSMSGoesOnAndEmailIsNotSlower(t 
 	for range 5 {
 		lateOnes(t, f.pool, q, decided.ID, places)
 	}
-	spaced(t, f.pool, q, "110 count, 50 places late", 88)
+	spaced(t, f.pool, q, "110 count, 50 places late", 84)
 	older(t, f.pool, "61 seconds")
-	spaced(t, f.pool, q, "110 count, no place late", 88)
+	spaced(t, f.pool, q, "110 count, no place late", 84)
 	least := time.Hour
 	for range 8 {
 		from := databaseNow(t, f.pool).Add(20 * time.Millisecond).Truncate(time.Microsecond)

@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	// (1 s + 25 ms) / 89 while no place is late, in the microseconds of the database.
-	interval = ((time.Second+25*time.Millisecond)/89 + time.Microsecond/2) / time.Microsecond * time.Microsecond
+	// (1 s + 25 ms) / 85 while no place is late, in the microseconds of the database.
+	interval = ((time.Second+25*time.Millisecond)/85 + time.Microsecond/2) / time.Microsecond * time.Microsecond
 	ahead    = 25 * time.Millisecond
 )
 
@@ -164,7 +164,7 @@ func TestNoBunchAfterAnIdleTimeOrAClockSetForward(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Three fit between now and 25 ms ahead: at 0, 11.5 and 23 ms.
+		// Three fit between now and 25 ms ahead: at 0, 12 and 24 ms.
 		for i := range 3 {
 			s := slot(t, q, "sms")
 			free(t, q, "sms", s)
@@ -221,7 +221,7 @@ func TestSlotsGoOnSoonAfterTheClockIsSetBack(t *testing.T) {
 			if pause := given[before].Sub(setBack); pause > 2*time.Second {
 				t.Errorf("the next slot came %s after the clock was set back", pause)
 			}
-			// 11.5 ms apart is at most 87 in any second.
+			// 12.059 ms apart is at most 83 in any second.
 			for i := 1; i < len(given); i++ {
 				if apart := given[i].Sub(given[i-1]); apart < interval {
 					t.Errorf("slots %d and %d are %s apart in real time", i-1, i, apart)
