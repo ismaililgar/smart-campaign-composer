@@ -170,6 +170,11 @@ Found on 2026-12-30 with the tests that had been left out and design 1a in the p
 | 23 | `late_test.go` `TestAfterTheMinutePlacesOfOpenMessagesAreTakenAgain` | 10 places at once after 60 s | One; no second one while it is held or late for less than 60 s | P |
 | 24 | `late_test.go` `TestAPlaceTakenByAnotherMessageIsNotFreedByArrived` | Prepared with the other places late | Prepared without the other places; the expectation stays | P |
 | 25 | `late_test.go`, 3 calls of `Arrived` | `Arrived(ctx, channel, message, own)` | With the number of the attempt; no expectation changes | R |
+| 26 | `late_test.go` `TestALatePlaceOfAnOpenMessageCountsBeyondTheMinute` | The 60 s of the places pass | The lease of the decided message passes too; the expectation stays | P |
+| 27 | `late_test.go` `TestAfterTheMinutePlacesOfDecidedMessagesAreAllTaken` | The same | The same | P |
+| 28 | `s/late_test.go` `TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive` | 70 a second within 10 s after the network is back | After the leases have passed; at most 100 and none refused stays | P |
+
+26-28 approved by the user on 2026-12-30 with the stricter rule.
 
 Change 21 was tried on 2026-12-30 with change 15 in a copy of the prototype. Late places freed early:
 
@@ -195,6 +200,7 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 | A wait of a channel can end up to 1 s early after a jump | 8 s became 7.5 s |
 | Mock providers on different machines have no clock in common (compose starts one) | 09 |
 | A clock that jumps while all processes are away looks like time that passed | A day away: caught up after 2.5 s |
+| The network keeps every request of a channel for more than about 40 minutes and passes them all on together: more than 100 requests in a second | 45 minutes: 105 kept, 106 in a second, 6 refused by the provider; nobody gets a message twice |
 
 ## Comments
 
@@ -230,3 +236,4 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
   The last rule without the column: 101 (1) after 5 and after 25 minutes, so the column is needed. After 45 minutes more than 100 are kept: no pace of ours closes that, only sending nothing any more. The price of the last rule: 10 s after the network was back 48 a second (5 minutes) and 17 (25 minutes), for about a minute.
 - 2026-12-30, mutation list before the last change of the slots, `internal/db` and `internal/sending`: 315 of 323 faults caught. One entry stood under the wrong package; the other 7 got pinning tests, each red 3 times of 3 with its fault. In the first try `TestASilentHolderDoesNotKeepTheRow` failed once under load ("the taker sent nothing to the database"), alone it passed 8 of 8; the reason is not known.
 - 2026-12-30, faults planted by the main session: the api listens without waiting for the clock: caught (`TestLoginOfTheProcessThatListensOnlyOnceTheClockHasStarted`). The worker may change every column of `send_places`: caught (`TestTheWorkerCanSendAndNothingElse`). `Arrived` after the result instead of before it: **no test fails**. By reading it cannot free a place too early: if another worker takes the message in between, the attempt is not the current one and nothing is freed, so a place only stays late for longer.
+- **User approved (2026-12-30):** the stricter rule for hole 1 (a request goes on counting when its place is given again, and after its message is decided until its last lease ends) with test changes 26-28. **User accepted** as an open limitation, to be written into the README with its measurement: a network that keeps everything for more than about 40 minutes and passes it on together. The user reads the test of a message that is taken a second time (`internal/db/unnoticed_test.go`) closely.
