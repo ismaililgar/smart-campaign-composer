@@ -77,12 +77,18 @@ func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 // requests whose fate is not known one has arrived, so one place of the message
 // is freed, the one that would stop counting first. It is freed only if each of
 // those requests has a place: else the one that arrived may be one without, and
-// all that have one may still be on their way.
+// all that have one may still be on their way. It frees nothing unless attempt
+// is the current one of the message: after it own is not the latest request, and
+// the provider may have meant a later one than all that are counted.
 func (q *Queue) Arrived(ctx context.Context, channel string, message int64, attempt int, own Slot) error {
 	// The places of the message that are not held are late: Free forgets the
-	// message. The current attempt is the last, and its request is own.
+	// message. The request of the current attempt is own. The lock on the message
+	// keeps Take from beginning another attempt until the place is freed; after a
+	// Take that was first, the lock reads the new attempt.
 	_, err := q.pool.Exec(ctx, `
-		WITH earlier AS NOT MATERIALIZED (
+		WITH current AS MATERIALIZED (
+			SELECT FROM messages WHERE id = $2 AND attempt = $5 FOR SHARE
+		), earlier AS NOT MATERIALIZED (
 			SELECT place, held_until, late_until FROM send_places
 			WHERE channel = $1 AND message_id = $2 AND (place, token) <> ($3, $4)
 				AND (held_until > '-infinity' OR late_until > '-infinity')
@@ -91,6 +97,7 @@ func (q *Queue) Arrived(ctx context.Context, channel string, message int64, atte
 			SELECT place FROM send_places
 			WHERE channel = $1 AND message_id = $2 AND (place, token) <> ($3, $4)
 				AND (held_until > '-infinity' OR late_until > '-infinity')
+				AND EXISTS (SELECT FROM current)
 				AND (SELECT count(*) FROM earlier) >= (
 					SELECT count(*) FROM attempts a JOIN messages m ON m.id = a.message_id
 					WHERE a.message_id = $2 AND a.number < m.attempt
@@ -101,7 +108,7 @@ func (q *Queue) Arrived(ctx context.Context, channel string, message int64, atte
 		)
 		UPDATE send_places p SET held_until = '-infinity', late_until = '-infinity', message_id = NULL
 		FROM one WHERE p.channel = $1 AND p.place = one.place`,
-		channel, message, own.Place, own.Token)
+		channel, message, own.Place, own.Token, attempt)
 	if err != nil {
 		return fmt.Errorf("arrived %s message %d: %w", channel, message, err)
 	}
