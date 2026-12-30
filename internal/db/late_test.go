@@ -108,6 +108,9 @@ func TestALatePlaceOfAnOpenMessageCountsBeyondTheMinute(t *testing.T) {
 	older(t, f.pool, "3 seconds")
 	leasesEnd(t, f.pool, decided.ID)
 	spaced(t, f.pool, q, "after the 60 s", 5)
+	// Due, and nobody has taken it yet.
+	leasesEnd(t, f.pool, open.ID)
+	spaced(t, f.pool, q, "after its lease too", 5)
 }
 
 // none checks that no place of channel is given, though its time has come.
