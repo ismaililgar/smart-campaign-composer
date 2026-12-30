@@ -219,3 +219,12 @@ What passed unchanged: `cmd/eval`, `cmd/mock-provider`, `cmd/worker`, `TestLogin
 - **User decided (2026-12-30):** the fix of hole 1 as the AI proposed it, and test changes 22-25; the README is updated for it. Hole 2: its test is written first, and the fix, with change 25, enters only if the test proves the hole.
 - 2026-12-30, **hole 2 is proved, so its fix enters:** the test in `internal/db` is red ("the place of the cut request 1 is free, want late"), and the real worker gets there: stopped with SIGSTOP while its answer was on the way and continued after its lease (ended in the database), it freed the place of request 1 in 6 of 40 tries.
 - 2026-12-30, chaos test: 7 seeds pass, at most 89 requests in a second. The main session found that its rule "no lease of a living worker ends" was blind for a jump back: with `steady_now()` replaced by the clock of the database, seed 8 (-1 h, +2 min) passed. The rule now compares by the clock that does not jump, and notices it (62 attempts). An `Arrived` that does nothing and a cut place that is freed instead of late are noticed only by the count of the test, not by a rule.
+- 2026-12-30, **hole 1 is not closed by the approved rule** (`TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive`; the 88 of the prototype was measured without sending going on beside the late ones). Every request cut and kept, minutes made to pass by moving `late_until`, then all passed on while sending goes on; requests in the worst second, and how many of them the provider refused:
+
+| Minutes | Kept | As it was | Approved rule | And requests of open messages keep counting (column `forgotten`) | And those of decided ones until their last lease ends |
+|---|---|---|---|---|---|
+| 5 | 140, 65 with the rule | 153 (53) | 102 (2) | 102 (2) | **98 (0)** |
+| 25 | 85 | - | - | 102 (2) | **90 (0)** |
+| 45 | 105 | - | - | 110 (10) | 106 (6) |
+
+  The last rule without the column: 101 (1) after 5 and after 25 minutes, so the column is needed. After 45 minutes more than 100 are kept: no pace of ours closes that, only sending nothing any more. The price of the last rule: 10 s after the network was back 48 a second (5 minutes) and 17 (25 minutes), for about a minute.
