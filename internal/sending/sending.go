@@ -319,7 +319,7 @@ func (s *Sender) giveBack(end context.Context, channel string, slot db.Slot) {
 func (s *Sender) arrived(end context.Context, m db.Leased, own db.Slot) {
 	call, cancel := dbCall(end)
 	defer cancel()
-	if err := s.queue.Arrived(call, m.Channel, m.ID, own); err != nil {
+	if err := s.queue.Arrived(call, m.Channel, m.ID, m.Attempt, own); err != nil {
 		log.Print(err)
 	}
 }

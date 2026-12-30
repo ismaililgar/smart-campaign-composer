@@ -78,7 +78,7 @@ func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 // is freed, the one that would stop counting first. It is freed only if each of
 // those requests has a place: else the one that arrived may be one without, and
 // all that have one may still be on their way.
-func (q *Queue) Arrived(ctx context.Context, channel string, message int64, own Slot) error {
+func (q *Queue) Arrived(ctx context.Context, channel string, message int64, attempt int, own Slot) error {
 	// The places of the message that are not held are late: Free forgets the
 	// message. The current attempt is the last, and its request is own.
 	_, err := q.pool.Exec(ctx, `

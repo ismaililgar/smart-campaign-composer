@@ -221,9 +221,9 @@ func placeState(t *testing.T, pool *pgxpool.Pool, channel string, place int) (st
 	return state
 }
 
-func arrived(t *testing.T, q *db.Queue, message int64, own db.Slot) {
+func arrived(t *testing.T, q *db.Queue, m db.Leased, own db.Slot) {
 	t.Helper()
-	if err := q.Arrived(context.Background(), "sms", message, own); err != nil {
+	if err := q.Arrived(context.Background(), "sms", m.ID, m.Attempt, own); err != nil {
 		t.Fatalf("arrived: %v", err)
 	}
 }
@@ -276,7 +276,7 @@ func TestArrivedFreesOneEarlierPlaceOfTheMessage(t *testing.T) {
 					exec(t, f.pool, "UPDATE send_places SET held_until = held_until - interval '5 seconds'"+one)
 				}
 			}
-			arrived(t, q, m.ID, own)
+			arrived(t, q, m, own)
 			for i, want := range c.want {
 				if got := placeState(t, f.pool, "sms", earlier[i].Place); got != want {
 					t.Errorf("earlier place %d (%s) is %s, want %s", i+1, c.earlier[i], got, want)
@@ -296,7 +296,7 @@ func TestArrivedLeavesTheOtherChannel(t *testing.T) {
 	if err := q.Late(context.Background(), "email", email); err != nil {
 		t.Fatal(err)
 	}
-	arrived(t, q, m.ID, grab(t, f.pool, q, "sms", m.ID))
+	arrived(t, q, m, grab(t, f.pool, q, "sms", m.ID))
 	if got := placeState(t, f.pool, "email", email.Place); got != "late" {
 		t.Errorf("the email place is %s after an SMS arrived, want late", got)
 	}
@@ -313,7 +313,7 @@ func TestAPlaceFreedByArrivedIsNotTouchedByItsOldHolder(t *testing.T) {
 	t.Parallel()
 	f, q, m, other := sendingTwo(t)
 	old := grab(t, f.pool, q, "sms", m.ID)
-	arrived(t, q, m.ID, grab(t, f.pool, q, "sms", m.ID))
+	arrived(t, q, m, grab(t, f.pool, q, "sms", m.ID))
 	onlyPlace(t, f.pool, old.Place)
 	again := grab(t, f.pool, q, "sms", other.ID)
 	free(t, q, "sms", old)
@@ -332,7 +332,7 @@ func TestAPlaceTakenByAnotherMessageIsNotFreedByArrived(t *testing.T) {
 	older(t, f.pool, "61 seconds")
 	exec(t, f.pool, fmt.Sprintf("DELETE FROM send_places WHERE channel = 'sms' AND place <> %d", p))
 	s := grab(t, f.pool, q, "sms", other.ID)
-	arrived(t, q, m.ID, db.Slot{})
+	arrived(t, q, m, db.Slot{})
 	if got := placeState(t, f.pool, "sms", p); s.Place != p || got != "held" {
 		t.Errorf("place %d of the other message is %s, want place %d held", s.Place, got, p)
 	}
@@ -374,7 +374,7 @@ func TestArrivedBesideSlotFreeAndLate(t *testing.T) {
 				if !ok {
 					return
 				}
-				if err := errors.Join(q.Arrived(ctx, "sms", m.ID, own), q.Free(ctx, "sms", own)); err != nil {
+				if err := errors.Join(q.Arrived(ctx, "sms", m.ID, m.Attempt, own), q.Free(ctx, "sms", own)); err != nil {
 					t.Errorf("arrived and free: %v", err)
 				}
 			}
@@ -390,8 +390,8 @@ func TestArrivedBesideSlotFreeAndLate(t *testing.T) {
 func TestOnlyTheWorkerMaySayThatARequestArrived(t *testing.T) {
 	t.Parallel()
 	f, q, m, _ := sendingTwo(t)
-	arrived(t, q, m.ID, db.Slot{})
-	err := db.NewQueue(asApp(t, f.pool)).Arrived(context.Background(), "sms", m.ID, db.Slot{})
+	arrived(t, q, m, db.Slot{})
+	err := db.NewQueue(asApp(t, f.pool)).Arrived(context.Background(), "sms", m.ID, m.Attempt, db.Slot{})
 	var refused *pgconn.PgError
 	if !errors.As(err, &refused) || refused.Code != "42501" {
 		t.Errorf("arrived of the app: %v, want it refused", err)
@@ -428,10 +428,35 @@ func TestArrivedFreesNothingWhileAnotherRequestMayBeTheOneThatArrived(t *testing
 			f, _, m := tried(t, earlier...)
 			q := db.NewQueue(workerPool(t, f.pool, nil))
 			lateOnes(t, f.pool, q, m.ID, c.late)
-			arrived(t, q, m.ID, grab(t, f.pool, q, "sms", m.ID))
+			arrived(t, q, m, grab(t, f.pool, q, "sms", m.ID))
 			left := queryInt(t, f.pool, "SELECT count(*) FROM send_places WHERE channel = 'sms' AND late_until > clock_timestamp()")
 			if left != c.left {
 				t.Errorf("%d late places left of %d, want %d", left, c.late, c.left)
+			}
+		})
+	}
+}
+
+// The worker of request 2 stands still until its lease is over, request 3 of
+// another worker arrives first, and request 2 is answered "replayed". Request 1,
+// which was cut, may still be on its way.
+func TestArrivedOfAnAttemptThatIsOverLeavesTheEarlierPlaceLate(t *testing.T) {
+	t.Parallel()
+	for name, lost := range map[string]bool{"its place still held": false, "its place already late": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, q, second := tried(t, past{"unknown", time.Minute})
+			cut := lateOnes(t, f.pool, q, second.ID, 1)[0]
+			its := grab(t, f.pool, q, "sms", second.ID)
+			if lost {
+				late(t, q, "sms", its)
+			}
+			leaseEnds(t, f.pool, second.ID, "-1 millisecond")
+			third := takeOne(t, q)
+			grab(t, f.pool, q, "sms", third.ID)
+			arrived(t, q, second, its)
+			if got := placeState(t, f.pool, "sms", cut); got != "late" {
+				t.Errorf("the place of the cut request 1 is %s, want late", got)
 			}
 		})
 	}
