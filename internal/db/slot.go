@@ -59,11 +59,12 @@ func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, 
 	// else: no deadlock.
 	//
 	// A place that is not held counts as late while it is late for less than
-	// lateFor (fresh) or its request counts (request_counts of migration 018), and
+	// lateFor (fresh) or its request counts (request_counts of migration 019), and
 	// so does each id in forgotten that counts. A fresh place is not given. One of
-	// an open message is given after the others, and only while no place is held
-	// or fresh. A place given keeps in forgotten the ids that count, the one it
-	// had with them.
+	// a message whose request may still be out (still_out: open, uncertain, or
+	// cancelled at the provider) is given after the others, and only while no
+	// place is held or fresh. A place given keeps in forgotten the ids that
+	// count, the one it had with them.
 	take.Queue(`
 		WITH seen AS MATERIALIZED (
 			SELECT channel, next_at, blocked_at, blocked_until, clock_timestamp() AS at,
@@ -83,8 +84,8 @@ func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, 
 				AND used.waiting < $5 AND seen.next_at <= seen.at + $2::interval
 				AND (seen.blocked_until > seen.steady) IS NOT TRUE
 				AND (used.waiting = 0 AND used.fresh = 0
-					OR (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS DISTINCT FROM 'sending')
-			ORDER BY (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS NOT DISTINCT FROM 'sending',
+					OR still_out(p.message_id, seen.steady) IS NOT TRUE)
+			ORDER BY still_out(p.message_id, seen.steady) IS TRUE,
 				p.place
 			LIMIT 1
 		), held AS (

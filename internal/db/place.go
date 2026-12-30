@@ -5,7 +5,7 @@ package db
 // by time alone: the caller of Late has heard from the provider again. Then the
 // request counts as late until it is known to have arrived (Arrived), and else
 // for lateFor and as long as request_counts says, also once the place is given
-// again.
+// again. A place whose message still_out names is given last.
 
 import (
 	"context"
