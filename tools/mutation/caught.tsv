@@ -65,6 +65,7 @@ a clock set back keeps the places	TestPlacesWhenTheClockOfTheDatabaseJumps
 a clock set back prolongs the wait	TestAWaitWhenTheClockOfTheDatabaseJumps
 a clock set back stops the channel	TestASlotIsGivenAtMost25MillisecondsAhead
 a clock that was read has started	TestTimeMovesReturnsWhenItsContextEnds
+a close tone changes nothing	TestACloseToneSaysSenAndAnyOtherSiz
 a code that is not in the brief	TestACodeThatIsNotInTheBriefIsRefused
 a completed campaign is stopped	TestACompletedCampaignIsNotStopped
 a condition may be a parent	TestAListThatIsNoTreeIsRejected
@@ -98,6 +99,7 @@ a failed text takes the name of the model	TestAResultNamesTheModelThatMadeIt
 a failure wipes the text	TestFailedProductionChannelsApproval
 a final state can be left	TestAMessageMovesOnlyAlongTheArrows
 a finished production stays in memory	TestAnEarlierProductionLeavesTheNextOneAlone
+a formal tone says sen	TestACloseToneSaysSenAndAnyOtherSiz
 a format character	TestControlAndFormatCharactersAreRefused
 a freed lost place is not late	TestTheIntervalIsLongerWhilePlacesAreLate
 a fresh lease looks too far ahead	TestAMessageTakenWhileATakeIsRunningIsNotTakenAgain
@@ -471,6 +473,8 @@ an SMS of 159 characters at most	TestATextLongerThanTheAppAllowsIsRefused
 an SMS of 161 characters	TestTheDatabaseRefusesASecondOrATooLongMessage
 an SMS without permission	TestGeneratedApprovals
 an amount is warned about for its word	TestAltiThatDoesNotStandRightAfterAnAmountMayBeANumber
+an answer about other people gives the period	TestAnAnswerInAWholeSentenceIsUnderstood
+an answer about those who did gives the period of those who did not	TestAWholeSentenceWithMoreInItIsAskedAgain
 an answer at the limit of tokens counts	TestOnlyToolUseAndEndTurnCount
 an answer can be changed	TestQuestionsAndAnswersAreFinal
 an answer comes back without itself	TestAnswersAreStoredAndStartTheNextAttempt
@@ -638,6 +642,7 @@ every bizden is about a purchase	TestWhatWasBoughtFromUsIsNoPromise
 every campaign shows the same texts	TestTwoCampaignsWrittenAtOnceKeepTheirTexts
 every field has a period	TestNewChecksDatePeriods
 every message looks like a repeat to the database	TestOnlyARepeatOfAnAcceptedMessageIsMarkedReplayed
+every new year is a greeting	TestAGreetingForTheNewYearIsNoCondition
 every next word is another one	TestALongerNumberThatStartsWithAltiOrYuzIsNotWarnedAbout
 everyone may have items	TestEveryone
 excluded cities are the audience	TestNoWrongRuleWithoutAQuestion
@@ -692,6 +697,11 @@ more than three questions	TestTooManyUnknownWordsNameOne
 negatives do not stop the brief	TestWhatMayBeLostStopsTheBrief
 never counts as ever	TestCountJudgesEveryoneByTheirOwnHistory
 never described as ever	TestDescribeTimelessCartConditions
+never ordered beside a lower limit is no contradiction	TestNoOrderBesideAPurchaseGivesNoRule
+never ordered beside a purchase selects nobody	TestNoOrderBesideAPurchaseGivesNoRule
+never ordered beside a sum is no contradiction	TestNoOrderBesideAPurchaseGivesNoRule
+never ordered beside an exact sum is no contradiction	TestNoOrderBesideAPurchaseGivesNoRule
+never ordered beside an upper limit is a contradiction	TestNoOrderWithoutAPurchaseIsStillARule
 never ordered is read as ordered	TestNoWrongRuleWithoutAQuestion
 no database gives empty metrics	TestTheMetricsWithoutTheDatabase
 no delay	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
@@ -742,6 +752,7 @@ orders at the same instant count once	TestCountOrderCountThreshold
 orders named in the unit of carts	TestAValueOutOfRangeNamesTheAcceptedRange
 other answers count as the same	TestOfDifferentAnswersAtOnceOneStartsAnAttempt
 people outside the segment	TestGeneratedApprovals
+people without a cart are reminded of one	TestNoCartIsNamedToPeopleWithoutOne
 people without a permission are counted	TestCountComparesWithTheReachablePeople
 periods are not range checked	TestNewLimitsTheLargestOrder
 permissions swapped	TestGeneratedApprovals
@@ -886,6 +897,8 @@ the same option twice	TestAQuestionOfTheWrongShapeGoesBack
 the same question twice	TestAQuestionOfTheWrongShapeGoesBack
 the same rule is no repeat	TestManyApprovalsAtOnce
 the segment has no limit of tokens	TestEveryRequestHasALimitOfTokens
+the sentence for the occasion makes the SMS too long	TestTheOccasionGivesWayToALongCode
+the sentence for the occasion pushes the link out	TestTheOccasionGivesWayToTheLink
 the shorter wait counts	TestTheLongerOfTwoWaitsCounts
 the state is told while the request is undecided	TestTheStateOfAKeyUndecidedTooLongIsNotTold
 the stop cancels what is being sent	TestTheStopCancelsOnlyWhatIsQueued
