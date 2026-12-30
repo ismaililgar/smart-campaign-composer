@@ -25,10 +25,10 @@ type Slot struct {
 
 // Slot asks for the next time of channel and a place among the requests that
 // wait. A time is given at most SlotAhead before it, and only with a free place:
-// without one the time does not move on. The place remembers the id of message,
-// whose request it is for. After an error no slot is given, though
-// the row may have moved on: that time goes unused, and a place held with it is
-// lost.
+// without one the time does not move on. The place remembers message, whose
+// request it is for, and the earlier ones it had whose requests still count.
+// After an error no slot is given, though the row may have moved on: that time
+// goes unused, and a place held with it is lost.
 func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, error) {
 	// A connection released inside a transaction is closed by the pool, not reused.
 	conn, err := q.pool.Acquire(ctx)
@@ -58,10 +58,12 @@ func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, 
 	// holds the one chosen here. Free, Late and Arrived lock one place and nothing
 	// else: no deadlock.
 	//
-	// A place that is not held is late for lateFor, and after that as long as its
-	// message is open. It can be taken then all the same, after the others. The
-	// state of its message is read by a scalar subquery, which is always a look-up
-	// by the key, never a read of all messages.
+	// A place that is not held counts as late while it is late for less than
+	// lateFor (fresh) or its request counts (request_counts of migration 018), and
+	// so does each id in forgotten that counts. A fresh place is not given. One of
+	// an open message is given after the others, and only while no place is held
+	// or fresh. A place given keeps in forgotten the ids that count, the one it
+	// had with them.
 	take.Queue(`
 		WITH seen AS MATERIALIZED (
 			SELECT channel, next_at, blocked_at, blocked_until, clock_timestamp() AS at,
@@ -70,26 +72,33 @@ func (q *Queue) Slot(ctx context.Context, channel string, message int64) (Slot, 
 		), used AS MATERIALIZED (
 			SELECT count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,
 				count(*) FILTER (WHERE p.held_until = '-infinity' AND (p.late_until > seen.steady
-					OR (SELECT m.state FROM messages m WHERE m.id = p.message_id) = 'sending')) AS late
+					OR request_counts(p.message_id, seen.steady)))
+				+ coalesce(sum((SELECT count(*) FROM unnest(p.forgotten) AS f (id)
+					WHERE request_counts(f.id, seen.steady))) FILTER (WHERE p.forgotten <> '{}'), 0) AS late,
+				count(*) FILTER (WHERE p.late_until > seen.steady) AS fresh
 			FROM send_places p, seen WHERE p.channel = $1
 		), free AS (
 			SELECT p.place FROM send_places p, seen, used
 			WHERE p.channel = $1 AND p.held_until = '-infinity' AND p.late_until <= seen.steady
 				AND used.waiting < $5 AND seen.next_at <= seen.at + $2::interval
 				AND (seen.blocked_until > seen.steady) IS NOT TRUE
+				AND (used.waiting = 0 AND used.fresh = 0
+					OR (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS DISTINCT FROM 'sending')
 			ORDER BY (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS NOT DISTINCT FROM 'sending',
 				p.place
 			LIMIT 1
 		), held AS (
 			UPDATE send_places p SET held_until = seen.steady + $6::interval, token = token + 1,
-				message_id = $8
+				message_id = $8,
+				forgotten = ARRAY(SELECT f.id FROM unnest(p.forgotten || p.message_id) AS f (id)
+					WHERE request_counts(f.id, seen.steady))
 			FROM free, seen WHERE p.channel = $1 AND p.place = free.place
 			RETURNING p.place, p.token
 		)
 		UPDATE send_slots s SET next_at = CASE
 				WHEN seen.next_at > seen.at + $2::interval THEN least(seen.next_at, seen.at + $4::interval)
 				WHEN EXISTS (SELECT FROM held)
-					THEN greatest(seen.next_at, seen.at) + $3::interval / ($7 - (SELECT late FROM used))
+					THEN greatest(seen.next_at, seen.at) + $3::interval / greatest($7 - (SELECT late FROM used), 1)
 				ELSE seen.next_at
 			END
 		FROM seen WHERE s.channel = seen.channel

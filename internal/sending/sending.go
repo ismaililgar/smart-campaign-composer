@@ -8,7 +8,8 @@
 // A slot holds one of the places all workers share. It is given back with the
 // answer. The place of a request without one is freed beside the loops, once the
 // provider answers again, and counts as late until the provider says that the
-// request arrived, or for a while.
+// request arrived, or for a while, and as long as its message is open or the
+// last lease of it lasts.
 package sending
 
 import (

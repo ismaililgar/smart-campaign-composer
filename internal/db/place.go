@@ -2,9 +2,10 @@ package db
 
 // The places of the requests that wait. Slot holds one. A request that got no
 // answer may still be in the network and arrive later, so its place is not freed
-// by time alone: the caller of Late has heard from the provider again. Then it
-// counts as late until that request is known to have arrived (Arrived), and at
-// most lateFor if its message is decided.
+// by time alone: the caller of Late has heard from the provider again. Then the
+// request counts as late until it is known to have arrived (Arrived), and else
+// for lateFor and as long as request_counts says, also once the place is given
+// again.
 
 import (
 	"context"
@@ -23,8 +24,8 @@ const (
 	// lostAhead is the furthest the end of a hold can be from the steady clock.
 	// Further ahead comes from a clock that was set back.
 	lostAhead = lostAfter + 500*time.Millisecond
-	// lateFor is how long after a lost place was freed it counts as late and is
-	// not given again. While its message is open it counts beyond that.
+	// lateFor is how long a place made late counts at least and is not given
+	// again.
 	lateFor = 60 * time.Second
 )
 
@@ -59,7 +60,7 @@ func (q *Queue) Lost(ctx context.Context, channel string) ([]Slot, error) {
 }
 
 // Late frees the lost place of s and counts it as late: what was sent from it
-// may still arrive, so the slots are further apart for a while. It does nothing
+// may still arrive, so the slots are further apart. It does nothing
 // if the place was given back or another holds it by now.
 func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 	_, err := q.pool.Exec(ctx, `UPDATE send_places
