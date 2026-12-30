@@ -96,7 +96,7 @@ const (
 
 // post sends m once and returns what came of it. The reasons are of our own
 // words: an answer may quote what it was sent.
-func (s *Sender) post(m db.Leased) (db.Result, trace) {
+func (s *Sender) post(m db.Leased) (result db.Result, left trace) {
 	// The key is in the body only: with a header Idempotency-Key, Go repeats a
 	// dropped request by itself.
 	body, err := json.Marshal(struct {
@@ -124,6 +124,9 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 		return unknown(m, reason), left
 	}
 	defer drain(response)
+	// Whatever else the answer says.
+	arrived := response.Header.Get("Idempotent-Replayed") == "true"
+	defer func() { result.Arrived = arrived }()
 
 	status := fmt.Sprintf("HTTP %d", response.StatusCode)
 	switch response.StatusCode {
@@ -151,7 +154,7 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 	if response.StatusCode >= 400 && response.StatusCode < 500 {
 		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	}
-	result := unknown(m, status)
+	result = unknown(m, status)
 	if response.StatusCode >= 500 {
 		result.Outcome = "unavailable" // answered: it is not on its way any more
 	}

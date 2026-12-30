@@ -51,9 +51,9 @@ func (s *Sender) cancel(m db.Leased) (db.Result, trace) {
 	if response.StatusCode == http.StatusOK && err == nil && json.Unmarshal(read, &answer) == nil {
 		switch answer.State {
 		case "accepted":
-			return db.Result{State: "sent", Outcome: "found"}, over
+			return db.Result{State: "sent", Outcome: "found", Arrived: true}, over
 		case "refused":
-			return db.Result{State: "failed", Outcome: "found", Reason: "refused by the provider"}, over
+			return db.Result{State: "failed", Outcome: "found", Reason: "refused by the provider", Arrived: true}, over
 		case "cancelled":
 			return db.Result{Outcome: "no_record", Reason: "cancelled at the provider"}, over
 		}

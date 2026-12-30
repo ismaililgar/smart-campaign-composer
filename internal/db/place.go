@@ -2,7 +2,9 @@ package db
 
 // The places of the requests that wait. Slot holds one. A request that got no
 // answer may still be in the network and arrive later, so its place is not freed
-// by time alone: the caller of Late has heard from the provider again.
+// by time alone: the caller of Late has heard from the provider again. Then it
+// counts as late until that request is known to have arrived (Arrived), and at
+// most lateFor if its message is decided.
 
 import (
 	"context"
@@ -21,13 +23,14 @@ const (
 	// lostAhead is the furthest the end of a hold can be from the steady clock.
 	// Further ahead comes from a clock that was set back.
 	lostAhead = lostAfter + 500*time.Millisecond
-	// lateFor is how long after a lost place was freed its request may arrive.
+	// lateFor is how long after a lost place was freed it counts as late and is
+	// not given again. While its message is open it counts beyond that.
 	lateFor = 60 * time.Second
 )
 
 // Free gives the place of s back. It does nothing if another holds it by now.
 func (q *Queue) Free(ctx context.Context, channel string, s Slot) error {
-	_, err := q.pool.Exec(ctx, `UPDATE send_places SET held_until = '-infinity'
+	_, err := q.pool.Exec(ctx, `UPDATE send_places SET held_until = '-infinity', message_id = NULL
 		WHERE channel = $1 AND place = $2 AND token = $3`, channel, s.Place, s.Token)
 	if err != nil {
 		return fmt.Errorf("free %s place %d: %w", channel, s.Place, err)
@@ -69,7 +72,38 @@ func (q *Queue) Late(ctx context.Context, channel string, s Slot) error {
 	return nil
 }
 
-// Arrived is a stub.
+// Arrived is told that the provider has an earlier request of message: the one
+// that got its answer from the place of own is not meant. Of the earlier
+// requests whose fate is not known one has arrived, so one place of the message
+// is freed, the one that would stop counting first. It is freed only if each of
+// those requests has a place: else the one that arrived may be one without, and
+// all that have one may still be on their way.
 func (q *Queue) Arrived(ctx context.Context, channel string, message int64, own Slot) error {
+	// The places of the message that are not held are late: Free forgets the
+	// message. The current attempt is the last, and its request is own.
+	_, err := q.pool.Exec(ctx, `
+		WITH earlier AS NOT MATERIALIZED (
+			SELECT place, held_until, late_until FROM send_places
+			WHERE channel = $1 AND message_id = $2 AND (place, token) <> ($3, $4)
+				AND (held_until > '-infinity' OR late_until > '-infinity')
+		), one AS (
+			-- The same rows, locked: only the one chosen.
+			SELECT place FROM send_places
+			WHERE channel = $1 AND message_id = $2 AND (place, token) <> ($3, $4)
+				AND (held_until > '-infinity' OR late_until > '-infinity')
+				AND (SELECT count(*) FROM earlier) >= (
+					SELECT count(*) FROM attempts a JOIN messages m ON m.id = a.message_id
+					WHERE a.message_id = $2 AND a.number < m.attempt
+						AND (a.outcome IS NULL OR a.outcome IN ('unknown', 'unavailable', 'no_answer')))
+			-- A held place is not late yet: it would count the longest.
+			ORDER BY held_until > '-infinity', greatest(held_until, late_until)
+			LIMIT 1 FOR UPDATE
+		)
+		UPDATE send_places p SET held_until = '-infinity', late_until = '-infinity', message_id = NULL
+		FROM one WHERE p.channel = $1 AND p.place = one.place`,
+		channel, message, own.Place, own.Token)
+	if err != nil {
+		return fmt.Errorf("arrived %s message %d: %w", channel, message, err)
+	}
 	return nil
 }

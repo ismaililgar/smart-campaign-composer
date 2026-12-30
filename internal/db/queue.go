@@ -55,6 +55,7 @@ type Result struct {
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
 	Wait            time.Duration // not final: until the next try; 0: due at once
+	Arrived         bool          // the provider has an earlier request of the message; not written
 }
 
 // Queue hands out the messages.
