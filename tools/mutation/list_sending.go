@@ -14,7 +14,7 @@ const (
 	stopFile    = "internal/db/stop.go"
 	retrySQL    = "internal/db/migrations/009_retry.sql"
 	waitsSQL    = "internal/db/migrations/016_steady_waits.sql"
-	countsSQL   = "internal/db/migrations/018_place_forgotten.sql"
+	countsSQL   = "internal/db/migrations/019_cancelled_requests.sql"
 )
 
 // listedSending are the faults of the queue, the slots and the sender.
@@ -47,7 +47,8 @@ var listedSending = []mutant{
 	{"the key changes with the attempt", queueFile, "c.send_key || ':' || t.person_id || ':' || t.channel", "c.send_key || ':' || t.person_id || ':' || t.channel || t.attempt"},
 
 	// Slots.
-	{"slots of 10.5 ms", queueFile, "slotShare  = 100 - places - 1", "slotShare  = 98"},
+	{"slots of 10.5 ms", queueFile, "slotShare  = 100 - places - 5", "slotShare  = 98"},
+	{"the bound has no margin", queueFile, "slotShare  = 100 - places - 5", "slotShare  = 100 - places - 1"},
 	{"slots far ahead", queueFile, "SlotAhead = 25 * time.Millisecond", "SlotAhead = 500 * time.Millisecond"},
 	{"slots without a lock", slotFile, "WHERE channel = $1 FOR UPDATE\"", "WHERE channel = $1\""},
 	{"slots of the past are handed out", slotFile, "THEN greatest(seen.next_at, seen.at) + $3::interval", "THEN seen.next_at + $3::interval"},
@@ -95,10 +96,13 @@ var listedSending = []mutant{
 	{"a cut connection frees its place", sendingFile, "s.cut.add(m.Channel, slot)", "s.giveBack(ends.finish, m.Channel, slot)"},
 	{"cut requests are never late", sendingFile, "lost[c.channel] = append(lost[c.channel], c.slot)", "s.giveBack(ctx, c.channel, c.slot)"},
 	{"a late place counts for 60 s though its message is open", slotFile, "\n\t\t\t\t\tOR request_counts(p.message_id, seen.steady)))", "))"},
-	{"a place of an open message is taken before others", slotFile, "ORDER BY (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS NOT DISTINCT FROM 'sending',\n\t\t\t\tp.place", "ORDER BY p.place"},
+	{"a place of an open message is taken before others", slotFile, "ORDER BY still_out(p.message_id, seen.steady) IS TRUE,\n\t\t\t\tp.place", "ORDER BY p.place"},
 	{"a place does not know its message", slotFile, "message_id = $8,\n", "message_id = nullif($8::bigint, $8),\n"},
-	{"a decided message's request stops counting at once", countsSQL, "(m.state = 'sending' OR m.next_at > at)", "m.state = 'sending'"},
-	{"an open message's request stops counting with its lease", countsSQL, "(m.state = 'sending' OR m.next_at > at)", "m.next_at > at"},
+	{"a decided message's request stops counting at once", countsSQL, "still_out(message, at)\n        OR EXISTS (SELECT FROM messages m WHERE m.id = message AND m.next_at > at)", "still_out(message, at)"},
+	{"an open message's request stops counting with its lease", countsSQL, "SELECT still_out(message, at)\n", "SELECT still_out(message, at) AND EXISTS (SELECT FROM messages m WHERE m.id = message AND m.state <> 'sending')\n"},
+	{"a request of a cancelled message stops counting with its lease", countsSQL, "still_out(message, at)\n        OR EXISTS (SELECT FROM messages m WHERE m.id = message AND m.next_at > at)", "EXISTS (SELECT FROM messages m WHERE m.id = message AND (m.state = 'sending' OR m.next_at > at))"},
+	{"a request of a message uncertain for good stops counting with its lease", countsSQL, "m.state = 'uncertain'", "false"},
+	{"the place of a cancelled message is given like any other", slotFile, "OR still_out(p.message_id, seen.steady) IS NOT TRUE)\n\t\t\tORDER BY still_out(p.message_id, seen.steady) IS TRUE,", "OR (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS DISTINCT FROM 'sending')\n\t\t\tORDER BY (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS NOT DISTINCT FROM 'sending',"},
 	{"what a place kept is forgotten", slotFile, "forgotten = ARRAY(SELECT f.id FROM unnest(p.forgotten || p.message_id) AS f (id)\n\t\t\t\t\tWHERE request_counts(f.id, seen.steady))", "forgotten = '{}'"},
 	{"a place forgets all but the last request", slotFile, "unnest(p.forgotten || p.message_id)", "unnest(ARRAY[p.message_id])"},
 	{"forgotten requests are not counted", slotFile, "FILTER (WHERE p.forgotten <> '{}'), 0)", "FILTER (WHERE false), 0)"},
