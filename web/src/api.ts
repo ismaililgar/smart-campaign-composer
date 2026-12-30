@@ -126,6 +126,8 @@ export interface Progress {
   // Left out while there is no stop.
   cancelled?: number
   stopped?: boolean
+  // Of uncertain, those still being tried. Left out while there is none.
+  uncertain_open?: number
 }
 
 export interface ChannelProgress {

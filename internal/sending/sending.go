@@ -2,12 +2,14 @@
 //
 // For each message, in the loop of its channel: a free place among the requests,
 // a slot, the wait for it, the check of lease, permission and earlier attempts,
-// the request, the result. The request is the message, or the question whether
-// it arrived. No transaction is open while the provider answers.
+// the request, the result. The request is the message, or the cancel of its
+// key. No transaction is open while the provider answers.
 //
 // A slot holds one of the places all workers share. It is given back with the
 // answer. The place of a request without one is freed beside the loops, once the
-// provider answers again.
+// provider answers again, and counts as late until the provider says that the
+// request arrived, or for a while, and as long as its message is open or the
+// last lease of it lasts.
 package sending
 
 import (
@@ -32,7 +34,6 @@ const (
 	lostLook   = 500 * time.Millisecond  // until the next look for lost places
 	probeLimit = 2 * time.Second         // of the question whether the provider answers
 	settle     = 1100 * time.Millisecond // after its answer: what was on the way has arrived
-	fewCut     = 4                       // connections of a channel cut between two looks; 1% of the requests is 1 or 2
 
 	firstWait   = 2 * time.Second   // after the first send that failed for the moment
 	longestBase = 200 * time.Second // of the growing wait, before the random part
@@ -52,18 +53,16 @@ type Options struct {
 
 // Sender sends the messages of a queue.
 type Sender struct {
-	queue    *db.Queue
-	url      string // of the messages
-	readyURL string
-	client   *http.Client // of the messages
-	asking   *http.Client // of the questions
-	cut      cutPlaces
+	queue      *db.Queue
+	url        string // of the messages
+	readyURL   string
+	client     *http.Client // of the messages
+	cancelling *http.Client // of the cancels
+	cut        cutPlaces
 }
 
 // cutPlaces are the places of requests whose connection ended without an answer.
-// They are freed like lost ones, but need not be lost first. They count as late
-// only if the provider was away meanwhile or more than fewCut are cut at once: one
-// that is ready and drops some would slow its channel down for good.
+// They are freed like lost ones, but need not be lost first.
 type cutPlaces struct {
 	mu   sync.Mutex
 	held []cutPlace
@@ -72,7 +71,6 @@ type cutPlaces struct {
 type cutPlace struct {
 	channel string
 	slot    db.Slot
-	away    bool // a question to the provider failed since
 }
 
 func (c *cutPlaces) add(channel string, slot db.Slot) {
@@ -88,15 +86,6 @@ func (c *cutPlaces) all() []cutPlace {
 	return slices.Clone(c.held)
 }
 
-// providerAway marks all that were added so far.
-func (c *cutPlaces) providerAway() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i := range c.held {
-		c.held[i].away = true
-	}
-}
-
 // drop forgets the first n.
 func (c *cutPlaces) drop(n int) {
 	c.mu.Lock()
@@ -110,7 +99,7 @@ func New(q *db.Queue, providerURL string, o Options) *Sender {
 		o.Timeout = db.RequestTime
 	}
 	base := strings.TrimRight(providerURL, "/")
-	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), asking: newAskingClient(o.Timeout)}
+	return &Sender{queue: q, url: base + "/messages", readyURL: base + "/readyz", client: newClient(o.Timeout), cancelling: newCancellingClient(o.Timeout)}
 }
 
 // Run sends until ctx ends. Then it takes nothing new, finishes what it holds
@@ -122,12 +111,21 @@ func (s *Sender) Run(ctx context.Context) {
 	finish, cancelFinish := delayed(ctx, finishGrace)
 	defer cancelFinish()
 	ends := ends{begin, finish}
+	// The waits are measured by the steady clock, also those of what is finished
+	// after ctx has ended.
+	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
+	var clock sync.WaitGroup
+	clock.Go(func() { s.queue.KeepTime(keeping) })
+	// Nothing is taken, asked for or freed before the clock has started.
+	s.queue.TimeMoves(ctx)
 	var work sync.WaitGroup
 	for _, channel := range channels {
 		work.Go(func() { s.runChannel(ctx, ends, channel) })
 	}
 	work.Go(func() { s.freeLost(ctx) })
 	work.Wait()
+	stopKeeping()
+	clock.Wait()
 }
 
 var channels = []string{"sms", "email"}
@@ -191,11 +189,22 @@ func (s *Sender) runChannel(ctx context.Context, ends ends, channel string) {
 // without one. free gives the place of m back.
 func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *sync.WaitGroup, free func()) {
 	for time.Now().Before(until) && ends.begin.Err() == nil {
-		slot, ok := s.waitForSlot(ends.begin, m.Channel)
+		slot, ok := s.waitForSlot(ends.begin, m.Channel, m.ID)
 		if slot.Blocked {
-			// Back unsent: a lease that ran out without a result would look as if
-			// the message may have arrived.
-			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "the channel waits"}, time.Time{}, until)
+			// What can end without a request ends now, such as a message of a
+			// stopped campaign that cannot have arrived. The rest goes back
+			// unsent: a lease that ran out without a result would look as if the
+			// message may have arrived.
+			result := db.Result{Outcome: "not_sent", Reason: "the channel waits"}
+			call, cancel := dbCall(ends.begin)
+			decision, err := s.queue.Check(call, m)
+			cancel()
+			if err != nil {
+				log.Print(err)
+			} else if decision.Verdict == db.Close {
+				result = decision.Final
+			}
+			s.finish(ends.finish, m, result, time.Time{}, until)
 			break
 		}
 		if !ok {
@@ -229,7 +238,7 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 				sentAt := time.Now()
 				request, after := s.post, afterSend
 				if verdict == db.Ask {
-					request, after = s.ask, afterQuestion
+					request, after = s.cancel, afterCancel
 				}
 				result, left := request(m)
 				switch left {
@@ -252,6 +261,10 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 						return
 					}
 				}
+				if result.Arrived {
+					// Before the result: a decided message is not asked about again.
+					s.arrived(ends.finish, m, slot)
+				}
 				result = after(result, decision, time.Since(checked))
 				s.finish(ends.finish, m, result, sentAt, until)
 			})
@@ -262,11 +275,6 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 			return
 		case db.NotPermitted:
 			s.finish(ends.finish, m, db.Result{State: "skipped", Outcome: "no_permission", Reason: "no permission"},
-				time.Time{}, until)
-		case db.AskLater:
-			// Nothing is sent, so this attempt does not count as one that may have
-			// arrived.
-			s.finish(ends.finish, m, db.Result{Outcome: "not_sent", Reason: "asked about later", Wait: decision.Wait},
 				time.Time{}, until)
 		case db.Close:
 			s.finish(ends.finish, m, decision.Final, time.Time{}, until)
@@ -279,9 +287,9 @@ func (s *Sender) handOver(ends ends, m db.Leased, until time.Time, requests *syn
 
 // waitForSlot asks for a slot of channel and waits: until the slot if one was
 // given, else until it is worth asking again.
-func (s *Sender) waitForSlot(begin context.Context, channel string) (db.Slot, bool) {
+func (s *Sender) waitForSlot(begin context.Context, channel string, message int64) (db.Slot, bool) {
 	call, cancel := dbCall(begin)
-	slot, err := s.queue.Slot(call, channel)
+	slot, err := s.queue.Slot(call, channel, message)
 	cancel()
 	switch {
 	case err != nil:
@@ -307,8 +315,19 @@ func (s *Sender) giveBack(end context.Context, channel string, slot db.Slot) {
 	}
 }
 
+// arrived frees the place of an earlier request of m, which the provider has.
+// If the database fails, that place stays late.
+func (s *Sender) arrived(end context.Context, m db.Leased, own db.Slot) {
+	call, cancel := dbCall(end)
+	defer cancel()
+	if err := s.queue.Arrived(call, m.Channel, m.ID, m.Attempt, own); err != nil {
+		log.Print(err)
+	}
+}
+
 // freeLost frees, until ctx ends, the places whose request got no answer in time,
-// of this worker or another, and those of this worker whose connection was cut. It does so only once the provider has answered a
+// of this worker or another, and those of this worker whose connection was cut,
+// and counts them as late. It does so only once the provider has answered a
 // question asked after they were lost, and settle has passed since: what waited
 // in the network with those requests has arrived by then.
 func (s *Sender) freeLost(ctx context.Context) {
@@ -331,22 +350,13 @@ func (s *Sender) freeLost(ctx context.Context) {
 			continue
 		}
 		if !s.providerAnswers(ctx, probe) {
-			s.cut.providerAway()
 			continue
 		}
 		if !sleep(ctx, settle) {
 			continue
 		}
-		cuts := map[string]int{}
 		for _, c := range ended {
-			cuts[c.channel]++
-		}
-		for _, c := range ended {
-			if c.away || cuts[c.channel] > fewCut {
-				lost[c.channel] = append(lost[c.channel], c.slot)
-			} else {
-				s.giveBack(ctx, c.channel, c.slot)
-			}
+			lost[c.channel] = append(lost[c.channel], c.slot)
 		}
 		s.cut.drop(len(ended))
 		for channel, places := range lost {

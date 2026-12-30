@@ -10,8 +10,8 @@ import (
 )
 
 // Row 19a: its wait was meant for the next send, and there is none. So it is
-// due at once, also if the stop could not see it yet. The wait before a
-// question stays, and so does that of another campaign.
+// due at once, also if the stop could not see it yet. The wait after an
+// unanswered cancel stays, and so does that of another campaign.
 func TestAFailedSendOfAStoppedCampaignIsDueAtOnce(t *testing.T) {
 	t.Parallel()
 	const wait = 4 * time.Minute
@@ -30,8 +30,6 @@ func TestAFailedSendOfAStoppedCampaignIsDueAtOnce(t *testing.T) {
 		"no answer during the stop":    {result: unknown, during: true, due: true},
 		"503, not stopped":             {result: unavailable, running: true},
 		"a question without an answer": {[]past{{"unknown", 5 * time.Minute}}, db.Result{Outcome: "no_answer", Wait: wait}, false, false, false},
-		"no record, not certain yet":   {[]past{{"unknown", 30 * time.Second}}, db.Result{Outcome: "no_record", Wait: wait}, false, false, false},
-		"to be asked about later":      {[]past{{"unknown", time.Second}}, db.Result{Outcome: "not_sent", Wait: wait}, false, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

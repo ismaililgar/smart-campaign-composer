@@ -6,15 +6,14 @@ package db
 import (
 	"context"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// LongestWait is the longest wait a channel can be told: what a number too
-// large to hold becomes.
-const LongestWait = time.Duration(math.MaxInt64) / time.Microsecond * time.Microsecond
+// LongestWait is the longest wait a channel is told at once. Then it is tried
+// again, and may be told to wait again.
+const LongestWait = time.Hour
 
 // Block makes channel wait: no slot of it is given for that long. A wait that
 // ends later stays. One that began ahead of the clock, which was set back since,
@@ -34,7 +33,7 @@ func block(ctx context.Context, on interface {
 	batch := &pgx.Batch{}
 	batch.Queue("SELECT FROM send_slots WHERE channel = $1 FOR UPDATE", channel)
 	batch.Queue(`
-		WITH seen AS MATERIALIZED (SELECT clock_timestamp() AS at)
+		WITH seen AS MATERIALIZED (SELECT steady_now() AS at)
 		UPDATE send_slots s SET blocked_at = seen.at,
 			blocked_until = greatest(seen.at + $2::interval, CASE
 				WHEN s.blocked_at > seen.at THEN seen.at + (s.blocked_until - s.blocked_at)

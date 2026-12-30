@@ -6,6 +6,7 @@ package db_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,7 +51,6 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 		earlier   []past
 		withdrawn bool
 		verdict   db.Verdict
-		uncertain bool // "no record" does not count yet
 	}{
 		"none":                     {verdict: db.Close},
 		"none, no permission":      {withdrawn: true, verdict: db.Close},
@@ -68,8 +68,8 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 		"asked, found":             {earlier: []past{ago("unknown", later), ago("found", time.Minute)}, verdict: db.Ask},
 		"no answer, hour over":     {earlier: []past{ago("unknown", 61*time.Minute)}, verdict: db.Ask},
 		"no answer, no permission": {earlier: []past{ago("unknown", later)}, withdrawn: true, verdict: db.Ask},
-		"503 a second ago":         {earlier: []past{ago("unavailable", time.Second)}, verdict: db.AskLater},
-		"no answer 30 s ago":       {earlier: []past{ago("unknown", 30*time.Second)}, verdict: db.Ask, uncertain: true},
+		"503 a second ago":         {earlier: []past{ago("unavailable", time.Second)}, verdict: db.Ask},
+		"no answer 30 s ago":       {earlier: []past{ago("unknown", 30*time.Second)}, verdict: db.Ask},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -80,8 +80,15 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 			before := record(t, f.pool, m.ID)
 			p := stopped(t, f.store, int64(queryInt(t, f.pool, "SELECT id FROM campaigns")))
 			// The email was queued, the SMS is held: only the first is the stop's.
-			if p.Cancelled != 1 || p.Sending != 1 || p.Queued != 0 || !p.Stopped || p.Completed {
-				t.Errorf("stop says %+v, want 1 cancelled, 1 sending, stopped", p)
+			// With an earlier request that may have arrived it is uncertain.
+			uncertain := 0
+			if slices.ContainsFunc(c.earlier, func(a past) bool {
+				return a.outcome == "" || a.outcome == "unknown" || a.outcome == "unavailable"
+			}) {
+				uncertain = 1
+			}
+			if p.Cancelled != 1 || p.Sending != 1-uncertain || p.Uncertain != uncertain || p.Queued != 0 || !p.Stopped || p.Completed {
+				t.Errorf("stop says %+v, want 1 cancelled, %d sending, %d uncertain, stopped", p, 1-uncertain, uncertain)
 			}
 			if after := record(t, f.pool, m.ID); after != before {
 				t.Errorf("the stop changed the held message:\n%s\n%s", before, after)
@@ -89,15 +96,6 @@ func TestWhatTheCheckFindsAfterAStop(t *testing.T) {
 			d := decide(t, q, m)
 			if d.Verdict != c.verdict {
 				t.Fatalf("%q, want %q", d.Verdict, c.verdict)
-			}
-			if c.verdict == db.AskLater {
-				return
-			}
-			if c.uncertain {
-				if d.Final.State != "" {
-					t.Errorf("no record closes it as %q already", d.Final.State)
-				}
-				return
 			}
 			if d.Final.State != "cancelled" {
 				t.Fatalf("closed as %q, want cancelled", d.Final.State)

@@ -72,6 +72,7 @@ func New(pool *pgxpool.Pool, options Options) http.Handler {
 	mux.HandleFunc("GET /readyz", p.ready)
 	mux.HandleFunc("POST /messages", p.send)
 	mux.HandleFunc("GET /messages/{key}", p.state)
+	mux.HandleFunc("POST /messages/{key}/cancel", p.stop)
 	return mux
 }
 
@@ -94,6 +95,9 @@ func working(r *http.Request) (context.Context, context.CancelFunc) {
 
 // refusal is the reason of every permanent refusal.
 const refusal = "address_rejected"
+
+// cancelled is the state of a key that is never delivered.
+const cancelled = "cancelled"
 
 // answer is what is known about a key.
 type answer struct {
@@ -132,8 +136,9 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "try again")
 		return
 	}
-	// The message is stored. Nothing is held while the answer waits.
-	if outcome == Delayed {
+	// The message is stored, or its key is cancelled, which is told at once.
+	// Nothing is held while the answer waits.
+	if outcome == Delayed && j.record.State != cancelled {
 		select {
 		case <-time.After(p.options.Delay):
 		case <-r.Context().Done():
@@ -141,6 +146,8 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch a := j.record; {
+	case a.State == cancelled: // whatever the content, and never dropped
+		writeJSON(w, http.StatusGone, answer{State: a.State})
 	case !j.same:
 		writeError(w, http.StatusConflict, "the key belongs to another content")
 	case a.State == "refused":
@@ -148,6 +155,9 @@ func (p *provider) send(w http.ResponseWriter, r *http.Request) {
 	case outcome == Dropped:
 		panic(http.ErrAbortHandler) // closes the connection without an answer
 	default:
+		if j.known {
+			w.Header().Set("Idempotent-Replayed", "true")
+		}
 		writeJSON(w, http.StatusOK, a)
 	}
 }
@@ -236,6 +246,61 @@ func (p *provider) state(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// stop cancels a key: a message with it that was not delivered before never is.
+// The answer says what became of the key.
+//
+// It does not wait for the requests of the key that are queued in this process:
+// whoever takes the key first in the database decides, and the other follows.
+func (p *provider) stop(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := working(r)
+	defer cancel()
+	key := r.PathValue("key")
+	if !usableKey(key) {
+		if err := p.recordInvalid(ctx, Message{}); err != nil {
+			unavailable(w, err)
+			return
+		}
+		writeError(w, http.StatusBadRequest, "key is unusable")
+		return
+	}
+	a, err := p.cancelKey(ctx, key)
+	if err != nil {
+		unavailable(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a)
+}
+
+// cancelKey records key as cancelled if it has no record, and records the
+// request. It returns the record of the key, only once it is committed. The
+// update changes nothing: it makes the statement return the row that was there.
+// The limit is not touched, so the channel is not locked.
+func (p *provider) cancelKey(ctx context.Context, key string) (a answer, err error) {
+	batch := &pgx.Batch{}
+	batch.Queue("BEGIN")
+	holdKey(ctx, batch, key)
+	batch.Queue(`
+		WITH stored AS (
+			INSERT INTO messages (key, channel, address, subject, body, state)
+			VALUES ($1, '', '', '', '', 'cancelled')
+			ON CONFLICT (key) DO UPDATE SET key = messages.key
+			RETURNING state, id, at, reason, channel
+		), recorded AS (
+			INSERT INTO requests (at, channel, key, passed, outcome)
+			SELECT clock_timestamp(), nullif(channel, ''), $1, false,
+				CASE state WHEN 'cancelled' THEN 'cancelled' ELSE 'found' END
+			FROM stored
+		)
+		SELECT state, id, at, reason FROM stored`, key).QueryRow(func(row pgx.Row) error {
+		return row.Scan(&a.State, &a.ID, &a.At, &a.Reason)
+	})
+	batch.Queue("COMMIT")
+	// Close reads the results and reports the commit. A connection that is left
+	// in a transaction is closed, not used again.
+	err = p.pool.SendBatch(ctx, batch).Close()
+	return a, err
+}
+
 // look reads and records what is known about a key, after any request for it
 // that is still undecided in the database, of this process or another. It is one
 // transaction.
@@ -247,7 +312,7 @@ func (p *provider) look(ctx context.Context, key string) (a answer, found bool, 
 			SELECT state, id, at, reason, channel FROM messages WHERE key = $1
 		), recorded AS (
 			INSERT INTO requests (at, channel, key, passed, outcome)
-			SELECT clock_timestamp(), (SELECT channel FROM found), $1, false,
+			SELECT clock_timestamp(), (SELECT nullif(channel, '') FROM found), $1, false,
 				CASE WHEN EXISTS (SELECT FROM found) THEN 'found' ELSE 'not_found' END
 		)
 		SELECT state, id, at, reason FROM found`, key).QueryRow(func(row pgx.Row) error {

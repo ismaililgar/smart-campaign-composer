@@ -112,6 +112,7 @@ type system struct {
 	binaries  string
 	pool      *pgxpool.Pool // the owner of the database of the campaigns
 	records   *pgxpool.Pool // the database of the provider
+	times     *pgxpool.Pool // pool, with the clock of the api and the workers
 	api       string
 	databases url.URL
 	proxy     *proxy
@@ -122,9 +123,11 @@ type system struct {
 	withdrawn []withdrawal
 	stopped   time.Time // when the stop was answered
 	cancelled map[string]bool
-	killedAt  time.Time // by the database
+	killedAt  time.Time // by the clock of the waits
+	killed    time.Time // by the clock that does not jump
 	died      time.Time
 	orphans   int // messages the killed worker held
+	jumps     int // of the clock
 	finished  chan struct{}
 	passing   sync.WaitGroup
 }
@@ -180,6 +183,75 @@ func (s *system) database(user, password, name string) string {
 	return address.String()
 }
 
+// onMovedClock is address for a process whose clock the test can jump.
+func onMovedClock(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		panic(err)
+	}
+	q := u.Query()
+	q.Set("search_path", movedPath)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// movedPath puts the functions of the schema moved before those of PostgreSQL.
+const movedPath = "moved,pg_catalog,public"
+
+// jumpable makes a clock of the database that jump moves, for the sessions with
+// movedPath: the api, the workers and s.times. The provider keeps its own.
+func (s *system) jumpable() {
+	s.t.Helper()
+	ctx := context.Background()
+	if _, err := s.pool.Exec(ctx, `CREATE SCHEMA moved;
+		CREATE TABLE moved.ahead (by interval);
+		INSERT INTO moved.ahead VALUES ('0');
+		CREATE FUNCTION moved.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+			AS 'SELECT pg_catalog.clock_timestamp() + (SELECT by FROM moved.ahead)';
+		CREATE FUNCTION moved.now() RETURNS timestamptz LANGUAGE sql STABLE
+			AS 'SELECT pg_catalog.now() + (SELECT by FROM moved.ahead)';
+		GRANT USAGE ON SCHEMA moved TO PUBLIC;
+		GRANT SELECT ON moved.ahead TO PUBLIC`); err != nil {
+		s.t.Fatal(err)
+	}
+	config := s.pool.Config().Copy()
+	config.ConnConfig.RuntimeParams["search_path"] = movedPath
+	var err error
+	if s.times, err = pgxpool.NewWithConfig(ctx, config); err != nil {
+		s.t.Fatal(err)
+	}
+	s.t.Cleanup(s.times.Close)
+}
+
+// jump sets the clock forward or back, on top of earlier jumps.
+func (s *system) jump(by time.Duration) {
+	s.t.Helper()
+	if _, err := s.pool.Exec(context.Background(), "UPDATE moved.ahead SET by = by + $1::interval", by); err != nil {
+		s.t.Fatal(err)
+	}
+	s.jumps++
+	s.t.Logf("the clock of the database jumps by %s", by)
+}
+
+// watch notes what the rules cannot read at the end: when each attempt was
+// leased, by the clock that does not jump, and every late place that is freed
+// before its time.
+func (s *system) watch() {
+	s.t.Helper()
+	if _, err := s.pool.Exec(context.Background(), `
+		CREATE TABLE leased (message_id bigint, number int, at timestamptz);
+		CREATE FUNCTION note_leased() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+		BEGIN INSERT INTO leased VALUES (NEW.message_id, NEW.number, clock_timestamp()); RETURN NULL; END $$;
+		CREATE TRIGGER note_leased AFTER INSERT ON attempts FOR EACH ROW EXECUTE FUNCTION note_leased();
+		CREATE TABLE freed_early (message_id bigint);
+		CREATE FUNCTION note_freed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+		BEGIN INSERT INTO freed_early VALUES (OLD.message_id); RETURN NULL; END $$;
+		CREATE TRIGGER note_freed AFTER UPDATE ON send_places FOR EACH ROW
+			WHEN (OLD.late_until > steady_now() AND NEW.late_until = '-infinity') EXECUTE FUNCTION note_freed()`); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 // start starts the provider, the api and the network between workers and
 // provider, on databases of their own.
 func start(t *testing.T, binaries string, r *rand.Rand) *system {
@@ -194,6 +266,7 @@ func start(t *testing.T, binaries string, r *rand.Rand) *system {
 	}
 	s.databases = *address
 	owner := s.database("", "", s.pool.Config().ConnConfig.Database)
+	s.jumpable() // before the api and the workers connect
 
 	// The provider makes this role and database itself; they are removed here.
 	own := fmt.Sprintf("chaos_provider_%d", rand.Uint64())
@@ -222,18 +295,19 @@ func start(t *testing.T, binaries string, r *rand.Rand) *system {
 	}
 	t.Cleanup(s.records.Close)
 
-	api := s.spawn("api", "DATABASE_URL="+s.database("campaign_app", "password-of-the-process", s.pool.Config().ConnConfig.Database),
+	api := s.spawn("api", "DATABASE_URL="+onMovedClock(s.database("campaign_app", "password-of-the-process", s.pool.Config().ConnConfig.Database)),
 		"MIGRATION_DATABASE_URL="+owner,
 		"WORKER_DATABASE_URL="+s.database("campaign_worker", "password-of-the-worker", s.pool.Config().ConnConfig.Database),
 		"SEED_PEOPLE=true", "STATIC_DIR="+t.TempDir())
 	s.api = s.listening(api)
+	s.watch() // the api has migrated by now
 	s.proxy = newProxy(t, provider, len(s.workers))
 	return s
 }
 
 func (s *system) worker(i int) *process {
 	return s.spawn("worker", "PROVIDER_URL="+s.proxy.servers[i].URL,
-		"DATABASE_URL="+s.database("campaign_worker", "password-of-the-worker", s.pool.Config().ConnConfig.Database))
+		"DATABASE_URL="+onMovedClock(s.database("campaign_worker", "password-of-the-worker", s.pool.Config().ConnConfig.Database)))
 }
 
 // call is one request of the marketer. It may run beside others, so it reports
@@ -351,8 +425,9 @@ func (s *system) total(campaign int64) int {
 	return s.number("SELECT count(*) FROM messages WHERE campaign_id = $1", campaign)
 }
 
+// databaseTime is the time of the waits, which the leases are written in.
 func (s *system) databaseTime() (now time.Time) {
-	if err := s.pool.QueryRow(context.Background(), "SELECT clock_timestamp()").Scan(&now); err != nil {
+	if err := s.times.QueryRow(context.Background(), "SELECT steady_now()").Scan(&now); err != nil {
 		s.t.Fatal(err)
 	}
 	return now
@@ -396,18 +471,20 @@ const orphaned = `SELECT m.id FROM messages m JOIN attempts a ON a.message_id = 
 // try, or the end of the lease of the killed worker. That keeps the rules
 // meaningful because it is done only to a message nobody holds (it waits, or its
 // holder is dead) and of which no request is in the network between the workers
-// and the provider: what "10 s" and "60 s" wait for has happened by then. The
-// hour and the 70 minutes are far from what these moves add up to.
+// and the provider: what the lease waits for has happened by then. A wait is cut
+// short 2 s after its attempt at the earliest, as long as the first real one, so
+// that a late place is still late when the repeat is answered. The hour and the
+// 70 minutes are far from what these moves add up to.
 func (s *system) letTimePass() {
 	ctx := context.Background()
 	move := func(which string, by string, args ...any) int64 {
-		tag, err := s.pool.Exec(ctx, `WITH due AS (
+		tag, err := s.times.Exec(ctx, `WITH due AS (
 				SELECT id, `+by+` AS by FROM messages WHERE id IN (`+which+`) AND NOT id = ANY($2) FOR UPDATE SKIP LOCKED
 			), moved AS (
 				UPDATE attempts a SET leased_at = a.leased_at - due.by, sent_at = a.sent_at - due.by,
 					ended_at = a.ended_at - due.by FROM due WHERE a.message_id = due.id
 			)
-			UPDATE messages m SET next_at = clock_timestamp() FROM due WHERE m.id = due.id`, args...)
+			UPDATE messages m SET next_at = steady_now() FROM due WHERE m.id = due.id`, args...)
 		if err != nil {
 			s.t.Errorf("let time pass: %v", err)
 			return 0
@@ -422,8 +499,10 @@ func (s *system) letTimePass() {
 		case <-time.After(200 * time.Millisecond):
 		}
 		busy := s.proxy.busy()
-		move(`SELECT id FROM messages WHERE state = 'sending' AND waiting AND next_at > clock_timestamp() + $1::interval`,
-			`next_at - clock_timestamp()`, time.Second, busy)
+		move(`SELECT id FROM messages WHERE state = 'sending' AND waiting AND next_at > steady_now() + $1::interval
+				AND EXISTS (SELECT FROM attempts w WHERE w.message_id = messages.id AND w.number = messages.attempt
+					AND coalesce(w.sent_at, w.leased_at) < steady_now() - interval '2 seconds')`,
+			`next_at - steady_now()`, time.Second, busy)
 		s.proxy.mu.Lock()
 		died, killedAt := s.died, s.killedAt
 		s.proxy.mu.Unlock()

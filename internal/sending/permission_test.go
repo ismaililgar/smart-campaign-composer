@@ -100,7 +100,7 @@ func TestWithdrawnAfterAnAttemptThatMayHaveArrivedIsUncertain(t *testing.T) {
 		state  string
 	}{
 		"accepted":  {reply(200, `{"state":"accepted","id":1}`), "sent"},
-		"no record": {noRecordOfIt, "skipped"},
+		"no record": {saysCancelled, "skipped"},
 		"no answer": {reply(503, `{}`), "uncertain"},
 	}
 	for name, status := range map[string]int{ // of the first answer; 0: dropped; -1: the worker crashed
@@ -150,7 +150,7 @@ func TestWithdrawnAfterAnAttemptThatMayHaveArrivedIsUncertain(t *testing.T) {
 		t.Parallel()
 		w := newWorld(t, 1)
 		w.campaign(1, 1, one)
-		d := open(t, asked(noRecordOfIt, first(tooMany("1"), accepted)))
+		d := open(t, asked(saysCancelled, first(tooMany("1"), accepted)))
 		r := w.send(d.url)
 		r.until("a first outcome", w.answered)
 		w.exec("UPDATE people SET sms_permission = false")

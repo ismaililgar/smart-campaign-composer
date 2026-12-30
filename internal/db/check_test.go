@@ -84,8 +84,8 @@ func TestCheckReadsThePermissionOfTheChannelNow(t *testing.T) {
 }
 
 // Row 17: whether an earlier attempt may have arrived. "" is one without an
-// outcome. If one may have, the provider is asked: not before 10 s after the
-// last request left. After a refusal it is asked also with permission.
+// outcome. If one may have, the provider is told to cancel, at once. After a
+// refusal it is also with permission.
 func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -124,14 +124,7 @@ func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
 					t.Fatalf("took %+v", m)
 				}
 			}
-			later := func() {
-				exec(t, f.pool, fmt.Sprintf(`UPDATE attempts SET leased_at = leased_at - interval '2 minutes',
-					sent_at = sent_at - interval '2 minutes', ended_at = ended_at - interval '2 minutes'
-					WHERE message_id = %d AND number < %d`, m.ID, m.Attempt))
-			}
 			if name == "refused" {
-				check(t, q, m, db.AskLater, "with permission, just after the request")
-				later()
 				check(t, q, m, db.Ask, "with permission")
 				exec(t, f.pool, "UPDATE people SET sms_permission = false")
 				check(t, q, m, db.Ask, "without permission")
@@ -139,10 +132,6 @@ func TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived(t *testing.T) {
 			}
 			check(t, q, m, db.MaySend, "with permission")
 			exec(t, f.pool, "UPDATE people SET sms_permission = false")
-			if c.want == db.Ask {
-				check(t, q, m, db.AskLater, "without permission, just after the request")
-				later()
-			}
 			check(t, q, m, c.want, "without permission")
 		})
 	}

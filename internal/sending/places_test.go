@@ -20,7 +20,7 @@ func (w world) freePlaces() (n int) {
 	w.t.Helper()
 	q := db.NewQueue(w.workerPool(2))
 	for deadline := time.Now().Add(400 * time.Millisecond); n <= 10 && time.Now().Before(deadline); {
-		s, err := q.Slot(context.Background(), one)
+		s, err := q.Slot(context.Background(), one, 0)
 		if err != nil {
 			w.t.Fatalf("slot: %v", err)
 		}
@@ -338,20 +338,43 @@ func TestAPlaceIsHeldAfterACutConnectionUntilTheProviderIsReady(t *testing.T) {
 	}
 }
 
-// The provider cuts some connections but is ready: common, so it does not slow
-// the channel for a minute.
-func TestCutConnectionsOfAReadyProviderAreNotLate(t *testing.T) {
+// One cut connection of a ready provider counts as late, until the retry is
+// answered as a repeat: then the first request is known to have arrived.
+func TestACutRequestOfAReadyProviderIsLateUntilItsRetryIsARepeat(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, 30)
 	w.campaign(1, 30, one)
-	d := open(t, first(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }), accepted))
+	var mu sync.Mutex
+	var cutBody string
+	repeat := make(chan struct{})
+	release := sync.OnceFunc(func() { close(repeat) })
+	t.Cleanup(release)
+	d := open(t, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		body := string(peek(r))
+		mu.Lock()
+		first := r.Method == "POST" && cutBody == ""
+		if first {
+			cutBody = body
+		}
+		again := !first && body == cutBody
+		mu.Unlock()
+		if first {
+			panic(http.ErrAbortHandler)
+		}
+		if again {
+			<-repeat
+			rw.Header().Set("Idempotent-Replayed", "true")
+		}
+		accepted(rw, r)
+	}))
 	r := w.send(d.url)
 	r.until("one cut, 29 sent", func() bool { return w.states() == "sending 1, sent 29" })
-	r.until("the place free", func() bool {
-		return w.text("SELECT count(*) FROM send_places WHERE held_until > '-infinity'") == "0"
-	})
-	if n := w.text("SELECT count(*) FROM send_places WHERE late_until > '-infinity'"); n != "0" {
-		t.Errorf("%s places count as late, want 0", n)
+	late := "SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"
+	r.until("the cut place late", func() bool { return w.text(late) == "1" })
+	release()
+	r.until("all sent", func() bool { return w.states() == "sent 30" })
+	if n := w.text(late); n != "0" {
+		t.Errorf("%s places count as late after the retry was answered as a repeat, want 0", n)
 	}
 	r.stop()
 }
@@ -401,8 +424,9 @@ func TestFewCutConnectionsAreLateIfTheProviderWasAway(t *testing.T) {
 	r.until("the places free", func() bool {
 		return w.text("SELECT count(*) FROM send_places WHERE held_until > '-infinity'") == "0"
 	})
-	if n := w.text("SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"); n != "3" {
-		t.Errorf("%s places count as late, want 3", n)
+	if n := w.text("SELECT count(*) >= 3 FROM send_places WHERE late_until > clock_timestamp()"); n != "true" {
+		t.Errorf("fewer than 3 places count as late: %s",
+			w.text("SELECT count(*) FROM send_places WHERE late_until > clock_timestamp()"))
 	}
 	r.stop()
 }

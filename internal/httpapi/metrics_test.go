@@ -98,7 +98,7 @@ func TestTheMetricsCountEveryMessageRetryAndLimit(t *testing.T) {
 		{"sent", []string{"unknown", "no_answer", "found"}},            // asked about, not sent again
 		{"sent", []string{"", "accepted"}},                             // its first worker died: one
 		{"sending", []string{""}},                                      // on its way
-		{"sending", []string{"unavailable", ""}},                       // not counted before its result
+		{"sending", []string{"unavailable", ""}},                       // uncertain: the 503 may have arrived
 		{"failed", []string{"unknown", "refused"}},                     // one
 		{"failed", []string{"refused"}},
 		{"uncertain", []string{"unknown", "no_record", "unknown", "no_answer"}}, // one
@@ -125,7 +125,7 @@ func TestTheMetricsCountEveryMessageRetryAndLimit(t *testing.T) {
 	s.exec(t, `INSERT INTO attempts (message_id, number, leased_at, ended_at, outcome)
 		VALUES (100, 1, now(), now(), 'rate_limited'), (100, 2, now(), NULL, NULL)`)
 
-	sms := totals{queued: 2, sending: 2, sent: 6, failed: 2, skipped: 1, uncertain: 1, cancelled: 1,
+	sms := totals{queued: 2, sending: 1, sent: 6, failed: 2, skipped: 1, uncertain: 2, cancelled: 1,
 		queue: 4, retries: 6, limited: 2}
 	email := totals{sending: 1, queue: 1, limited: 1}
 	sameLines(t, samples(t, s.metrics(t)), linesOf(sms, email))

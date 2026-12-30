@@ -1,7 +1,8 @@
 package sending
 
-// The question to the provider whether a message arrived, asked before one that
-// may have is closed. It takes a slot and a place like a message.
+// The cancel of a key at the provider, before a message that may have arrived is
+// closed. Its answer says whether it did; one that did not never will. It takes
+// a slot and a place like a message.
 
 import (
 	"encoding/json"
@@ -15,14 +16,10 @@ import (
 	"campaign-composer/internal/db"
 )
 
-// noRecordOfIt is what the provider says about a key it has nothing of. Any
-// other 404 may be of something in between.
-const noRecordOfIt = "no record of the key"
-
-// newAskingClient returns the client of the questions. Go repeats a GET by
-// itself on a connection it had kept open, so each has a connection of its own:
-// one question is one request.
-func newAskingClient(timeout time.Duration) *http.Client {
+// newCancellingClient returns the client of the cancels. A message is not sent
+// again after a cancel without an answer, so none goes on a connection that was
+// kept open and may be dead.
+func newCancellingClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout:       timeout,
 		CheckRedirect: noRedirect,
@@ -30,14 +27,14 @@ func newAskingClient(timeout time.Duration) *http.Client {
 	}
 }
 
-// ask asks once what the provider knows of m and returns what came of it. As in
-// post, the reasons are of our own words.
-func (s *Sender) ask(m db.Leased) (db.Result, trace) {
-	request, err := http.NewRequest(http.MethodGet, s.url+"/"+url.PathEscape(m.Key), nil)
+// cancel tells the provider once never to deliver m, if it has not, and returns
+// what came of it. As in post, the reasons are of our own words.
+func (s *Sender) cancel(m db.Leased) (db.Result, trace) {
+	request, err := http.NewRequest(http.MethodPost, s.url+"/"+url.PathEscape(m.Key)+"/cancel", nil)
 	if err != nil {
-		return noAnswer(m, "the question could not be made"), over
+		return noAnswer(m, "the cancel could not be made"), over
 	}
-	response, err := s.asking.Do(request)
+	response, err := s.cancelling.Do(request)
 	if err != nil {
 		reason, left := failure(err)
 		return noAnswer(m, reason), left
@@ -49,35 +46,31 @@ func (s *Sender) ask(m db.Leased) (db.Result, trace) {
 		log.Printf("message %d: %s", m.ID, status)
 		return db.Result{Outcome: "rate_limited", Reason: status, Wait: retryAfter(response.Header)}, over
 	}
-	var answer struct{ State, Error string }
+	var answer struct{ State string }
 	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
-	if err == nil && json.Unmarshal(read, &answer) == nil {
-		switch {
-		case response.StatusCode == http.StatusOK && answer.State == "accepted":
-			return db.Result{State: "sent", Outcome: "found"}, over
-		case response.StatusCode == http.StatusOK && answer.State == "refused":
-			return db.Result{State: "failed", Outcome: "found", Reason: "refused by the provider"}, over
-		case response.StatusCode == http.StatusNotFound && answer.Error == noRecordOfIt:
-			return db.Result{Outcome: "no_record", Reason: noRecordOfIt}, over
+	if response.StatusCode == http.StatusOK && err == nil && json.Unmarshal(read, &answer) == nil {
+		switch answer.State {
+		case "accepted":
+			return db.Result{State: "sent", Outcome: "found", Arrived: true}, over
+		case "refused":
+			return db.Result{State: "failed", Outcome: "found", Reason: "refused by the provider", Arrived: true}, over
+		case "cancelled":
+			return db.Result{Outcome: "no_record", Reason: "cancelled at the provider"}, over
 		}
 	}
 	return noAnswer(m, status), over
 }
 
 func noAnswer(m db.Leased, reason string) db.Result {
-	log.Printf("message %d, asked about: %s", m.ID, reason)
+	log.Printf("message %d, cancel: %s", m.ID, reason)
 	return db.Result{Outcome: "no_answer", Reason: reason}
 }
 
-// afterQuestion is what the answer to a question makes of the message, by what
-// the check before it found, that long ago.
-func afterQuestion(r db.Result, d db.Decision, since time.Duration) db.Result {
+// afterCancel is what the answer to a cancel makes of the message, by what the
+// check before it found, that long ago.
+func afterCancel(r db.Result, d db.Decision, since time.Duration) db.Result {
 	switch r.Outcome {
 	case "no_record":
-		if d.Final.State == "" { // a request may still be on its way
-			r.Wait = d.CertainIn
-			return r
-		}
 		closed := d.Final
 		closed.Outcome = r.Outcome
 		return closed
@@ -89,7 +82,7 @@ func afterQuestion(r db.Result, d db.Decision, since time.Duration) db.Result {
 		}
 	case "rate_limited":
 		// No answer either, but it is the channel that waits, not the message.
-		// Without an end here, a provider that limits every question would keep
+		// Without an end here, a provider that limits every cancel would keep
 		// the message for ever.
 		if d.AskLeft-since <= 0 {
 			r = givenUp(r)
@@ -98,7 +91,7 @@ func afterQuestion(r db.Result, d db.Decision, since time.Duration) db.Result {
 	return r
 }
 
-// givenUp ends a message the provider was asked about for long enough.
+// givenUp ends a message whose key could not be cancelled for long enough.
 func givenUp(r db.Result) db.Result {
 	r.State, r.Reason = "uncertain", "not known whether it arrived: "+r.Reason
 	return r

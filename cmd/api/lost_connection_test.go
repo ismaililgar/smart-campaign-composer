@@ -98,7 +98,7 @@ func newBriefWorks(t *testing.T, base string) {
 // tryAgain ends the attempt of campaign id and starts a new one.
 func tryAgain(t *testing.T, observer *pgxpool.Pool, base string, id int64) {
 	t.Helper()
-	_, err := observer.Exec(context.Background(), "UPDATE campaigns SET attempt_ends_at = now() WHERE id = $1", id)
+	_, err := observer.Exec(context.Background(), "UPDATE campaigns SET attempt_ends_at = steady_now() WHERE id = $1", id)
 	if err != nil {
 		t.Fatal(err) // instead of 70 s
 	}

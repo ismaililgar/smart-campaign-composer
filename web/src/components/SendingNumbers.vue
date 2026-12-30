@@ -67,8 +67,8 @@ const any = (state: 'failed' | 'uncertain') => rows.value.some(({ name }) => pro
     <strong>Gönderilemedi:</strong> Sağlayıcı mesajı reddetti ya da bir saat içinde kabul etmedi.
   </p>
   <p v-if="any('uncertain')" data-test="means-uncertain">
-    <strong>Belirsiz:</strong> Mesaj sağlayıcıya iletilmiş olabilir ama yanıt alınamadı; ulaşıp ulaşmadığı
-    bilinmiyor. Kişi aynı mesajı iki kez almasın diye bir daha gönderilmez.
+    <strong>Belirsiz:</strong> Mesaj sağlayıcıya ulaşmış olabilir ama kesin yanıt alınamadı. Kampanya sürerken
+    sonucu netleştirmeye devam ederiz; kişi aynı mesajı iki kez almaz.
   </p>
 </template>
 
