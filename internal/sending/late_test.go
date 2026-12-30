@@ -31,6 +31,7 @@ type holding struct {
 	door     *door
 	silent   bool
 	stayOpen bool // later requests of a held message get a 503
+	cancels  bool // cancels pass, whatever is kept
 	mu       sync.Mutex
 	want     int
 	all      bool // keeps every request, repeats too
@@ -45,6 +46,10 @@ func hold(t *testing.T, d *door, h http.Handler) *holding {
 	pass := d.noting(h)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
+			pass.ServeHTTP(w, r)
+			return
+		}
+		if n.cancels && r.URL.Path != "/messages" {
 			pass.ServeHTTP(w, r)
 			return
 		}
@@ -441,6 +446,91 @@ func TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive(t *testing.T) {
 	}
 	r.stop()
 	within(t, d, records)
+}
+
+// The network keeps every message and lets the cancels pass. One campaign after
+// another is stopped, minute after minute passes, and then all that was kept
+// arrives while another campaign is being sent.
+func TestRequestsKeptWhileCampaignsAreStoppedStayWithinTheLimitWhenTheyArrive(t *testing.T) {
+	const stopped, size, rest = 2, 90, 2000
+	w := newWorld(t, rest)
+	for range stopped {
+		w.campaign(1, size, one)
+	}
+	w.campaign(1, rest, one)
+	h, records := mock(t, nil)
+	d := open(t, h)
+	network := hold(t, d, h)
+	network.all, network.cancels = true, true
+	r := w.send(network.url)
+	// A minute of the late places and of the leases of what is decided.
+	older := func() {
+		w.exec("UPDATE send_places SET late_until = late_until - interval '61 seconds' WHERE late_until > '-infinity'")
+	}
+	pass := func() {
+		older()
+		w.exec(`UPDATE messages SET next_at = next_at - interval '61 seconds'
+			WHERE state NOT IN ('queued', 'sending') AND next_at > steady_now()`)
+	}
+	minutes := func() {
+		for range 3 {
+			pass()
+			time.Sleep(2500 * time.Millisecond)
+		}
+	}
+	r.until("all places late", func() bool { return w.text(lateNow) == "60" })
+	for campaign := 1; campaign <= stopped; campaign++ {
+		if campaign > 1 {
+			minutes()
+		}
+		w.stop(int64(campaign))
+		// Not r.until: the cancels take slots too, which may be a second apart.
+		for end := time.Now().Add(90 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+			pass()
+			if w.text("SELECT count(*) FROM messages WHERE campaign_id = $1 AND state IN ('queued', 'sending')", campaign) == "0" {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatalf("campaign %d is not all cancelled: %s", campaign, w.statesOf(campaign))
+			}
+		}
+	}
+	minutes()
+	time.Sleep(2 * time.Second)
+	network.mu.Lock()
+	network.all = false
+	kept := len(network.bodies)
+	network.mu.Unlock()
+	t.Logf("%d requests kept", kept)
+	time.Sleep(3 * time.Second) // until the places of the last cut ones are late
+	older()
+	grows(t, r, d, 3) // sending goes on
+	network.release()
+	time.Sleep(3 * time.Second)
+	r.stop()
+
+	var messages []time.Time
+	for _, a := range d.arrivals() {
+		if a.path == "/messages" {
+			messages = append(messages, a.at)
+		}
+	}
+	if n := most(messages); n > 100 {
+		t.Errorf("%d requests of messages arrived in one second", n)
+	} else {
+		t.Logf("most %d in a second", n)
+	}
+	keys := w.text(`SELECT string_agg(c.send_key || ':' || m.person_id || ':' || m.channel, ',')
+		FROM messages m JOIN campaigns c ON c.id = m.campaign_id WHERE m.state = 'cancelled'`)
+	if keys == "" {
+		t.Fatal("no message was cancelled: it proves nothing")
+	}
+	var delivered int
+	err := records.QueryRow(context.Background(), `SELECT count(*) FROM messages
+		WHERE state = 'accepted' AND key = ANY (string_to_array($1, ','))`, keys).Scan(&delivered)
+	if err != nil || delivered != 0 {
+		t.Errorf("%d cancelled messages were delivered (%v)", delivered, err)
+	}
 }
 
 // 1% of the connections are cut after the request arrived. Each retry is told

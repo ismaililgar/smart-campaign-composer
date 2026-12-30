@@ -228,6 +228,53 @@ func TestARequestOfADecidedMessageCountsUntilItsLeaseEnds(t *testing.T) {
 	spaced(t, f.pool, q, "after the lease", 0)
 }
 
+// A message cancelled or given up as uncertain had no answer about its earlier
+// requests: those may arrive long after it is decided, so they count for 40
+// minutes after its last lease ends.
+func TestARequestOfAMessageDecidedWithoutAnAnswerCountsFor40MinutesAfterItsLease(t *testing.T) {
+	t.Parallel()
+	for name, result := range map[string]db.Result{
+		"cancelled": {State: "cancelled", Outcome: "no_record"},
+		"uncertain": {State: "uncertain", Outcome: "no_answer"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, q, open, _ := sendingTwo(t)
+			if !finish(t, q, open, db.Result{Outcome: "unknown", Reason: "no answer", SentAgo: time.Millisecond}) {
+				t.Fatal("the result without an answer was not written")
+			}
+			lost := lateOnes(t, f.pool, q, open.ID, 5)
+			again := takeOne(t, q)
+			if again.ID != open.ID || !finish(t, q, again, result) {
+				t.Fatalf("message %d was not decided", open.ID)
+			}
+			leaseEnded := func(ago string) {
+				t.Helper()
+				exec(t, f.pool, fmt.Sprintf("UPDATE messages SET next_at = steady_now() - interval '%s' WHERE id = %d", ago, open.ID))
+			}
+			older(t, f.pool, "61 seconds")
+			spaced(t, f.pool, q, "after the 60 s, the lease running", 5)
+			leaseEnded("1 second")
+			spaced(t, f.pool, q, "the 60 s and the lease over", 5)
+			leaseEnded("39 minutes")
+			spaced(t, f.pool, q, "39 minutes after the lease", 5)
+
+			keepPlaces(t, f.pool, lost...)
+			first := grab(t, f.pool, q, "sms", 0)
+			none(t, f.pool, q, "sms", "while one is held")
+			free(t, q, "sms", first)
+			free(t, q, "sms", grab(t, f.pool, q, "sms", 0))
+			spaced(t, f.pool, q, "the places given again and freed", 5)
+
+			leaseEnded("41 minutes")
+			spaced(t, f.pool, q, "41 minutes after the lease", 0)
+			if got := collect(t, q, "sms", len(lost)+1); len(got) != len(lost) {
+				t.Errorf("41 minutes after the lease: %d places, want %d", len(got), len(lost))
+			}
+		})
+	}
+}
+
 // One place is taken three times for an open message. Every request that was
 // lost from it may still arrive, whatever became of the place since.
 func TestEveryLostRequestOfAPlaceGivenAgainCounts(t *testing.T) {
