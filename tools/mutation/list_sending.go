@@ -14,6 +14,7 @@ const (
 	stopFile    = "internal/db/stop.go"
 	retrySQL    = "internal/db/migrations/009_retry.sql"
 	waitsSQL    = "internal/db/migrations/016_steady_waits.sql"
+	countsSQL   = "internal/db/migrations/018_place_forgotten.sql"
 )
 
 // listedSending are the faults of the queue, the slots and the sender.
@@ -81,7 +82,7 @@ var listedSending = []mutant{
 	{"a place is not held with the slot", slotFile, "SET held_until = seen.steady + $6::interval", "SET held_until = least('-infinity'::timestamptz, seen.steady + $6::interval)"},
 	{"11 places", slotFile, "AND used.waiting < $5", "AND used.waiting <= $5"},
 	{"30 rows of places", placesSQL, "generate_series(1, 60)", "generate_series(1, 30)"},
-	{"a place is freed by time alone", slotFile, "count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.held_until = '-infinity' AND (p.late_until > seen.steady\n\t\t\t\t\tOR (SELECT m.state FROM messages m WHERE m.id = p.message_id) = 'sending')) AS late\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until = '-infinity'", "count(*) FILTER (WHERE p.held_until > seen.steady) AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.held_until = '-infinity' AND (p.late_until > seen.steady\n\t\t\t\t\tOR (SELECT m.state FROM messages m WHERE m.id = p.message_id) = 'sending')) AS late\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until <= seen.steady"},
+	{"a place is freed by time alone", slotFile, "count(*) FILTER (WHERE p.held_until > '-infinity') AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.held_until = '-infinity' AND (p.late_until > seen.steady\n\t\t\t\t\tOR request_counts(p.message_id, seen.steady)))\n\t\t\t\t+ coalesce(sum((SELECT count(*) FROM unnest(p.forgotten) AS f (id)\n\t\t\t\t\tWHERE request_counts(f.id, seen.steady))) FILTER (WHERE p.forgotten <> '{}'), 0) AS late,\n\t\t\t\tcount(*) FILTER (WHERE p.late_until > seen.steady) AS fresh\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until = '-infinity'", "count(*) FILTER (WHERE p.held_until > seen.steady) AS waiting,\n\t\t\t\tcount(*) FILTER (WHERE p.held_until = '-infinity' AND (p.late_until > seen.steady\n\t\t\t\t\tOR request_counts(p.message_id, seen.steady)))\n\t\t\t\t+ coalesce(sum((SELECT count(*) FROM unnest(p.forgotten) AS f (id)\n\t\t\t\t\tWHERE request_counts(f.id, seen.steady))) FILTER (WHERE p.forgotten <> '{}'), 0) AS late,\n\t\t\t\tcount(*) FILTER (WHERE p.late_until > seen.steady) AS fresh\n\t\t\tFROM send_places p, seen WHERE p.channel = $1\n\t\t), free AS (\n\t\t\tSELECT p.place FROM send_places p, seen, used\n\t\t\tWHERE p.channel = $1 AND p.held_until <= seen.steady"},
 	{"a place is lost after a second", placeFile, "lostAfter = RequestTime + time.Second", "lostAfter = time.Second"},
 	{"a clock set back keeps the places", placeFile, "held_until > steady_now() + $2::interval)", "held_until > steady_now() + $2::interval * 10000)"},
 	{"freed without asking the provider", sendingFile, "if !s.providerAnswers(ctx, probe) {", "if probe == nil {"},
@@ -93,9 +94,18 @@ var listedSending = []mutant{
 	{"a place is freed after a timeout", sendingFile, "case timedOut: // held until it is lost", "case timedOut:\n\t\t\t\t\ts.giveBack(ends.finish, m.Channel, slot)"},
 	{"a cut connection frees its place", sendingFile, "s.cut.add(m.Channel, slot)", "s.giveBack(ends.finish, m.Channel, slot)"},
 	{"cut requests are never late", sendingFile, "lost[c.channel] = append(lost[c.channel], c.slot)", "s.giveBack(ctx, c.channel, c.slot)"},
-	{"a late place counts for 60 s though its message is open", slotFile, "\n\t\t\t\t\tOR (SELECT m.state FROM messages m WHERE m.id = p.message_id) = 'sending')) AS late", ")) AS late"},
+	{"a late place counts for 60 s though its message is open", slotFile, "\n\t\t\t\t\tOR request_counts(p.message_id, seen.steady)))", "))"},
 	{"a place of an open message is taken before others", slotFile, "ORDER BY (SELECT m.state FROM messages m WHERE m.id = p.message_id) IS NOT DISTINCT FROM 'sending',\n\t\t\t\tp.place", "ORDER BY p.place"},
-	{"a place does not know its message", slotFile, "message_id = $8\n", "message_id = nullif($8::bigint, $8)\n"},
+	{"a place does not know its message", slotFile, "message_id = $8,\n", "message_id = nullif($8::bigint, $8),\n"},
+	{"a decided message's request stops counting at once", countsSQL, "(m.state = 'sending' OR m.next_at > at)", "m.state = 'sending'"},
+	{"an open message's request stops counting with its lease", countsSQL, "(m.state = 'sending' OR m.next_at > at)", "m.next_at > at"},
+	{"what a place kept is forgotten", slotFile, "forgotten = ARRAY(SELECT f.id FROM unnest(p.forgotten || p.message_id) AS f (id)\n\t\t\t\t\tWHERE request_counts(f.id, seen.steady))", "forgotten = '{}'"},
+	{"a place forgets all but the last request", slotFile, "unnest(p.forgotten || p.message_id)", "unnest(ARRAY[p.message_id])"},
+	{"forgotten requests are not counted", slotFile, "FILTER (WHERE p.forgotten <> '{}'), 0)", "FILTER (WHERE false), 0)"},
+	{"places of open messages are taken beside held ones", slotFile, "(used.waiting = 0 AND used.fresh = 0", "(used.fresh = 0"},
+	{"places of open messages are taken beside fresh ones", slotFile, "(used.waiting = 0 AND used.fresh = 0", "(used.waiting = 0"},
+	{"a channel with too many late requests gets an error", slotFile, "greatest($7 - (SELECT late FROM used), 1)", "($7 - (SELECT late FROM used))"},
+	{"a worker whose lease is over frees a place", placeFile, "AND attempt = $5 FOR SHARE", "AND $5 > 0 FOR SHARE"},
 	{"a place that was given back knows its message", placeFile, "held_until = '-infinity', message_id = NULL\n\t\tWHERE", "held_until = '-infinity'\n\t\tWHERE"},
 	{"a repeat frees no place", sendingFile, "if result.Arrived {", "if result.Arrived && !result.Arrived {"},
 	{"a repeat is not seen", postFile, `arrived := response.Header.Get("Idempotent-Replayed") == "true"`, `arrived := response.Header.Get("Idempotent-Replayed") == "never"`},
