@@ -389,7 +389,7 @@ func TestSendingGoesOnWhileEveryRequestIsCut(t *testing.T) {
 // minute after minute passes. Then the network is well again and passes all of
 // them on together.
 func TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive(t *testing.T) {
-	const each = 1200
+	const each = 2000
 	const older = "UPDATE send_places SET late_until = late_until - interval '61 seconds' WHERE late_until > '-infinity'"
 	w := newWorld(t, each)
 	w.campaign(1, each, one)
@@ -412,7 +412,17 @@ func TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive(t *testing.T) {
 	grows(t, r, d, 10) // sending goes on
 	network.release()
 	released := time.Now()
+	// Once the second of the kept ones is over, the 60 s of the late places pass
+	// and the leases of what is decided.
+	pass := func() {
+		w.exec(older)
+		w.exec(`UPDATE messages SET next_at = next_at - interval '61 seconds'
+			WHERE state NOT IN ('queued', 'sending') AND next_at > steady_now()`)
+	}
 	for {
+		if time.Since(released) > time.Second {
+			pass()
+		}
 		last := 0
 		for _, at := range posts(d)[one] {
 			if time.Since(at) < time.Second {

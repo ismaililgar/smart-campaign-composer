@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -68,6 +69,12 @@ func older(t *testing.T, pool *pgxpool.Pool, by string) {
 	exec(t, pool, "UPDATE send_places SET late_until = late_until - interval '"+by+"' WHERE late_until > '-infinity'")
 }
 
+// leasesEnd moves the end of the last lease of a message 61 s closer.
+func leasesEnd(t *testing.T, pool *pgxpool.Pool, message int64) {
+	t.Helper()
+	exec(t, pool, fmt.Sprintf("UPDATE messages SET next_at = next_at - interval '61 seconds' WHERE id = %d", message))
+}
+
 // spaced checks how far apart the slots of SMS are with that many late places:
 // 1025 ms over 89 less those. The least of a few tries, as a slow call only adds.
 func spaced(t *testing.T, pool *pgxpool.Pool, q *db.Queue, when string, late int) {
@@ -99,6 +106,7 @@ func TestALatePlaceOfAnOpenMessageCountsBeyondTheMinute(t *testing.T) {
 	older(t, f.pool, "58 seconds")
 	spaced(t, f.pool, q, "before the 60 s", 10)
 	older(t, f.pool, "3 seconds")
+	leasesEnd(t, f.pool, decided.ID)
 	spaced(t, f.pool, q, "after the 60 s", 5)
 }
 
@@ -181,8 +189,118 @@ func TestAfterTheMinutePlacesOfDecidedMessagesAreAllTaken(t *testing.T) {
 	}
 	finish(t, q, decided, db.Result{State: "sent", Outcome: "accepted"})
 	older(t, f.pool, "61 seconds")
+	leasesEnd(t, f.pool, decided.ID)
 	if got := collect(t, q, "sms", places+1); len(got) != places {
 		t.Errorf("%d places, want %d", len(got), places)
+	}
+}
+
+// keepPlaces leaves SMS no other places than these.
+func keepPlaces(t *testing.T, pool *pgxpool.Pool, places ...int) {
+	t.Helper()
+	exec(t, pool, "DELETE FROM send_places WHERE channel = 'sms' AND place <> ALL ('{"+
+		strings.Trim(strings.Join(strings.Fields(fmt.Sprint(places)), ","), "[]")+"}')")
+}
+
+// The requests of a decided message may still be on their way until its last
+// lease ends, though the 60 s of their places are over and others have them now.
+func TestARequestOfADecidedMessageCountsUntilItsLeaseEnds(t *testing.T) {
+	t.Parallel()
+	f, q, _, decided := sendingTwo(t)
+	lost := lateOnes(t, f.pool, q, decided.ID, 5)
+	if !finish(t, q, decided, db.Result{State: "sent", Outcome: "accepted"}) {
+		t.Fatal("the result was not written")
+	}
+	older(t, f.pool, "61 seconds")
+	spaced(t, f.pool, q, "after the 60 s, the lease running", 5)
+	keepPlaces(t, f.pool, lost...)
+	var held []db.Slot
+	for range lost {
+		held = append(held, grab(t, f.pool, q, "sms", 0)) // all given all the same
+	}
+	for _, s := range held[1:] {
+		free(t, q, "sms", s)
+	}
+	spaced(t, f.pool, q, "the places given again, one held", 5)
+	free(t, q, "sms", held[0])
+	spaced(t, f.pool, q, "the places given again and freed", 5)
+	leasesEnd(t, f.pool, decided.ID)
+	spaced(t, f.pool, q, "after the lease", 0)
+}
+
+// One place is taken three times for an open message. Every request that was
+// lost from it may still arrive, whatever became of the place since.
+func TestEveryLostRequestOfAPlaceGivenAgainCounts(t *testing.T) {
+	t.Parallel()
+	f, q, open, _ := sendingTwo(t)
+	keepPlaces(t, f.pool, 1)
+	// The place of the open message, taken while there is no other; then spare
+	// ones are there for the slots that are measured.
+	again := func() db.Slot {
+		t.Helper()
+		exec(t, f.pool, "DELETE FROM send_places WHERE channel = 'sms' AND place <> 1")
+		s := grab(t, f.pool, q, "sms", open.ID)
+		exec(t, f.pool, "INSERT INTO send_places (channel, place) VALUES ('sms', 2), ('sms', 3)")
+		return s
+	}
+	lose := func(s db.Slot) {
+		t.Helper()
+		late(t, q, "sms", s)
+		older(t, f.pool, "61 seconds")
+	}
+	lose(again())
+	spaced(t, f.pool, q, "one lost", 1)
+	second := again()
+	spaced(t, f.pool, q, "one lost, the place held", 1)
+	free(t, q, "sms", second)
+	spaced(t, f.pool, q, "one lost, the place freed with an answer", 1)
+	lose(again())
+	spaced(t, f.pool, q, "two lost", 2)
+	third := again()
+	spaced(t, f.pool, q, "two lost, the place held", 2)
+	free(t, q, "sms", third)
+	spaced(t, f.pool, q, "two lost, the place freed with an answer", 2)
+	lose(again())
+	lose(again())
+	spaced(t, f.pool, q, "four lost", 4)
+	if !finish(t, q, open, db.Result{State: "sent", Outcome: "accepted"}) {
+		t.Fatal("the result was not written")
+	}
+	spaced(t, f.pool, q, "decided, the lease running", 4)
+	leasesEnd(t, f.pool, open.ID)
+	spaced(t, f.pool, q, "after the lease", 0)
+}
+
+// 110 requests of SMS count, more than the 89 of a second. The slots stay
+// 1025 ms apart, and email keeps its speed.
+func TestWithMoreRequestsCountingThanASecondHoldsSMSGoesOnAndEmailIsNotSlower(t *testing.T) {
+	t.Parallel()
+	f, q, _, decided := sendingTwo(t)
+	for range 6 {
+		lateOnes(t, f.pool, q, decided.ID, places)
+	}
+	if !finish(t, q, decided, db.Result{State: "sent", Outcome: "accepted"}) {
+		t.Fatal("the result was not written")
+	}
+	older(t, f.pool, "61 seconds")
+	for range 5 {
+		lateOnes(t, f.pool, q, decided.ID, places)
+	}
+	spaced(t, f.pool, q, "110 count, 50 places late", 88)
+	older(t, f.pool, "61 seconds")
+	spaced(t, f.pool, q, "110 count, no place late", 88)
+	least := time.Hour
+	for range 8 {
+		from := databaseNow(t, f.pool).Add(20 * time.Millisecond).Truncate(time.Microsecond)
+		setNextAt(t, f.pool, "email", from)
+		s := slot(t, q, "email")
+		free(t, q, "email", s)
+		if s.Given {
+			least = min(least, nextAt(t, f.pool, "email").Sub(from))
+		}
+	}
+	if d := least - interval; d < -2*time.Microsecond || d > 2*time.Microsecond {
+		t.Errorf("slots of email %s apart, want %s", least, interval)
 	}
 }
 
