@@ -21,11 +21,12 @@ const (
 	SlotLate  = 25 * time.Millisecond
 
 	// The time between two slots of a channel is slotWindow divided by
-	// slotShare less the late places: 11.5 ms without late ones. At most 100
-	// requests then arrive in a second: the 10 that waited and the 90 of the
-	// slots begun within slotWindow.
+	// slotShare less the late places: 12.06 ms without late ones. At most 95
+	// requests then arrive in a second: the 10 that waited and the 85 of the
+	// slots begun within slotWindow. The 5 to spare are for requests the network
+	// kept and passes on together.
 	slotWindow = time.Second + SlotLate
-	slotShare  = 100 - places - 1
+	slotShare  = 100 - places - 5
 
 	// leaseAhead is the furthest the end of a lease can be from the steady
 	// clock. Further ahead comes from a clock that was set back, and the
