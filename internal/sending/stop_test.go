@@ -108,7 +108,7 @@ func TestAStopWhileMessagesAreOnTheirWay(t *testing.T) {
 					switch {
 					case a.method == "POST" && ofFirst(a.Body):
 						posts++
-					case a.method == "GET" && strings.HasPrefix(a.path, "/messages/"):
+					case isCancel(a.path):
 						asked++
 					}
 				}
@@ -170,14 +170,14 @@ func TestAStopWhileAMessageWaits(t *testing.T) {
 		state     string
 		questions int
 	}{
-		"503, no record":            {answeredAs("unavailable", minutes5), noRecordOfIt, false, "cancelled", 1},
+		"503, no record":            {answeredAs("unavailable", minutes5), saysCancelled, false, "cancelled", 1},
 		"503, accepted":             {answeredAs("unavailable", minutes5), answer, false, "sent", 1},
 		"503, refused":              {answeredAs("unavailable", minutes5), reply(200, saysRefused), false, "failed", 1},
-		"no answer, no record":      {unanswered(minutes5), noRecordOfIt, false, "cancelled", 1},
-		"no permission, no record":  {unanswered(minutes5), noRecordOfIt, true, "cancelled", 1},
-		"hour over, no record":      {unanswered(minutes61), noRecordOfIt, false, "cancelled", 1},
+		"no answer, no record":      {unanswered(minutes5), saysCancelled, false, "cancelled", 1},
+		"no permission, no record":  {unanswered(minutes5), saysCancelled, true, "cancelled", 1},
+		"hour over, no record":      {unanswered(minutes61), saysCancelled, false, "cancelled", 1},
 		"71 min, questions unheard": {unanswered(71 * time.Minute), reply(503, `{}`), false, "uncertain", 1},
-		"crash, no record":          {attempt{"", minutes5, 0}, noRecordOfIt, false, "cancelled", 1},
+		"crash, no record":          {attempt{"", minutes5, 0}, saysCancelled, false, "cancelled", 1},
 		"never sent":                {attempt{"not_sent", minutes5, 0}, answer, false, "cancelled", 0},
 		"429":                       {answeredAs("rate_limited", time.Second), answer, false, "cancelled", 0},
 	} {
@@ -209,9 +209,9 @@ func TestAStopWhileAMessageWaits(t *testing.T) {
 	}
 }
 
-// Row 16 and path 1: requests given up are still in the network and arrive 14 s
-// after the stop.
-func TestRequestsGivenUpThatArriveAfterAStopEndAsSent(t *testing.T) {
+// Row 16 and path 1: requests given up are still in the network and arrive
+// after the stop has cancelled their keys. Nothing is delivered.
+func TestRequestsGivenUpThatArriveAfterAStopAreNotDelivered(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, 5)
 	w.campaign(1, 5, one)
@@ -225,23 +225,6 @@ func TestRequestsGivenUpThatArriveAfterAStopEndAsSent(t *testing.T) {
 	r.until("5 requests", func() bool { return network.messagesLeft(one) == 5 })
 	time.Sleep(2500 * time.Millisecond) // given up
 	w.stop(1)
-	stopped := time.Now()
 	network.open() // new connections pass, what was given up stays
-	r.until("5 questions", func() bool { return questions(d) >= 5 })
-	time.Sleep(time.Until(stopped.Add(14 * time.Second)))
-	if got := w.states(); got != "sending 5" || postCount(d) != 0 {
-		t.Fatalf("before they arrive: %s, %d messages arrived; want sending 5, 0", got, postCount(d))
-	}
-	network.deliver()
-	r.until("they arrive", func() bool {
-		var n int
-		err := records.QueryRow(t.Context(), "SELECT count(*) FROM messages").Scan(&n)
-		return err == nil && n == 5
-	})
-	w.exec("UPDATE messages SET next_at = now() WHERE state = 'sending' AND waiting") // instead of the growing wait
-	r.until("a final state", w.allFinal)
-	if got := w.states(); got != "sent 5" || postCount(d) != 5 {
-		t.Errorf("%s, %d messages arrived; want sent 5, 5", got, postCount(d))
-	}
-	w.agrees(records)
+	r.arrivesLate(w, network, records, d, "cancelled 5")
 }

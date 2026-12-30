@@ -121,7 +121,7 @@ func TestAtMostTenRequestsOfAChannelHaveAPlace(t *testing.T) {
 		wg.Go(func() {
 			<-begin
 			for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
-				s, err := q.Slot(context.Background(), "sms")
+				s, err := q.Slot(context.Background(), "sms", 0)
 				if err != nil {
 					t.Errorf("slot: %v", err)
 					return
@@ -252,7 +252,7 @@ func TestPlacesWhenTheClockOfTheDatabaseJumps(t *testing.T) {
 }
 
 // Row 49: what was sent from a late place may still arrive, so for 60 s the
-// others go slower. 1.025 s / (89 - late places), never under 11.5 ms.
+// others go slower. 1.025 s / (85 - late places), never under 12.059 ms.
 func TestTheIntervalIsLongerWhilePlacesAreLate(t *testing.T) {
 	t.Parallel()
 	c := stillClock(t)
@@ -269,8 +269,8 @@ func TestTheIntervalIsLongerWhilePlacesAreLate(t *testing.T) {
 			t.Fatalf("free: %v", err)
 		}
 	}
-	// 1.025 s / 89 is 11.517 ms, the scope says 11.5 ms: both are taken.
-	none := func() { t.Helper(); interval(0, 11500*time.Microsecond, 11517*time.Microsecond) }
+	// 1.025 s / 85 is 12.059 ms (12058823 ns), in the microseconds of the database.
+	none := func() { t.Helper(); interval(0, 12058*time.Microsecond, 12059*time.Microsecond) }
 	becomeLate := func() {
 		t.Helper()
 		c.hold()
@@ -280,11 +280,11 @@ func TestTheIntervalIsLongerWhilePlacesAreLate(t *testing.T) {
 
 	none()
 	becomeLate()
-	interval(10, 12974*time.Microsecond, 12976*time.Microsecond)
+	interval(10, 13666*time.Microsecond, 13667*time.Microsecond)
 	for range 4 { // 48 s: the first are still late
 		becomeLate()
 	}
-	interval(50, 26282*time.Microsecond, 26283*time.Microsecond)
+	interval(50, 29285*time.Microsecond, 29286*time.Microsecond)
 	c.move(61 * time.Second)
 	none()
 }

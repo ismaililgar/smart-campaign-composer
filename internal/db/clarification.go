@@ -66,7 +66,7 @@ const answerRound = `WITH given AS (
 			AND EXISTS (SELECT FROM campaigns WHERE id = $1 AND state = 'question')
 		RETURNING campaign_id)
 	UPDATE campaigns SET state = 'preparing', message = '', unanswered = false, attempt = attempt + 1,
-		attempt_ends_at = now() + interval '70 seconds'
+		attempt_ends_at = steady_now() + interval '70 seconds'
 	WHERE id IN (SELECT campaign_id FROM given) AND state = 'question'
 	RETURNING `
 
@@ -158,7 +158,7 @@ func (s *Store) ask(ctx context.Context, id int64, attempt int, questions []Aske
 			UPDATE campaigns SET state = CASE WHEN asked.rounds < $3 THEN 'question' ELSE 'rewrite' END,
 				rule = NULL, message = '', unanswered = asked.rounds < $3
 			FROM asked
-			WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()
+			WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > steady_now()
 			RETURNING id, state, asked.rounds),
 		added AS (
 			INSERT INTO clarifications (campaign_id, round, questions)

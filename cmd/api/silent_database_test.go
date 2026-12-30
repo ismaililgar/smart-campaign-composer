@@ -318,12 +318,12 @@ func producesAgain(t *testing.T, observer *pgxpool.Pool, getenv func(string) str
 	}
 	if c.Content.State == "running" {
 		var bounded bool
-		err := observer.QueryRow(ctx, `SELECT content_ends_at <= now() + interval '70 seconds'
+		err := observer.QueryRow(ctx, `SELECT content_ends_at <= steady_now() + interval '70 seconds'
 			FROM campaigns WHERE id = $1`, id).Scan(&bounded)
 		if err != nil || !bounded {
 			t.Errorf("running for more than 70 s: %v", err)
 		}
-		if _, err := observer.Exec(ctx, "UPDATE campaigns SET content_ends_at = now() WHERE id = $1", id); err != nil {
+		if _, err := observer.Exec(ctx, "UPDATE campaigns SET content_ends_at = steady_now() WHERE id = $1", id); err != nil {
 			t.Fatal(err) // instead of 70 s
 		}
 		c = read()

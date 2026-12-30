@@ -89,6 +89,8 @@ func (s *system) check(ids [2]int64) {
 		m, ok := known[d.key]
 		if !ok {
 			b.add("rule 1: a key that is of no approved message", "%s", d.key)
+		} else if d.state == "cancelled" {
+			continue // nothing was delivered, and there is no content
 		} else if d.address != m.address || d.subject != m.subject || d.body != m.body || d.channel != m.channel {
 			b.add("nobody outside the approved audience", "%s reached %s with another content", d.key, d.address)
 		}
@@ -134,8 +136,10 @@ func (s *system) check(ids [2]int64) {
 			func(key string) bool { m, ok := s.keys[key]; return ok && m.at == 0 }, s.stopped, s.cancelled)
 	}
 
+	s.unmoved(b)
+
 	// Rule 4, by the records of the provider: what arrived, messages and
-	// questions, injected 429 too; and no refusal of its own for the limit.
+	// cancels, injected 429 too; and no refusal of its own for the limit.
 	over := 0
 	outcomes := map[string]int{}
 	rows, err := s.records.Query(ctx, `SELECT coalesce(channel, substring(key from ':(sms|email)'), ''), at, outcome
@@ -188,6 +192,47 @@ func (s *system) check(ids [2]int64) {
 	}
 }
 
+// unmoved holds what a jump of the clock must not do. The six rules cannot see
+// it: the key keeps a second send from a second delivery.
+func (s *system) unmoved(b broken) {
+	s.t.Helper()
+	// No round lasts an hour.
+	if n := s.number("SELECT count(*) FROM messages WHERE reason = 'not accepted within an hour'"); n > 0 {
+		b.add("jump: given up as an hour old", "%d messages", n)
+	}
+	// An attempt is left without a result, and the message taken again, only
+	// when its lease ends: that of the killed worker.
+	rows, err := s.pool.Query(context.Background(), `SELECT format('message %s, attempt %s', a.message_id, a.number)
+		FROM attempts a JOIN leased l ON l.message_id = a.message_id AND l.number = a.number
+		WHERE a.ended_at IS NULL AND l.at >= $1
+			AND EXISTS (SELECT FROM attempts n WHERE n.message_id = a.message_id AND n.number > a.number)`, s.killed)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	ended, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for _, attempt := range ended {
+		b.add("jump: the lease of a living worker ended", "%s", attempt)
+	}
+}
+
+// freedByRepeat counts the late places freed before their time for a message
+// whose key nobody asked to cancel: by the answer to a repeat.
+func (s *system) freedByRepeat() (n int) {
+	s.t.Helper()
+	ids := []int64{}
+	s.proxy.mu.Lock()
+	for _, e := range s.proxy.log {
+		if !e.post {
+			ids = append(ids, s.keys[e.key].id)
+		}
+	}
+	s.proxy.mu.Unlock()
+	return s.number("SELECT count(*) FROM freed_early WHERE NOT message_id = ANY($1)", ids)
+}
+
 // page holds the numbers the marketer sees against the messages.
 func (s *system) page(b broken, ids [2]int64) {
 	for i, id := range ids {
@@ -225,8 +270,11 @@ func (s *system) happened(outcomes, states map[string]int) {
 		"answer dropped":                        outcomes["dropped"],
 		"answer delayed":                        outcomes["delayed"],
 		"429 injected":                          outcomes["rate_limited"],
-		"questions: found":                      outcomes["found"],
-		"questions: no record":                  outcomes["not_found"],
+		"cancel: accepted before":               outcomes["found"],
+		"cancel: cancelled":                     outcomes["cancelled"],
+		"late request of a cancelled key":       outcomes["gone"],
+		"late place freed by a repeat":          s.freedByRepeat(),
+		"jump of the clock":                     s.jumps,
 		"400":                                   s.proxy.counted[fail400],
 		"503 answered after stop or withdrawal": s.proxy.counted[fail503],
 		"requests late in the network":          s.proxy.counted[lateCut],

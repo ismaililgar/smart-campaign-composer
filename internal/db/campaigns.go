@@ -75,7 +75,8 @@ const (
 // ByChannel is where the messages of a campaign stand on each channel.
 type ByChannel struct{ SMS, Email ChannelProgress }
 
-// ChannelProgress counts the messages of one channel by their state.
+// ChannelProgress counts the messages of one channel by their state. An open
+// message of which an earlier request may have arrived is uncertain, not sending.
 type ChannelProgress struct {
 	Queued, Sending, Sent, Failed, Skipped, Uncertain, Cancelled int
 
@@ -88,6 +89,7 @@ type Progress struct {
 	Completed                                         bool // every message is final
 	Cancelled                                         int
 	Stopped                                           bool
+	UncertainOpen                                     int // of Uncertain, those still being tried
 }
 
 // Outcome is what an attempt ends with.
@@ -120,9 +122,9 @@ var (
 
 // campaignColumns are read by scanCampaign in this order.
 const campaignColumns = `id, brief, state, message, attempt, created_at,
-	state = 'preparing' AND attempt_ends_at <= now(),
+	state = 'preparing' AND attempt_ends_at <= steady_now(),
 	version, sms_on, email_on, sms_text, email_subject, email_body, content_attempt, content_problem,
-	CASE WHEN content_ends_at > now() THEN 'running'
+	CASE WHEN content_ends_at > steady_now() THEN 'running'
 	     WHEN content_ends_at IS NOT NULL THEN 'interrupted'
 	     WHEN content_problem <> '' THEN 'failed'
 	     WHEN sms_text <> '' OR email_subject <> '' OR email_body <> '' THEN 'ready'
@@ -196,6 +198,15 @@ func (s *Store) CampaignOfKey(ctx context.Context, brief, key string) (Campaign,
 // speedWindow is the time the speed of a channel is the mean of.
 const speedWindow = 5 * time.Second
 
+// shownState is the state a message m is counted in. An open one is uncertain
+// until a definite answer once an earlier request of it may have arrived: one
+// without an answer, or without an outcome although a later attempt exists or
+// its lease has ended. The stored state stays "sending".
+const shownState = `CASE WHEN m.state = 'sending' AND EXISTS (SELECT FROM attempts a
+	WHERE a.message_id = m.id AND (a.outcome IN ('unknown', 'unavailable') OR a.outcome IS NULL
+		AND (a.number < m.attempt OR m.next_at <= (SELECT steady_now()))))
+	THEN 'uncertain' ELSE m.state END`
+
 // numbersOf counts the messages of a channel for progressOfCampaign, in the order
 // ChannelProgress.fields has. The last one is how many were accepted within
 // speedWindow, $2.
@@ -205,7 +216,7 @@ func numbersOf(channel string) string {
 	}
 	var sql string
 	for _, state := range []string{"queued", "sending", "sent", "failed", "skipped", "uncertain", "cancelled"} {
-		sql += counted("m.state = '" + state + "'")
+		sql += counted("m.shown = '" + state + "'")
 	}
 	return sql + counted(`m.state = 'sent' AND EXISTS (SELECT FROM attempts a
 		WHERE a.message_id = m.id AND a.number = m.attempt
@@ -216,12 +227,16 @@ func (p *ChannelProgress) fields(accepted *int) []any {
 	return []any{&p.Queued, &p.Sending, &p.Sent, &p.Failed, &p.Skipped, &p.Uncertain, &p.Cancelled, accepted}
 }
 
-// progressOfCampaign counts the messages of the campaign it is joined to. In the
-// statement that reads the campaign it shares that snapshot: the numbers add up
-// to those of the receipt, and none is told as final before it is.
+// progressOfCampaign counts the messages of the campaign it is joined to, each
+// in one state. In the statement that reads the campaign it shares that snapshot:
+// the numbers add up to those of the receipt, and none is told as final before it
+// is.
 var progressOfCampaign = `LATERAL (SELECT ` + numbersOf("sms") + numbersOf("email") + `
-		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id)
-	FROM messages m WHERE m.campaign_id = campaigns.id) AS progress`
+		EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = campaigns.id),
+		count(*) FILTER (WHERE m.state = 'sending' AND m.shown = 'uncertain')
+	FROM (SELECT m.id, m.channel, m.attempt, m.state, ` + shownState + ` AS shown
+		FROM messages m WHERE m.campaign_id = campaigns.id
+		OFFSET 0) m) AS progress` // OFFSET 0: shown is worked out once for a message
 
 // Campaign returns the campaign with id. With ErrDamagedRule it returns the
 // campaign without a rule.
@@ -230,16 +245,18 @@ func (s *Store) Campaign(ctx context.Context, id int64) (Campaign, error) {
 	var by ByChannel
 	var smsAccepted, emailAccepted int
 	var stopped bool
+	var uncertainOpen int
 	more := append([]any{&rule}, by.SMS.fields(&smsAccepted)...)
-	more = append(append(more, by.Email.fields(&emailAccepted)...), &stopped)
+	more = append(append(more, by.Email.fields(&emailAccepted)...), &stopped, &uncertainOpen)
 	c, err := scanCampaign(s.pool.QueryRow(ctx, "SELECT "+campaignColumns+`, rule, progress.*
 		FROM campaigns, `+progressOfCampaign+` WHERE id = $1`, id, speedWindow), more...)
 	if c.Receipt != nil {
 		by.SMS.PerSecond = float64(smsAccepted) / speedWindow.Seconds()
 		by.Email.PerSecond = float64(emailAccepted) / speedWindow.Seconds()
 		p := by.total(stopped)
+		p.UncertainOpen = uncertainOpen
 		// An approval has at least one message.
-		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending == 0
+		p.Completed = c.Receipt.SMS+c.Receipt.Email > 0 && p.Queued+p.Sending+p.UncertainOpen == 0
 		c.Progress, c.ByChannel = &p, &by
 		c.SendState = sendState(!p.Completed, stopped, p.Cancelled > 0)
 	}
@@ -336,7 +353,7 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 	tag, err := s.pool.Exec(ctx, `UPDATE campaigns SET state = $3, rule = $4, message = $5,
 			sms_on = $6, email_on = $7, channels_stated = $8, turkish_stated = $9, tone = $10,
 			segment_by = $11
-		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`,
+		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > steady_now()`,
 		id, attempt, o.State, rule, o.Message, on.SMS, on.Email, o.Channels != nil, o.Turkish, o.Tone, by)
 	if err != nil {
 		return fmt.Errorf("finish campaign %d: %w", id, err)
@@ -352,10 +369,10 @@ func (s *Store) FinishAttempt(ctx context.Context, id int64, attempt int, o Outc
 // nor to be rewritten.
 func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 	// The conditions are checked again on the row as another claim left it, so
-	// only one of several claims wins. The end is set by the clock of the database.
+	// only one of several claims wins. The end is set by the steady clock.
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `UPDATE campaigns
 		SET state = 'preparing', rule = NULL, message = '', attempt = attempt + 1,
-		    attempt_ends_at = now() + interval '70 seconds'
+		    attempt_ends_at = steady_now() + interval '70 seconds'
 		WHERE id = $1 AND `+retryable+` RETURNING `+campaignColumns, id))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -371,7 +388,7 @@ func (s *Store) ClaimAttempt(ctx context.Context, id int64) (Campaign, error) {
 
 // retryable selects a campaign that may be tried again.
 const retryable = `state NOT IN ('ready', 'rewrite') AND NOT unanswered
-	AND (state <> 'preparing' OR attempt_ends_at <= now())`
+	AND (state <> 'preparing' OR attempt_ends_at <= steady_now())`
 
 // CheckAttempt is nil if ClaimAttempt would take campaign id now, else
 // ErrNoCampaign or ErrNotRetryable. It changes nothing.
@@ -392,8 +409,8 @@ func (s *Store) CheckAttempt(ctx context.Context, id int64) error {
 // EndAttempt ends a running attempt without a result, so that the campaign can
 // be tried again at once.
 func (s *Store) EndAttempt(ctx context.Context, id int64, attempt int) error {
-	_, err := s.pool.Exec(ctx, `UPDATE campaigns SET attempt_ends_at = now()
-		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > now()`, id, attempt)
+	_, err := s.pool.Exec(ctx, `UPDATE campaigns SET attempt_ends_at = steady_now()
+		WHERE id = $1 AND attempt = $2 AND state = 'preparing' AND attempt_ends_at > steady_now()`, id, attempt)
 	if err != nil {
 		return fmt.Errorf("end the attempt of campaign %d: %w", id, err)
 	}

@@ -36,23 +36,38 @@ func clocked(t *testing.T, pool *pgxpool.Pool, body string) string {
 	return server.URL
 }
 
-// Row 8. Exactly one second after the 100th before it, a request is one of 101
-// in a second that includes both its ends.
+// Row 8. A second after the 100th before it was committed, by the clock of the
+// machine, a request passes, and not before: the clock of the database stands.
 func TestARequestExactlyOneSecondAfterThe100thBeforeItIsRefused(t *testing.T) {
 	pool := database(t)
 	base := clocked(t, pool, `SELECT stands_at FROM public.clock`)
+	run(t, pool, "ALTER DATABASE "+pool.Config().ConnConfig.Database+" SET search_path = public, pg_catalog")
 	if got := burst(t, []string{base}, of("sms", "a", 100)); got[200] != 100 {
 		t.Fatalf("100 at one time: %v", got)
 	}
-	// Only the clock of the database is at the edge: in real time the second is
-	// over.
-	time.Sleep(1100 * time.Millisecond)
-	run(t, pool, "UPDATE clock SET stands_at = stands_at + interval '1 second'")
-	if a := send(t, base, sms("at the edge")); a.status != http.StatusTooManyRequests {
-		t.Errorf("exactly 1 s later: %+v, want 429", a)
+	// asked says what a provider without a memory of its own answers when the 100
+	// settled the given time ago, and how long after their settling it did.
+	asked := func(key string, ago time.Duration) (answer, time.Duration) {
+		t.Helper()
+		fresh := serving(t, pool, provider.Options{})
+		settled := sinceBoot(t) - ago
+		run(t, pool, "UPDATE requests SET settled = $1 WHERE passed", settled.Nanoseconds())
+		a := send(t, fresh, sms(key))
+		return a, sinceBoot(t) - settled
 	}
-	run(t, pool, "UPDATE clock SET stands_at = stands_at + interval '1 microsecond'")
-	if a := send(t, base, sms("past the edge")); a.status != http.StatusOK {
-		t.Errorf("1 s and 1 microsecond later: %+v, want 200", a)
+	for try := 1; ; try++ {
+		a, after := asked("before the edge "+count(try), 900*time.Millisecond)
+		if after < time.Second {
+			if a.status != http.StatusTooManyRequests {
+				t.Errorf("%v after the 100th settled: %+v, want 429", after, a)
+			}
+			break
+		}
+		if try == attempts {
+			t.Fatalf("asked too late to tell, %d times", attempts)
+		}
+	}
+	if a, after := asked("past the edge", 1100*time.Millisecond); a.status != http.StatusOK {
+		t.Errorf("%v after the 100th settled: %+v, want 200", after, a)
 	}
 }

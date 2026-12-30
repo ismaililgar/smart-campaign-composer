@@ -1,9 +1,10 @@
 // Package chaos runs the whole system as real processes under random errors, a
-// killed worker, withdrawn permissions and a stop, and then holds the records of
-// the provider against the database.
+// killed worker, withdrawn permissions, a stop and jumps of the clock of the
+// database, and then holds the records of the provider against the database.
 package chaos
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -82,6 +83,11 @@ func run(t *testing.T, binaries string, seed uint64) {
 		s.workers[i] = s.worker(i)
 	}
 	part := func(of int, from, to float64) int { return int(float64(of) * (from + (to-from)*r.Float64())) }
+	// The two jumps of the clock have a source of their own: how much is drawn
+	// from r before them depends on timing.
+	drawn := rand.New(rand.NewPCG(seed, 15))
+	jumps := []time.Duration{2 * time.Minute, time.Hour, -time.Hour}
+	first, second := jumps[drawn.IntN(len(jumps))], jumps[drawn.IntN(len(jumps))]
 
 	// A worker dies holding a message; which one and whether the provider has
 	// the message already is drawn.
@@ -93,11 +99,15 @@ func run(t *testing.T, binaries string, seed uint64) {
 	// open for longer than a request and its result take.
 	s.workers[victim].kill()
 	now := s.databaseTime()
+	if err := s.pool.QueryRow(context.Background(), "SELECT clock_timestamp()").Scan(&s.killed); err != nil {
+		t.Fatal(err)
+	}
 	s.proxy.mu.Lock()
 	s.killedAt, s.died = now, time.Now()
 	s.proxy.mu.Unlock()
 	close(killed.release)
 	restart := s.proxy.seen() + 40 + r.IntN(60)
+	s.jump(first) // while the dead worker's messages are still leased to it
 
 	s.proxy.until(part(a, .18, .24), "the first withdrawal", s)
 	s.withdraw(5+r.IntN(5), nil)
@@ -125,6 +135,7 @@ func run(t *testing.T, binaries string, seed uint64) {
 	s.wait("the requests on their way at a withdrawal", func() bool {
 		return bad.full() && failing.full() && late.full() && gone.full()
 	})
+	s.jump(second) // while requests are cut and in the network
 	close(bad.release)
 	s.withdraw(0, append(failing.people(s), late.people(s)...))
 	close(failing.release)

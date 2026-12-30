@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -32,7 +33,7 @@ func main() {
 }
 
 // run serves until ctx ends. It reads its settings with getenv and opens its
-// listener only after the database is prepared.
+// listener only after the database is prepared and the steady clock moves.
 func run(ctx context.Context, getenv func(string) string, listen func() (net.Listener, error)) error {
 	s, err := readSettings(getenv)
 	if err != nil {
@@ -63,6 +64,20 @@ func serve(ctx context.Context, s settings, model httpapi.LLM, listen func() (ne
 		return err
 	}
 	defer pool.Close()
+	// The clock of the waits is kept until the server has ended, and ends while
+	// the pool is still open.
+	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
+	var clock sync.WaitGroup
+	clock.Go(func() { db.KeepTime(keeping, pool) })
+	defer func() {
+		stopKeeping()
+		clock.Wait()
+	}()
+	// An attempt of the LLM must not begin before the clock has started.
+	db.TimeMoves(ctx, pool)
+	if ctx.Err() != nil {
+		return nil
+	}
 	store := db.NewStore(pool)
 	store.Model = model.Name
 	campaigns := httpapi.NewCampaigns(store, model)

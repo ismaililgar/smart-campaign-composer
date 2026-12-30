@@ -88,6 +88,9 @@ const waiting = computed(() => {
   return p ? p.queued + p.sending : 0
 })
 
+// What a stop can still cancel: also the uncertain messages that are still tried.
+const unsettled = computed(() => waiting.value + (props.campaign.progress?.uncertain_open ?? 0))
+
 // Stopping cannot be taken back, so it is asked first.
 const stoppable = computed(() => {
   const p = props.campaign.progress
@@ -189,9 +192,9 @@ const unconfirmed = computed(() => !!props.preview?.repeats.length && !confirmed
         data-test="stop-question"
       >
         <p id="stop-question">
-          Gönderim durdurulsun mu? Bekleyen {{ number(waiting) }} mesaj var; en çok bu kadarı iptal
-          edilir, şu anda yolda olanlar yine de ulaşabilir. Gönderilmiş mesajlar geri alınamaz ve
-          durdurulan gönderim yeniden başlatılamaz.
+          Gönderim durdurulsun mu? Henüz sonuçlanmamış {{ number(unsettled) }} mesaj var; en çok bu kadarı
+          iptal edilir. Sağlayıcının kabul ettiği mesajlar geri alınamaz; kesin yanıt alınamayanlar
+          belirsiz kalır. Durdurulan gönderim yeniden başlatılamaz.
         </p>
         <button type="button" data-test="stop-yes" :disabled="sending" @click="confirmStop">
           Evet, durdur

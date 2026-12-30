@@ -43,12 +43,12 @@ var listedContent = []mutant{
 	// One production at a time, and versions.
 	{"a claim does not look at the version", textsFile, "id = $1 AND version = $2 AND", "id = $1 AND $2::int > 0 AND"},
 	{"a claim does not look at the segment", textsFile, "AND state = 'ready' AND approved_at", "AND approved_at"},
-	{"two productions at once", textsFile, "\tAND (content_ends_at IS NULL OR content_ends_at <= now())`", "`"},
+	{"two productions at once", textsFile, "\tAND (content_ends_at IS NULL OR content_ends_at <= steady_now())`", "`"},
 	{"a claim keeps the version", textsFile, "SET version = version + 1, content_attempt", "SET version = version, content_attempt"},
 	{"a result keeps the version", textsFile, "SET version = version + 1, content_ends_at", "SET version = version, content_ends_at"},
 	{"a channel keeps the version", textsFile, "SET version = version + 1, sms_on", "SET version = version, sms_on"},
-	{"a late result is taken", textsFile, "AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`,\n\t\tid, attempt, problem", "AND content_attempt = $2 AND approved_at IS NULL`,\n\t\tid, attempt, problem"},
-	{"the result of another attempt is taken", textsFile, "WHERE id = $1 AND content_attempt = $2 AND content_ends_at > now() AND approved_at IS NULL`,\n\t\tid, attempt, problem", "WHERE id = $1 AND $2::int > 0 AND content_ends_at > now() AND approved_at IS NULL`,\n\t\tid, attempt, problem"},
+	{"a late result is taken", textsFile, "AND content_attempt = $2 AND content_ends_at > steady_now() AND approved_at IS NULL`,\n\t\tid, attempt, problem", "AND content_attempt = $2 AND approved_at IS NULL`,\n\t\tid, attempt, problem"},
+	{"the result of another attempt is taken", textsFile, "WHERE id = $1 AND content_attempt = $2 AND content_ends_at > steady_now() AND approved_at IS NULL`,\n\t\tid, attempt, problem", "WHERE id = $1 AND $2::int > 0 AND content_ends_at > steady_now() AND approved_at IS NULL`,\n\t\tid, attempt, problem"},
 	{"a failure wipes the text", textsFile, "sms_text = CASE WHEN $3::text = '' THEN $4 ELSE sms_text END", "sms_text = $4"},
 	{"both channels off", textsFile, "if !on.SMS && !on.Email {", "if false {"},
 

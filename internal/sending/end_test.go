@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -48,22 +49,29 @@ func (w world) history(where string, attempts ...attempt) {
 	}
 }
 
-// asked gives the questions about a message to get and the messages to post.
-// The provider is always ready.
-func asked(get, post http.Handler) http.Handler {
+// isCancel says whether a path is that of the cancel of a key.
+func isCancel(path string) bool {
+	return strings.HasPrefix(path, "/messages/") && strings.HasSuffix(path, "/cancel")
+}
+
+// asked gives the cancels to cancel and the messages to post. The provider is
+// always ready; it has nothing else.
+func asked(cancel, post http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == "GET" && r.URL.Path == "/readyz":
 			reply(200, `{"status":"ok"}`)(w, r)
-		case r.Method == "GET":
-			get.ServeHTTP(w, r)
-		default:
+		case r.Method == "POST" && isCancel(r.URL.Path):
+			cancel.ServeHTTP(w, r)
+		case r.Method == "POST" && r.URL.Path == "/messages":
 			post.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
 		}
 	})
 }
 
-var noRecordOfIt = reply(404, `{"error":"no record of the key"}`)
+var saysCancelled = reply(200, `{"state":"cancelled"}`)
 
 // idle says that no attempt is open.
 func (w world) idle() bool {
@@ -111,7 +119,7 @@ func TestTheHourBeginsWithTheFirstRequestThatLeft(t *testing.T) {
 			w := newWorld(t, 1)
 			w.campaign(1, 1, one)
 			w.history("true", c.earlier...)
-			d := open(t, asked(noRecordOfIt, accepted))
+			d := open(t, asked(saysCancelled, accepted))
 			r := w.send(d.url)
 			r.until("a final state", func() bool { return w.states() != "sending 1" })
 			want, posts := "failed 1", 0
@@ -138,7 +146,7 @@ func TestNoRequestLeavesAfterTheHour(t *testing.T) {
 	w.campaign(1, 1, one)
 	w.history("true", unanswered(time.Hour-2*time.Second))
 	held := w.holdSlots()
-	d := open(t, asked(noRecordOfIt, accepted))
+	d := open(t, asked(saysCancelled, accepted))
 	r := w.send(d.url)
 	r.until("taken", func() bool { return w.text("SELECT attempt FROM messages") == "2" })
 	time.Sleep(2500 * time.Millisecond)
@@ -159,7 +167,7 @@ func TestTheWaitDoesNotPassTheEndOfTheHour(t *testing.T) {
 		earlier = append(earlier, unanswered(time.Minute))
 	}
 	w.history("true", earlier...)
-	d := open(t, asked(noRecordOfIt, reply(503, `{}`)))
+	d := open(t, asked(saysCancelled, reply(503, `{}`)))
 	r := w.send(d.url)
 	r.until("the request and its end", func() bool { return postCount(d) == 1 && w.ended(9) > 0 })
 	const past = `SELECT round(extract(epoch FROM m.next_at - a.sent_at - interval '1 hour'), 2)
@@ -177,7 +185,7 @@ func TestA4xxIsNotTriedAgain(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, 1)
 			w.campaign(1, 1, one)
-			d := open(t, asked(noRecordOfIt, reply(status, `{"error":"no"}`)))
+			d := open(t, asked(saysCancelled, reply(status, `{"error":"no"}`)))
 			r := w.send(d.url)
 			r.until("an outcome", w.answered)
 			time.Sleep(300 * time.Millisecond)
@@ -195,7 +203,7 @@ func TestA4xxIsNotTriedAgain(t *testing.T) {
 }
 
 // Row 9 and path 18: a 4xx after an attempt that may have arrived is not final:
-// the provider is asked first, no earlier than 10 s after the request.
+// the provider is told to cancel first, at once.
 func TestA4xxAfterALostAnswerIsAskedAboutBeforeItIsFinal(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -203,12 +211,12 @@ func TestA4xxAfterALostAnswerIsAskedAboutBeforeItIsFinal(t *testing.T) {
 		record http.HandlerFunc
 		state  string
 	}{
-		"400":                    {400, noRecordOfIt, "failed"},
-		"401":                    {401, noRecordOfIt, "failed"},
-		"403":                    {403, noRecordOfIt, "failed"},
-		"404":                    {404, noRecordOfIt, "failed"},
-		"409":                    {409, noRecordOfIt, "failed"},
-		"422":                    {422, noRecordOfIt, "failed"},
+		"400":                    {400, saysCancelled, "failed"},
+		"401":                    {401, saysCancelled, "failed"},
+		"403":                    {403, saysCancelled, "failed"},
+		"404":                    {404, saysCancelled, "failed"},
+		"409":                    {409, saysCancelled, "failed"},
+		"422":                    {422, saysCancelled, "failed"},
 		"422, but it was sent":   {422, reply(200, `{"state":"accepted","id":1}`), "sent"},
 		"401, and it was sent":   {401, reply(200, `{"state":"accepted","id":1}`), "sent"},
 		"401, and it is refused": {401, reply(200, `{"state":"refused","reason":"address_rejected"}`), "failed"},
@@ -220,13 +228,8 @@ func TestA4xxAfterALostAnswerIsAskedAboutBeforeItIsFinal(t *testing.T) {
 			w.history("true", unanswered(minutes10))
 			d := open(t, asked(c.record, reply(c.status, `{"error":"no"}`)))
 			r := w.send(d.url)
-			r.until("the answer", func() bool { return postCount(d) == 1 && w.ended(1) == 1 })
-			time.Sleep(700 * time.Millisecond)
-			if states, q := w.states(), questions(d); states != "sending 1" || q != 0 {
-				t.Errorf("right after the 4xx: %s, %d questions; want sending 1, 0", states, q)
-			}
-			w.age(2 * time.Minute)
 			r.until("a final state", func() bool { return w.states() != "sending 1" })
+			w.atOnce(d)
 			if got := w.states(); got != c.state+" 1" {
 				t.Errorf("%s, want %s 1", got, c.state)
 			}
@@ -234,6 +237,23 @@ func TestA4xxAfterALostAnswerIsAskedAboutBeforeItIsFinal(t *testing.T) {
 				t.Errorf("%d messages and %d questions, want 1 and 1", p, q)
 			}
 		})
+	}
+}
+
+// atOnce fails unless the cancel followed the last message within 5 s.
+func (w world) atOnce(d *door) {
+	w.t.Helper()
+	var posted, cancelled time.Time
+	for _, a := range d.arrivals() {
+		switch {
+		case a.path == "/messages":
+			posted = a.at
+		case isCancel(a.path):
+			cancelled = a.at
+		}
+	}
+	if after := cancelled.Sub(posted); cancelled.IsZero() || after > 5*time.Second {
+		w.t.Errorf("the cancel left %s after the message, want at once", after)
 	}
 }
 
@@ -291,13 +311,8 @@ func TestThePermanentRefusalOfTheProviderIsFinal(t *testing.T) {
 		})
 		d := open(t, asked(h, first(lost(h), h)))
 		r := w.send(d.url)
-		r.until("the second answer", func() bool { return postCount(d) == 2 && w.ended(1) == 1 })
-		time.Sleep(700 * time.Millisecond)
-		if states, q := w.states(), questions(d); states != "sending 1" || q != 0 {
-			t.Errorf("right after the second answer: %s, %d questions; want sending 1, 0", states, q)
-		}
-		w.age(2 * time.Minute)
-		r.until("a final state", func() bool { return w.states() != "sending 1" })
+		r.until("a final state", w.allFinal)
+		w.atOnce(d)
 		if got := w.states(); got != "failed 1" || postCount(d) != 2 || questions(d) != 1 {
 			t.Errorf("%s, %d messages, %d questions; want failed 1, 2, 1", got, postCount(d), questions(d))
 		}

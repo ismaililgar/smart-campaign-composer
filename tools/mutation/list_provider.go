@@ -28,12 +28,12 @@ var listedProvider = []mutant{
 	{"unreadable text is stored changed", providerFile, "case !readAsSent(m.Address + m.Subject + m.Body):", "case false && !readAsSent(m.Address+m.Subject+m.Body):"},
 
 	// The limit.
-	{"101 in a second", limitFile, "OFFSET 99 LIMIT 1", "OFFSET 100 LIMIT 1"},
-	{"99 in a second", limitFile, "OFFSET 99 LIMIT 1", "OFFSET 98 LIMIT 1"},
+	{"101 in a second", limitFile, "LIMIT 1 OFFSET 99", "LIMIT 1 OFFSET 100"},
+	{"99 in a second", limitFile, "LIMIT 1 OFFSET 99", "LIMIT 1 OFFSET 98"},
 	{"a window shorter than a second", limitFile, "t - interval '1 second'", "t - interval '900 milliseconds'"},
 	{"no lock for a channel", limitFile, `WHERE name = $1 FOR UPDATE", m.Channel)`, `WHERE name = $1", m.Channel)`},
-	{"one limit for both channels", limitFile, "WHERE channel = $1 AND passed ORDER BY", "WHERE $1::text IS NOT NULL AND passed ORDER BY"},
-	{"refused requests count too", limitFile, "AND passed ORDER BY at DESC", "ORDER BY at DESC"},
+	{"one limit for both channels", limitFile, "WHERE channel = $1 AND passed\n\t\t\t\tORDER BY id", "WHERE $1::text IS NOT NULL AND passed\n\t\t\t\tORDER BY id"},
+	{"refused requests count too", limitFile, "WHERE channel = $1 AND passed\n\t\t\t\tORDER BY id", "WHERE channel = $1\n\t\t\t\tORDER BY id"},
 	{"the time is read before the turn", limitFile, "SELECT clock_timestamp() AS t", "SELECT transaction_timestamp() AS t"},
 	{"a refused request goes on", providerFile, "case !j.passed || outcome == RateLimited:", "case outcome == RateLimited:"},
 	{"a message over the limit is stored", limitFile, "FROM judged WHERE passed AND $8", "FROM judged WHERE $8"},
@@ -42,7 +42,25 @@ var listedProvider = []mutant{
 	{"Retry-After of no seconds", providerFile, `retry := "1"`, `retry := "0"`},
 	{"Retry-After is a date cut short", providerFile, "at.Add(2*time.Second - time.Nanosecond)", "at.Add(time.Second)"},
 	{"one alternation for both channels", providerFile, "p.refusals[channel].Add(1)", `p.refusals["sms"].Add(1)`},
-	{"the limit is open again exactly a second later", limitFile, ") < t - interval '1 second'", ") <= t - interval '1 second'"},
+	{"the machine's second is shorter", limitFile, "settled < $12::bigint - 1000000000", "settled < $12::bigint - 850000000"},
+	{"the machine's second is longer", limitFile, "settled < $12::bigint - 1000000000", "settled < $12::bigint - 1200000000"},
+	{"records of another boot that lie ahead shut the channel", limitFile, " OR at > t END", " END"},
+	{"the limit is open again exactly a second after another boot", limitFile, "at < t - interval '1 second'", "at <= t - interval '1 second'"},
+	{"records of another boot do not count", limitFile, "ELSE at < t - interval '1 second' OR at > t END", "ELSE true END"},
+	{"the clock of the database judges this boot too", limitFile, "coalesce(settled < $12::bigint - 1000000000, false)", "coalesce(settled < $12::bigint - 1000000000, false) AND at < t - interval '1 second'"},
+
+	// A cancelled key.
+	{"a cancel is answered but not stored", providerFile, "err = p.pool.SendBatch(ctx, batch).Close()\n\treturn a, err\n}\n\n// look", "p.pool.SendBatch(ctx, batch).Close()\n\treturn answer{State: cancelled}, nil\n}\n\n// look"},
+	{"a cancel changes an accepted message", providerFile, "ON CONFLICT (key) DO UPDATE SET key = messages.key", "ON CONFLICT (key) DO UPDATE SET state = 'cancelled'"},
+	{"a cancel is recorded as passed", providerFile, "nullif(channel, ''), $1, false,\n\t\t\t\tCASE state", "nullif(channel, ''), $1, true,\n\t\t\t\tCASE state"},
+	{"a cancelled key is another content", providerFile, "case a.State == cancelled: // whatever", "case j.same && a.State == cancelled: // whatever"},
+	{"a message with a cancelled key is accepted", providerFile, "writeJSON(w, http.StatusGone, answer{State: a.State})", "writeJSON(w, http.StatusOK, answer{State: \"accepted\"})"},
+	{"a gone message is recorded as another content", limitFile, "WHEN state = 'cancelled' THEN 'gone'\n", "\n"},
+
+	// A repeat says so.
+	{"the first acceptance is marked as a repeat", providerFile, "if j.known {", "if true {"},
+	{"a repeat is not marked", providerFile, "if j.known {", "if false {"},
+	{"every message looks like a repeat to the database", limitFile, "EXISTS (SELECT FROM messages WHERE key = $2)", "EXISTS (SELECT FROM messages)"},
 
 	// The limit by the clock of the process.
 	{"the window is ignored", limitFile, "w.free(), boot, since).", "w.free() || true, boot, since)."},
@@ -58,7 +76,7 @@ var listedProvider = []mutant{
 	// A request answered 503 stores nothing afterwards.
 	{"a transaction has no end of its own", limitFile, "set_config('transaction_timeout', $1, true)", "set_config('application_name', $1, true)"},
 	{"a request does not hold its key", limitFile, "holdKey(ctx, first, m.Key)", `holdKey(ctx, first, m.Key+" ")`},
-	{"the state is told while the request is undecided", providerFile, "holdKey(ctx, batch, key)", `holdKey(ctx, batch, key+" ")`},
+	{"the state is told while the request is undecided", providerFile, "batch := &pgx.Batch{}\n\tholdKey(ctx, batch, key)", "batch := &pgx.Batch{}\n\tholdKey(ctx, batch, key+\" \")"},
 	{"a request that is read is not known to be undecided", providerFile, "p.pending.add(m.Key)", `p.pending.add(m.Key+" ")`},
 	{"a request is undecided until its delay is over", providerFile, "decided() // before the delay", "// decided() // before the delay"},
 	{"the channel is locked before the judging is sent", limitFile, "holdKey(ctx, first, m.Key)\n",
@@ -67,7 +85,7 @@ var listedProvider = []mutant{
 	// The limit by the clock of the machine, which providers on it share.
 	{"the time a message was settled is ignored", limitFile, "coalesce(settled < $12::bigint - 1000000000, false)", "true"},
 	{"a message not settled counts as settled long ago", limitFile, "coalesce(settled < $12::bigint - 1000000000, false)", "coalesce(settled < $12::bigint - 1000000000, true)"},
-	{"another boot is judged by the clock since this one", limitFile, "SELECT boot IS DISTINCT FROM $11 OR ", "SELECT "},
+	{"another boot is judged by the clock since this one", limitFile, "CASE WHEN boot = $11 THEN", "CASE WHEN $11::text IS NOT NULL THEN"},
 	{"a message is settled by a time before its commit", limitFile, "w.lastID, w.lastSince = id, after", "w.lastID, w.lastSince = id, after-(after-since)"},
 	{"nothing is settled", limitFile, "AND id <= $2`", "AND id < 0 AND id <= $2`"},
 	{"what another provider passed since is settled too", limitFile, "AND id <= $2`", "AND (id <= $2 OR true)`"},
@@ -106,7 +124,7 @@ var listedProvider = []mutant{
 	{"a temporary error stores the message", limitFile, "stores := outcome != Temporary && outcome != RateLimited", "stores := outcome != RateLimited"},
 	{"a random 429 stores the message", limitFile, "stores := outcome != Temporary && outcome != RateLimited", "stores := outcome != Temporary"},
 	{"a permanent refusal is an acceptance", limitFile, `state, reason = "refused", refusal`, `state, reason = "accepted", ""`},
-	{"no delay", providerFile, "if outcome == Delayed {\n\t\tselect", "if outcome == \"never\" {\n\t\tselect"},
+	{"no delay", providerFile, "if outcome == Delayed && j.record.State != cancelled {", "if false {"},
 	{"stored after the delay", providerFile, "j, err := p.judge(ctx, m, outcome)", "if outcome == Delayed {\n\t\ttime.Sleep(p.options.Delay)\n\t}\n\tj, err := p.judge(ctx, m, outcome)"},
 	{"a dropped request is answered", providerFile, "case outcome == Dropped:", "case false:"},
 	{"a dropped request stores nothing", providerFile, "j, err := p.judge(ctx, m, outcome)", "if outcome == Dropped {\n\t\tpanic(http.ErrAbortHandler)\n\t}\n\tj, err := p.judge(ctx, m, outcome)"},

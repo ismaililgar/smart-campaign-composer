@@ -59,7 +59,7 @@ var listedClarify = []mutant{
 	{"an answer is missing", roundsFile, "len(answers) != len(questions)", "len(answers) > len(questions)"},
 	{"a third round", roundsFile, "const MaxRounds = 2", "const MaxRounds = 3"},
 	{"questions of an old attempt", roundsFile, "AND attempt = $2 AND state = 'preparing'", "AND $2 = $2 AND state = 'preparing'"},
-	{"questions after the end of the attempt", roundsFile, "AND attempt_ends_at > now()", ""},
+	{"questions after the end of the attempt", roundsFile, "AND attempt_ends_at > steady_now()", ""},
 	{"an open question is tried again", "internal/db/campaigns.go", "AND NOT unanswered", ""},
 	{"a brief to rewrite is tried again", "internal/db/campaigns.go", "state NOT IN ('ready', 'rewrite')", "state <> 'ready'"},
 	{"the named channels are dropped", "internal/db/campaigns.go", "on = *o.Channels", "_ = *o.Channels"},

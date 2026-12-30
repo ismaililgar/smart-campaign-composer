@@ -15,6 +15,7 @@ type judgement struct {
 	passed bool
 	record answer // the record of the key afterwards
 	same   bool   // whether that record has the content of the message
+	known  bool   // whether the key had a record before this request
 }
 
 // judge records a request, says whether it passes the limit and, if it does and
@@ -31,7 +32,9 @@ type judgement struct {
 //
 // The second statement checks the key and records the message at once, so that
 // two requests with one key cannot both find it free. The update changes
-// nothing: it makes the statement return the row that was there.
+// nothing: it makes the statement return the row that was there. Whether there
+// was one is read by the same statement, which does not see its own insert;
+// every writer of the key holds it, so no other commits in between.
 func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judgement, error) {
 	state, reason := "accepted", ""
 	if outcome == Permanent {
@@ -80,20 +83,20 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 	batch.Queue(`UPDATE requests SET settled = $3 WHERE channel = $1 AND passed AND settled IS NULL AND id <= $2`,
 		m.Channel, w.lastID, w.lastSince)
 	// A request passes only if the 100th before it passed more than 1 s ago, by
-	// three clocks:
-	//   - the times in the database, read when the statement runs: after the
-	//     lock of the channel, and with the tables it writes to already open;
-	//   - those of the window of this process;
-	//   - the times of the machine at which messages were settled, against one
-	//     read before the statement is sent. One that is not settled counts as
-	//     committed just now. A record of another boot, or machine, is not
-	//     judged this way.
+	// two clocks that nobody can set:
+	//   - that of the window of this process;
+	//   - that of the machine: the time at which that message was settled,
+	//     against one read before the statement is sent. One that is not settled
+	//     counts as committed just now.
+	// The machine clock says nothing about a record of another boot, or machine.
+	// Only then the clock of the database decides, by the time of the record: it
+	// shuts the channel if that lies within the last second. A time ahead does
+	// not: the clock was set back since.
 	batch.Queue(`
 		WITH judged AS MATERIALIZED (
-			SELECT t, coalesce((
-				SELECT at FROM requests WHERE channel = $1 AND passed ORDER BY at DESC OFFSET 99 LIMIT 1
-			) < t - interval '1 second', true) AND $10 AND coalesce((
-				SELECT boot IS DISTINCT FROM $11 OR coalesce(settled < $12::bigint - 1000000000, false)
+			SELECT t, $10 AND coalesce((
+				SELECT CASE WHEN boot = $11 THEN coalesce(settled < $12::bigint - 1000000000, false)
+					ELSE at < t - interval '1 second' OR at > t END
 				FROM requests WHERE channel = $1 AND passed
 				ORDER BY id DESC LIMIT 1 OFFSET 99
 			), true) AS passed
@@ -107,17 +110,19 @@ func (p *provider) judge(ctx context.Context, m Message, outcome Outcome) (judge
 			INSERT INTO requests (at, channel, key, passed, boot, outcome)
 			SELECT t, $1, $2, passed, $11, CASE
 				WHEN NOT passed THEN 'over_limit'
+				WHEN state = 'cancelled' THEN 'gone'
 				WHEN NOT same THEN 'conflict'
 				WHEN state = 'refused' THEN 'refused'
 				ELSE $9 END
 			FROM judged LEFT JOIN stored ON true
 			RETURNING id
 		)
-		SELECT (SELECT id FROM recorded), t, passed, coalesce(state, ''), coalesce(id, 0), at, coalesce(reason, ''), coalesce(same, false)
+		SELECT (SELECT id FROM recorded), t, passed, coalesce(state, ''), coalesce(id, 0), at, coalesce(reason, ''), coalesce(same, false),
+			EXISTS (SELECT FROM messages WHERE key = $2)
 		FROM judged LEFT JOIN stored ON true`,
 		m.Channel, m.Key, m.Address, m.Subject, m.Body, state, reason, stores, answered, w.free(), boot, since).
 		QueryRow(func(row pgx.Row) error {
-			return row.Scan(&id, &j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same)
+			return row.Scan(&id, &j.at, &j.passed, &j.record.State, &j.record.ID, &j.record.At, &j.record.Reason, &j.same, &j.known)
 		})
 	batch.Queue("COMMIT")
 	// Close reads the results and reports the commit.

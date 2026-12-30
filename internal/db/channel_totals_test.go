@@ -23,7 +23,7 @@ func TestTheTotalsOfEveryChannel(t *testing.T) {
 		{"sent", []string{"not_sent", "accepted"}},                     // the first was never sent
 		{"sent", []string{"unknown", "no_answer", "found"}},            // asked about, not sent again
 		{"sent", []string{"", "accepted"}},                             // its first worker died: one
-		{"sending", []string{"unavailable", ""}},                       // not before its result
+		{"sending", []string{"unavailable", ""}},                       // uncertain: the 503 may have arrived
 		{"failed", []string{"unknown", "refused"}},                     // one
 		{"skipped", []string{"no_permission"}},
 		{"queued", nil},
@@ -66,7 +66,7 @@ func TestTheTotalsOfEveryChannel(t *testing.T) {
 	}
 	want := []db.ChannelTotals{
 		{Channel: "sms", Queue: 3, Retries: 5, Limited: 2,
-			States: states(map[db.MessageState]int{"queued": 2, "sending": 1, "sent": 6, "failed": 1, "skipped": 1})},
+			States: states(map[db.MessageState]int{"queued": 2, "uncertain": 1, "sent": 6, "failed": 1, "skipped": 1})},
 		{Channel: "email", Queue: 11, States: states(map[db.MessageState]int{"queued": 11})},
 	}
 	if got := totals(); !reflect.DeepEqual(got, want) {

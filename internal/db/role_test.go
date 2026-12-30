@@ -28,6 +28,7 @@ var appRights = map[string][]string{
 	"schema_migrations": nil,
 	"send_places":       nil,
 	"send_slots":        nil,
+	"steady_clock":      {"SELECT", "UPDATE"},
 }
 
 // asApp returns a pool on the database of pool whose statements run with the

@@ -21,14 +21,15 @@ const (
 	SlotLate  = 25 * time.Millisecond
 
 	// The time between two slots of a channel is slotWindow divided by
-	// slotShare less the late places: 11.5 ms without late ones. At most 100
-	// requests then arrive in a second: the 10 that waited and the 90 of the
-	// slots begun within slotWindow.
+	// slotShare less the late places: 12.06 ms without late ones. At most 95
+	// requests then arrive in a second: the 10 that waited and the 85 of the
+	// slots begun within slotWindow. The 5 to spare are for requests the network
+	// kept and passes on together.
 	slotWindow = time.Second + SlotLate
-	slotShare  = 100 - places - 1
+	slotShare  = 100 - places - 5
 
-	// leaseAhead is the furthest the end of a lease can be from the clock of the
-	// database. Further ahead comes from a clock that was set back, and the
+	// leaseAhead is the furthest the end of a lease can be from the steady
+	// clock. Further ahead comes from a clock that was set back, and the
 	// message is due. The margin over LeaseTime is for a clock set back by a
 	// little just after a take: without it that take would be free at once.
 	leaseAhead = LeaseTime + 500*time.Millisecond
@@ -55,6 +56,7 @@ type Result struct {
 	Outcome, Reason string        // of the attempt; a final message keeps the reason too
 	SentAgo         time.Duration // since the request left; 0: nothing was sent
 	Wait            time.Duration // not final: until the next try; 0: due at once
+	Arrived         bool          // the provider has an earlier request of the message; not written
 }
 
 // Queue hands out the messages.
@@ -66,34 +68,46 @@ func NewQueue(pool *pgxpool.Pool) *Queue { return &Queue{pool} }
 // Take leases up to limit due messages of channel, the oldest first, and records
 // an attempt for each. It is one statement: both happen or neither.
 func (q *Queue) Take(ctx context.Context, channel string, limit int) ([]Leased, error) {
-	// The comparison with leaseAhead needs clock_timestamp(): now() is the start
-	// of this statement, and a lease another taker committed after it would look
-	// too far ahead, so that the message is taken twice.
+	// The comparison with leaseAhead needs a steady_now() of its own for the row:
+	// the one in seen is from the start of this statement, and a lease another
+	// taker committed after it would look too far ahead, so that the message is
+	// taken twice. The first comparison with seen.at only keeps the second call
+	// from the rows that cannot be that far ahead.
+	//
+	// While the channel waits, only what a stop can close without a request is
+	// taken. A stop leaves no message queued.
 	rows, err := q.pool.Query(ctx, `
-		WITH due AS (
+		WITH seen AS MATERIALIZED (
+			-- A wait that began ahead of the clock is left to Slot, which starts
+			-- it again.
+			SELECT t.at, EXISTS (SELECT FROM send_slots s WHERE s.channel = $1
+				AND s.blocked_until > t.at AND s.blocked_at <= t.at) AS blocked
+			FROM (SELECT steady_now() AS at) t
+		), due AS (
 			SELECT id FROM messages m
 			WHERE channel = $1 AND state IN ('queued', 'sending')
-				AND (next_at IS NULL OR next_at <= now()
-					OR next_at > clock_timestamp() + $4::interval AND NOT waiting
-					OR next_at > clock_timestamp() + $5::interval
+				AND (next_at IS NULL OR next_at <= (SELECT at FROM seen)
+					OR next_at > (SELECT at FROM seen) + $4::interval AND NOT waiting
+						AND next_at > steady_now() + $4::interval
+					OR next_at > (SELECT at FROM seen) + $5::interval AND next_at > steady_now() + $5::interval
 					-- After a send that failed for the moment there is no next one
 					-- if the campaign is stopped. Read here, because the result
 					-- and the stop can commit at once and neither sees the other.
-					-- The waits before a question stay.
+					-- The waits after a cancel stay.
 					OR waiting
 						AND EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id)
 						AND EXISTS (SELECT FROM attempts a WHERE a.message_id = m.id AND a.number = m.attempt
 							AND a.outcome IN ('unknown', 'unavailable')))
 				AND EXISTS (SELECT FROM campaigns c WHERE c.id = m.campaign_id AND c.approved_at IS NOT NULL)
-				-- Nothing of a channel that waits. A wait that began ahead of the
-				-- clock is left to Slot, which starts it again.
-				AND NOT EXISTS (SELECT FROM send_slots s WHERE s.channel = $1
-					AND s.blocked_until > clock_timestamp() AND s.blocked_at <= clock_timestamp())
+				AND (NOT (SELECT blocked FROM seen) OR state = 'sending'
+					AND EXISTS (SELECT FROM campaign_stops s WHERE s.campaign_id = m.campaign_id)
+					AND NOT EXISTS (SELECT FROM attempts a WHERE a.message_id = m.id
+						AND (a.outcome IS NULL OR a.outcome NOT IN `+neverArrived+`)))
 			ORDER BY id LIMIT $2
 			FOR UPDATE SKIP LOCKED
 		), taken AS (
 			UPDATE messages m SET state = 'sending', attempt = attempt + 1, waiting = false,
-				next_at = clock_timestamp() + $3::interval
+				next_at = steady_now() + $3::interval
 			FROM due WHERE m.id = due.id
 			RETURNING m.*
 		), recorded AS (
@@ -134,13 +148,13 @@ func (q *Queue) Finish(ctx context.Context, m Leased, r Result) (written bool, e
 			UPDATE messages m SET state = coalesce(nullif($3, ''), state),
 				reason = CASE WHEN $3 = '' THEN m.reason ELSE $5 END,
 				waiting = $7::interval > '0',
-				next_at = CASE WHEN $3 = '' THEN clock_timestamp() + $7::interval ELSE m.next_at END
+				next_at = CASE WHEN $3 = '' THEN steady_now() + $7::interval ELSE m.next_at END
 			FROM open
 			WHERE m.id = open.message_id AND m.attempt = open.number
-				AND m.state = 'sending' AND m.next_at > clock_timestamp()
+				AND m.state = 'sending' AND m.next_at > steady_now()
 			RETURNING m.id, m.attempt
 		)
-		UPDATE attempts a SET sent_at = clock_timestamp() - $6::interval, ended_at = clock_timestamp(),
+		UPDATE attempts a SET sent_at = steady_now() - $6::interval, ended_at = clock_timestamp(),
 			outcome = $4, reason = $5
 		FROM held WHERE a.message_id = held.id AND a.number = held.attempt`,
 		m.ID, m.Attempt, string(r.State), r.Outcome, r.Reason, sentAgo, r.Wait)

@@ -96,7 +96,7 @@ const (
 
 // post sends m once and returns what came of it. The reasons are of our own
 // words: an answer may quote what it was sent.
-func (s *Sender) post(m db.Leased) (db.Result, trace) {
+func (s *Sender) post(m db.Leased) (result db.Result, left trace) {
 	// The key is in the body only: with a header Idempotency-Key, Go repeats a
 	// dropped request by itself.
 	body, err := json.Marshal(struct {
@@ -124,6 +124,9 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 		return unknown(m, reason), left
 	}
 	defer drain(response)
+	// Whatever else the answer says.
+	arrived := response.Header.Get("Idempotent-Replayed") == "true"
+	defer func() { result.Arrived = arrived }()
 
 	status := fmt.Sprintf("HTTP %d", response.StatusCode)
 	switch response.StatusCode {
@@ -134,6 +137,14 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 			return unknown(m, "an answer that does not say accepted"), over
 		}
 		return db.Result{State: "sent", Outcome: "accepted"}, over
+	case http.StatusGone:
+		// The provider's own answer for a key that was cancelled: nothing was or
+		// will be delivered. Any other 410 is a 4xx like the rest.
+		var answer struct{ State string }
+		read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+		if err == nil && json.Unmarshal(read, &answer) == nil && answer.State == "cancelled" {
+			return db.Result{State: "skipped", Outcome: "refused", Reason: "no permission"}, over
+		}
 	case http.StatusTooManyRequests:
 		log.Printf("message %d: %s", m.ID, status)
 		// The wait is the one of the channel; see Sender.send.
@@ -143,7 +154,7 @@ func (s *Sender) post(m db.Leased) (db.Result, trace) {
 	if response.StatusCode >= 400 && response.StatusCode < 500 {
 		return db.Result{State: "failed", Outcome: "refused", Reason: "refused by the provider: " + status}, over
 	}
-	result := unknown(m, status)
+	result = unknown(m, status)
 	if response.StatusCode >= 500 {
 		result.Outcome = "unavailable" // answered: it is not on its way any more
 	}
@@ -174,9 +185,10 @@ func drain(response *http.Response) {
 func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
 	switch {
 	case r.Outcome == "rate_limited": // due at once: it is the channel that waits
-	case r.Outcome == "refused" && d.MayHaveArrived:
-		// An earlier request may have arrived, so this refusal is not the end.
-		r.State, r.Wait = "", db.AskAfter
+	case r.State == "failed" && d.MayHaveArrived:
+		// An earlier request may have arrived, so this refusal is not the end:
+		// due at once, to be cancelled.
+		r.State = ""
 	case r.State == "":
 		// Never past the hour: then it is due, to be closed.
 		r.Wait = max(min(growingWait(d.Tries), d.SendLeft-since), 0)
@@ -184,7 +196,7 @@ func afterSend(r db.Result, d db.Decision, since time.Duration) db.Result {
 	return r
 }
 
-// growingWait is the wait after a send or a question that failed for the
+// growingWait is the wait after a send or a cancel that failed for the
 // moment, when tries earlier ones did too: 2 s, doubled each time up to 200 s,
 // and up to half of it more at random, so that what failed together does not
 // come back together.
