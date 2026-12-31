@@ -342,3 +342,53 @@ describe('warnings and problems', () => {
     expect(reads('/api/campaigns/3/approval')).toBe(0)
   })
 })
+
+// The segment is stored a moment before its text begins. A page that reads in
+// between has to read again.
+describe('a page that reads between the segment and its text', () => {
+  const gap = json(campaign({ content: content('none', none) }))
+
+  it('shows the text after the answer to a question', async () => {
+    vi.useFakeTimers()
+    const s = stub({
+      'GET /api/campaigns/3': json(
+        campaign({
+          state: 'question',
+          conditions: undefined,
+          content: undefined,
+          questions: { round: 1, items: [{ text: 'Hangisi?', options: ['Bir', 'İki'] }] },
+        }),
+      ),
+      'POST /api/campaigns/3/answers': json({ id: 3 }, 202),
+    })
+    const app = await page()
+    s.answers['GET /api/campaigns/3'] = gap
+    await app.get('input[type="radio"]').setValue()
+    await get(app, 'questions').trigger('submit')
+    await settle()
+    noTexts(app)
+
+    s.answers['GET /api/campaigns/3'] = json(campaign())
+    await vi.advanceTimersByTimeAsync(1000)
+    expectTexts(app, texts)
+  })
+
+  it('shows the text when it is opened just then', async () => {
+    vi.useFakeTimers()
+    const s = stub({ 'GET /api/campaigns/3': gap })
+    const app = await page()
+    noTexts(app)
+
+    s.answers['GET /api/campaigns/3'] = json(campaign())
+    await vi.advanceTimersByTimeAsync(1000)
+    expectTexts(app, texts)
+  })
+
+  it('does not go on reading if no text begins', async () => {
+    vi.useFakeTimers()
+    const s = stub({ 'GET /api/campaigns/3': gap })
+    await page()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(s.reads()).toBeLessThanOrEqual(2)
+  })
+})
