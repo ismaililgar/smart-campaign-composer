@@ -249,8 +249,10 @@ Reasons and measurements are in `DECISIONS.md`.
 |---|---|
 | `DECISIONS.md`, `docs/adr/` | What we chose, the alternatives and why |
 | `GLOSSARY.md` | The terms used in the code and the documents |
+| [docs/commits.md](docs/commits.md) | How to read the commits: the merges in order, commands, a worked example, weak points |
 | `CLAUDE.md` | Commands, structure, code rules and the way of working, for developers and agents |
 | `.scratch/campaign-composer/issues/` | Tickets with criteria, test scope and review records |
 | `ai-sessions/` | Raw records of the AI sessions |
+| [ai-sessions/README.md](ai-sessions/README.md) | How to read the sessions: who said what, a table of all sessions, where the user steered |
 
 The code and documents are in English; the screen is in Turkish, the marketer's language.

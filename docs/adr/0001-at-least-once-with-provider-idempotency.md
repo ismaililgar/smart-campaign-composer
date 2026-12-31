@@ -1,6 +1,6 @@
 # At-least-once delivery, with deduplication at the provider
 
-If the connection drops after the provider has accepted a message but before it could answer, we cannot know whether the message was sent; at that point we cannot prevent both loss and double sending on our own. We chose at-least-once because we consider it unacceptable for a message never to be sent and its state to be lost: every attempt for the same message carries the same idempotency key (campaign + person + channel), and the provider must deduplicate by this key.
+If the connection drops after the provider has accepted a message but before it could answer, we cannot know whether the message was sent; at that point we cannot prevent both loss and double sending on our own. We chose at-least-once because we consider it unacceptable for a message never to be sent and its state to be lost: every attempt for the same message carries the same idempotency key (campaign + person + channel, the campaign by a random UUID and not by its number), and the provider must deduplicate by this key.
 
 ## Options considered
 

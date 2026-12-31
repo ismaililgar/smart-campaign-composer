@@ -4,6 +4,119 @@ The main decision log of the project: what we chose, which alternatives we consi
 
 The "User ..." line says how a decision was made: the user **rejected the AI's proposal**, **steered it** (changed it or added a condition) or **accepted it with a reason**. Decisions without this line are AI proposals approved without further reasoning. Evidence: the records in `ai-sessions/`.
 
+**How to read it.** 74 decisions, in no strict order; nobody has to read them all. An entry has some of these parts: *Choice* (what we do), *Alternative* (what we did not), *Why*, *Tried* or *Measured* (what was run, with numbers), *Limitation* (what it costs or leaves open) and the "User ..." line. A decision that changed is usually not rewritten: the change stands in or below it with a date or a ticket, or in a later decision that names it. The latest one counts.
+
+**How to judge it.** Take one decision, read its *Limitation* and compare it with the code and with the known limitations in `README.md`. The "User ..." lines were written by the AI, since ticket 02 in the same turn; [ai-sessions/README.md](ai-sessions/README.md) says how to find what the user typed. Weak points: the file is long, some entries carry the history of several tickets, and entries about the way of working stand between those about the product.
+
+**If you read only ten:**
+
+1. [Delivery guarantee: at-least-once, with deduplication at the provider](#delivery-guarantee-at-least-once-with-deduplication-at-the-provider): what happens when nobody knows whether a message was sent.
+2. [What counts as the same message: campaign + person + channel](#what-counts-as-the-same-message-campaign--person--channel): the key that keeps a repeated send from reaching a person twice.
+3. [Rate limit: one central row per channel](#rate-limit-one-central-row-per-channel): 100 a second with several workers, measured on arrival; read "On one page" and skip the history.
+4. [Permission outranks retrying](#permission-outranks-retrying): what is done with an uncertain message after a withdrawal or a stop.
+5. [Approval: idempotent and tied to a version](#approval-idempotent-and-tied-to-a-version): two clicks or two tabs give one sending.
+6. [The limits of Claude's authority](#the-limits-of-claudes-authority): what a brief can never make the system do.
+7. [Claude does not read minds: it asks when unsure and shows its defaults](#claude-does-not-read-minds-it-asks-when-unsure-and-shows-its-defaults): why an ambiguous brief leads to a question.
+8. [Segment rule: nested AND/OR, an independent domain](#segment-rule-nested-andor-an-independent-domain): the rule Claude fills in, which is checked and never run as SQL.
+9. [Model and mock LLM](#model-and-mock-llm): why Sonnet, with its errors beside those of Haiku, and what runs without a key.
+10. [Development process: approved test scope, mandatory TDD and a hook](#development-process-approved-test-scope-mandatory-tdd-and-a-hook): why tests come first, and what went wrong before.
+
+**Where the user stepped in.** Lines that begin with "User rejected": 14, "User steered": 37, "User found": 3, "User accepted with a reason": 14 (`grep -cE '^ *- \*\*User steered' DECISIONS.md`, and so on). The most telling:
+
+- [Claude does not read minds: it asks when unsure and shows its defaults](#claude-does-not-read-minds-it-asks-when-unsure-and-shows-its-defaults): rejected: going on with the "plain reading" of the example brief.
+- [Rate limit: one central row per channel](#rate-limit-one-central-row-per-channel): rejected: leaving a measured excess to the refusals of the provider.
+- [Development process: approved test scope, mandatory TDD and a hook](#development-process-approved-test-scope-mandatory-tdd-and-a-hook): rejected: calling a test that was fitted to the code "harmless".
+- [A campaign can be stopped](#a-campaign-can-be-stopped): rejected: a campaign that cannot be stopped.
+- [Segment rule: nested AND/OR, an independent domain](#segment-rule-nested-andor-an-independent-domain): rejected: a flat list of conditions because it is simple.
+- [A brief sent again opens no second campaign](#a-brief-sent-again-opens-no-second-campaign): found: a brief sent twice could reach people twice.
+- [Permission outranks retrying](#permission-outranks-retrying): steered: two cases the AI had described as one.
+- [A gap has no label until it was tried](#a-gap-has-no-label-until-it-was-tried): steered: the AI played real holes down as "known limits".
+
+**Contents by theme:**
+
+- **Who gets what, and how often**
+  - [What counts as the same message: campaign + person + channel](#what-counts-as-the-same-message-campaign--person--channel)
+  - [The recipient list is fixed at approval, permission is checked before every send](#the-recipient-list-is-fixed-at-approval-permission-is-checked-before-every-send)
+  - [Delivery guarantee: at-least-once, with deduplication at the provider](#delivery-guarantee-at-least-once-with-deduplication-at-the-provider)
+  - [Approval: idempotent and tied to a version](#approval-idempotent-and-tied-to-a-version)
+  - [A brief sent again opens no second campaign](#a-brief-sent-again-opens-no-second-campaign)
+  - [A campaign can be stopped](#a-campaign-can-be-stopped)
+  - [Permission outranks retrying](#permission-outranks-retrying)
+  - [Withdrawing permission: a test screen with two scenarios](#withdrawing-permission-a-test-screen-with-two-scenarios)
+- **Sending: queue, limit, errors**
+  - [Database and queue: PostgreSQL only](#database-and-queue-postgresql-only)
+  - [Rate limit: one central row per channel](#rate-limit-one-central-row-per-channel)
+  - [Worker crashes: leases with a time limit](#worker-crashes-leases-with-a-time-limit)
+  - [Retry by type of error](#retry-by-type-of-error)
+  - [Behavior of the mock provider](#behavior-of-the-mock-provider)
+  - [Scale of the recipient count](#scale-of-the-recipient-count)
+- **Claude and the safety of a brief**
+  - [Two separate calls to Claude: segment first, then content](#two-separate-calls-to-claude-segment-first-then-content)
+  - [Claude does not read minds: it asks when unsure and shows its defaults](#claude-does-not-read-minds-it-asks-when-unsure-and-shows-its-defaults)
+  - [The backend writes the questions, and answers are data](#the-backend-writes-the-questions-and-answers-are-data)
+  - [An unsupported condition stops the flow](#an-unsupported-condition-stops-the-flow)
+  - [The limits of Claude's authority](#the-limits-of-claudes-authority)
+  - [The first rule the backend finds valid is final](#the-first-rule-the-backend-finds-valid-is-final)
+  - [A reading that nobody was asked about goes back to Claude once](#a-reading-that-nobody-was-asked-about-goes-back-to-claude-once)
+  - [The brief is compared with the rule, without the LLM](#the-brief-is-compared-with-the-rule-without-the-llm)
+  - [The segment is prepared in the background](#the-segment-is-prepared-in-the-background)
+  - [An upper limit on segments prepared at the same time](#an-upper-limit-on-segments-prepared-at-the-same-time)
+  - [Length of an answer: stopped while it is written](#length-of-an-answer-stopped-while-it-is-written)
+  - [Model and mock LLM](#model-and-mock-llm)
+  - [Claude's accuracy: a separate eval set](#claudes-accuracy-a-separate-eval-set)
+  - [Who wrote a segment and a text is stored with them](#who-wrote-a-segment-and-a-text-is-stored-with-them)
+- **Segment and texts**
+  - [Segment rule: nested AND/OR, an independent domain](#segment-rule-nested-andor-an-independent-domain)
+  - [Meaning of the segment conditions](#meaning-of-the-segment-conditions)
+  - [A rule that covers everyone is recognized by its result](#a-rule-that-covers-everyone-is-recognized-by-its-result)
+  - [Segment fields: a condition our data can answer is supported](#segment-fields-a-condition-our-data-can-answer-is-supported)
+  - [The marketer edits only the texts](#the-marketer-edits-only-the-texts)
+  - [Content limits](#content-limits)
+  - [Content: JSON bound to a schema, streamed field by field](#content-json-bound-to-a-schema-streamed-field-by-field)
+  - [Personalization variables](#personalization-variables)
+  - [Percentages and amounts in the text are compared with the brief](#percentages-and-amounts-in-the-text-are-compared-with-the-brief)
+  - [Texts typed by hand: the marketer decides, the checks of form stay](#texts-typed-by-hand-the-marketer-decides-the-checks-of-form-stay)
+- **Data, database and packages**
+  - [Seed data](#seed-data)
+  - [Seed: reference day and time of installation](#seed-reference-day-and-time-of-installation)
+  - ["Letter" in first and last names: the Latin alphabet](#letter-in-first-and-last-names-the-latin-alphabet)
+  - [Database role: requests have only the rights they need](#database-role-requests-have-only-the-rights-they-need)
+  - [Third-party packages and images](#third-party-packages-and-images)
+  - [Images stay official; attention goes to the packages](#images-stay-official-attention-goes-to-the-packages)
+  - [`npm audit` findings: left in a test dependency](#npm-audit-findings-left-in-a-test-dependency)
+- **Application, screens and measurements**
+  - [Go backend, Vue.js frontend](#go-backend-vuejs-frontend)
+  - [Processes and libraries](#processes-and-libraries)
+  - [Frontend: TypeScript, three main screens](#frontend-typescript-three-main-screens)
+  - [Live tracking: full summary over SSE](#live-tracking-full-summary-over-sse)
+  - [Metrics: an endpoint in Prometheus format, no Prometheus or Grafana](#metrics-an-endpoint-in-prometheus-format-no-prometheus-or-grafana)
+  - [No login](#no-login)
+  - [Bonus features are out of scope](#bonus-features-are-out-of-scope)
+- **Tests**
+  - [Test strategy: scenario, comparison and chaos tests](#test-strategy-scenario-comparison-and-chaos-tests)
+  - [Mutation testing: `make test-mutation`](#mutation-testing-make-test-mutation)
+  - [Race detector in `make test`](#race-detector-in-make-test)
+  - [Development process: approved test scope, mandatory TDD and a hook](#development-process-approved-test-scope-mandatory-tdd-and-a-hook)
+  - [Tests and code by separate agents where a fault is expensive](#tests-and-code-by-separate-agents-where-a-fault-is-expensive)
+  - [Planted faults and a blind check in the review of every ticket](#planted-faults-and-a-blind-check-in-the-review-of-every-ticket) (narrowed later)
+- **Way of working with the AI**
+  - [Review starts with the tests, and with what they do not cover](#review-starts-with-the-tests-and-with-what-they-do-not-cover)
+  - [A gap has no label until it was tried](#a-gap-has-no-label-until-it-was-tried)
+  - [Gaps are tested, not offered for acceptance](#gaps-are-tested-not-offered-for-acceptance)
+  - [Comments are not evidence](#comments-are-not-evidence)
+  - [Outcomes instead of mechanisms, and a look from outside](#outcomes-instead-of-mechanisms-and-a-look-from-outside)
+  - [Steering is recorded in the same turn and reported in the reply](#steering-is-recorded-in-the-same-turn-and-reported-in-the-reply)
+  - [Two ways of working: critical and plain](#two-ways-of-working-critical-and-plain)
+  - [Scope and order until the delivery](#scope-and-order-until-the-delivery)
+  - [A session holds one ticket](#a-session-holds-one-ticket)
+  - [Fewer rounds: tried proposals, gaps up front, a draft for the next ticket](#fewer-rounds-tried-proposals-gaps-up-front-a-draft-for-the-next-ticket)
+  - [Shorter tickets: fewer runs, less added on the way](#shorter-tickets-fewer-runs-less-added-on-the-way)
+  - [Independent work runs side by side](#independent-work-runs-side-by-side)
+  - [Language: English in the repository, Turkish on the screen](#language-english-in-the-repository-turkish-on-the-screen)
+  - [Commit size: one behavior, about 200 lines](#commit-size-one-behavior-about-200-lines) (replaced by the last one of this line)
+  - [Number of commits: one per meaningful step, history left as it is](#number-of-commits-one-per-meaningful-step-history-left-as-it-is) (rule replaced, the causes hold)
+  - [Commits: a branch per ticket, two commits per behavior, no target number](#commits-a-branch-per-ticket-two-commits-per-behavior-no-target-number)
+
 ## Go backend, Vue.js frontend
 
 - **Choice:** Go for the backend, Vue.js for the frontend.
@@ -405,7 +518,7 @@ The price: 83 instead of 100 messages a second, one short transaction for each, 
 
 ## Withdrawing permission: a test screen with two scenarios
 
-- **Not built (user, 2026-12-28):** ticket 15 was left out, see "Scope and order until the delivery"; there is no such screen. A permission withdrawn in the database is respected right before every message. What was decided:
+- **Not built (user, 2026-12-28):** ticket 15 was left out, see "Scope and order until the delivery"; there is no such screen. The case asks for no screen; it asks what happens when a permission is withdrawn after the approval, and that is built and tested (**user, 2027-01-01**, checked against the text of the case and the tests): the permission is read again right before every message, `internal/sending/permission_test.go` withdraws it at each step, and the chaos test does so while the real processes send. What had been decided:
 - **Choice:** A campaign and a channel are chosen, a random person's permission is withdrawn, and the result is verified on the same screen.
   - Before approval: the number of people drops by one, and after approval the person is not on the recipient list.
   - While sending: someone whose message is waiting is chosen; the person stays on the list, their message becomes "skipped: no permission", and no attempt is made at the provider.
