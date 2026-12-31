@@ -1,0 +1,42 @@
+# 25: Design of the screens
+
+**What to build:** The screens look like one finished product: aligned, readable, with states and errors that are seen at a glance. Only the look changes.
+
+**Blocked by:** nothing. Plain; the code of the page that reads again is in it too
+
+**Status:** in progress
+
+**Estimate:** 1 h, 25 min of them the user (proposed). Not done at 14:00 on 2027-01-01: the work stops, the user gets a proposal of what to cut, and no half design is merged. **Actual:** -
+
+- [ ] Every screen of the main flow follows one design: colors, type scale, spacing, states, messages, buttons
+- [ ] No feature is added, removed or changed; texts, behavior, `data-test` names and the expectations of the existing tests stay
+- [ ] No new package, no component library, nothing loaded from outside
+- [ ] Text has a contrast of at least 4.5, borders of fields and buttons and the focus at least 3; everything that can be used shows the keyboard focus
+- [ ] On a window 390 px wide nothing but the table of the sending scrolls sideways
+- [ ] A page that finds no text for several reads after the segment shows the text once it is written; the limitation in the README goes
+- [ ] The same steps are photographed before and after
+
+## Design
+
+- **Where:** one stylesheet, `web/src/style.css`, with the colors as variables; the repeated scoped styles of the components go. Templates get only classes, wrappers and the parentheses of a state in a span that is hidden to the eye.
+- **Colors:** page `#f4f6f7`, cards white, text `#1c2730`, secondary `#55636f`, one accent `#0f6070` for links, the main button and the focus.
+- **Type:** the font of the system; 24 px for the page, 18 px for a section, 16 px for text, 13 px for labels and notes. Numbers in tables have equal width.
+- **Spacing:** steps of 4 px; a card per section, 20 px inside, 16 px between; text at most 52 rem wide.
+- **States:** a label with the text of today and a color: grey for preparing, interrupted and stopped; accent for ready, sending and stopping; green for completed; amber for a question, not supported, not recognized and rewrite; red for failed. The text says it, the color only helps.
+- **Messages:** red for what failed, amber for a warning or a question before something that cannot be taken back; both with a border on the left.
+- **Buttons:** one filled main button per step (send, answer, save, approve); the others outlined; stop in red. At least 40 px high.
+
+## Test scope
+
+**Status:** approved by the user (2027-01-01), with the design and the changed test. The look itself is checked by hand with the pictures, by a calculation of the contrast and by walking through with the keyboard; the existing tests hold texts and behavior.
+
+| # | Case | Expected | Tried |
+|---|---|---|---|
+| 1 | The segment is ready, five reads find no text, then it is there | The page shows the text without a refresh | In a copy: fails with the code of today, passes with 10 more reads |
+| 2 | No text ever begins | At most 10 more reads, then none (60 s watched) | In a copy: passes |
+
+Test that would change: "does not go on reading if no text begins" (`web/src/views/CampaignContent.test.ts`).
+
+| Was | Becomes | Why |
+|---|---|---|
+| At most 2 reads within 10 s | At most 11 reads within 60 s | The page has to read on for as long as the text can still begin. Before a text begins the server may wait for the database, for at most 5 s per write; 10 reads, a second apart, are twice that |
