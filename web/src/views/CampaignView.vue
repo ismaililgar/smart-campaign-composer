@@ -51,6 +51,10 @@ const sending = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
 let reads = 0
+// Reads that found the segment without its text. The server waits at most 5 s
+// for the database before the text begins.
+let startingReads = 0
+const maxStartingReads = 10
 // An approval, a stop or an answer was tried and the campaign has not been read since: what
 // is shown may be out of date.
 const unread = ref(false)
@@ -196,8 +200,10 @@ async function load() {
     // An approved campaign has its own numbers, not those of today.
     if (!campaign.value.approved) await count()
     await readPreview()
-    // The content starts right after the segment is ready, maybe not yet.
-    const starting = before !== 'ready' && campaign.value.content?.state === 'none'
+    // The content starts right after the segment is ready, maybe not yet, and
+    // may never start.
+    if (before !== 'ready') startingReads = 0
+    const starting = campaign.value.content?.state === 'none' && startingReads++ < maxStartingReads
     // Until every message is final. After a read that failed the campaign is
     // read again first, which also tells why.
     const watched = !left && unsent() && !error.value && watch()
