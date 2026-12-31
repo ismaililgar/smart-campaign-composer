@@ -12,20 +12,22 @@ const columns = (c: ChannelCounts) => [c.sms, c.email, c.total]
     <strong>Dikkat: bu segment izni olan herkesi kapsıyor.</strong>
   </p>
   <table>
-    <tr>
-      <th></th>
-      <th>SMS</th>
-      <th>E-posta</th>
-      <th>Toplam</th>
-    </tr>
-    <tr>
-      <th>Seçilen kişi</th>
-      <td v-for="(n, i) in columns(recipients.selected)" :key="i">{{ number(n) }}</td>
-    </tr>
-    <tr>
-      <th>Ulaşılabilir kişi</th>
-      <td v-for="(n, i) in columns(recipients.reachable)" :key="i">{{ number(n) }}</td>
-    </tr>
+    <tbody>
+      <tr>
+        <th></th>
+        <th>SMS</th>
+        <th>E-posta</th>
+        <th>Toplam</th>
+      </tr>
+      <tr>
+        <th>Seçilen kişi</th>
+        <td v-for="(n, i) in columns(recipients.selected)" :key="i">{{ number(n) }}</td>
+      </tr>
+      <tr>
+        <th>Ulaşılabilir kişi</th>
+        <td v-for="(n, i) in columns(recipients.reachable)" :key="i">{{ number(n) }}</td>
+      </tr>
+    </tbody>
   </table>
   <p v-if="recipients.selected.total === 0" class="warning">
     Bu segmente uyan 0 kişi var. Brief'i değiştirip yeni bir kampanya oluşturun.
@@ -33,14 +35,12 @@ const columns = (c: ChannelCounts) => [c.sms, c.email, c.total]
 </template>
 
 <style scoped>
-.warning {
-  border: 2px solid #b45309;
-  background: #fef3c7;
-  padding: 0.75rem;
-}
 td,
 th {
-  padding: 0.25rem 0.75rem;
-  text-align: left;
+  padding-right: 1.25rem;
+}
+td:last-child,
+th:last-child {
+  padding-right: 0.4rem;
 }
 </style>

@@ -40,7 +40,7 @@ function save() {
 <template>
   <form @submit.prevent="save">
     <h4>Metni düzenle</h4>
-    <p>Değişkenler: {{ '\{\{first_name\}\}' }}, {{ '\{\{last_name\}\}' }}, {{ '\{\{city\}\}' }}</p>
+    <p class="note">Değişkenler: {{ '\{\{first_name\}\}' }}, {{ '\{\{last_name\}\}' }}, {{ '\{\{city\}\}' }}</p>
     <label v-for="field in fields" :key="field.name">
       {{ field.label }}
       <textarea v-model="typed[field.name]" :rows="field.rows" :data-test="`edit-${field.name}`"></textarea>
@@ -52,22 +52,26 @@ function save() {
       Kampanya siz yazarken değişti; bu metin kaydedilemez. Kayıtlı metin aşağıda. Gerekirse yazdığınızı
       kopyalayın, vazgeçip yeniden düzenleyin.
     </p>
-    <p v-else data-test="unsaved">Kaydedilmemiş metin onaylanamaz: önce kaydedin ya da vazgeçin.</p>
-    <button type="submit" data-test="save" :disabled="sending || conflict" @click.prevent="save">Kaydet</button>
+    <p v-else class="note" data-test="unsaved">Kaydedilmemiş metin onaylanamaz: önce kaydedin ya da vazgeçin.</p>
+    <button type="submit" class="main" data-test="save" :disabled="sending || conflict" @click.prevent="save">Kaydet</button>
     <button type="button" data-test="give-up" :disabled="sending" @click="emit('close')">Vazgeç</button>
   </form>
 </template>
 
 <style scoped>
-label,
-textarea {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
+form {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
-.warning {
-  border: 2px solid #b45309;
-  background: #fef3c7;
-  padding: 0.75rem;
+h4 {
+  margin-top: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+label {
+  display: block;
+  margin: 0.75rem 0;
 }
 </style>
