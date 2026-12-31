@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing. Plain; the code of the page that reads again is in it too
 
-**Status:** presented, waits for the user
+**Status:** done (approved by the user on 2027-01-01)
 
 **Estimate:** 1 h, 25 min of them the user (proposed). Not done at 14:00 on 2027-01-01: the work stops, the user gets a proposal of what to cut, and no half design is merged. **Actual:** about 16 min until the presentation, by the hook
 
@@ -63,3 +63,9 @@ Test that would change: "does not go on reading if no text begins" (`web/src/vie
 `make test-mutation` was not run again: it plants faults in Go code only, and nothing under `cmd`, `internal` and `tools` changed since its last run.
 
 `make test` at the commit of the design: exit 0 in 6 min 15 s, 341 Vue tests, 17 Go packages, 4 browser tests.
+
+## Handoff
+
+- **Next:** the guides for whoever reads the repository (commits, `DECISIONS.md`, `ai-sessions/README.md`) and the errors in documents that the reports found, on `main`. Then the last steps of 20's handoff: "kaydet" in a new session, the scan of the new records with their images, the push, a clean clone from GitHub, the mail (user).
+- The repository on GitHub is public already, not private as 20 says: every push is seen at once.
+- The script of the pictures and measurements is not in the repository; the pictures are in `~/Developer/insider-reports/tasarim/`.
