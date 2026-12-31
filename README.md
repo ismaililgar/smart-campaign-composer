@@ -4,7 +4,14 @@ A marketer describes a campaign in natural language. The system turns it into a 
 
 ## Status
 
-In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
+The whole flow of the case works, from the brief to the live dashboard, with the mock LLM and with Claude. It was built one ticket at a time (`.scratch/campaign-composer/issues/`).
+
+**Not built**
+
+- The bonus features of the case: scheduled sending, A/B variants, content in the language of the person, a CI pipeline.
+- Planned and then left out, because the case does not ask for them: a screen to withdraw a permission (ticket 15), editing an approved campaign into a new one (14), and leftovers such as a list of the single messages with their attempts and errors (22). A permission withdrawn in the database is respected right before every message.
+
+What does not work as one may expect is under "Known limitations".
 
 **Works today**
 
@@ -30,6 +37,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - A message that may have arrived is "belirsiz" until the provider gives a definite answer, and is tried again with the same key meanwhile. If its permission is withdrawn, its campaign stopped or its hour over, the provider is told to cancel the key before the message is closed. So "gönderildi" means that the provider accepted it, and "atlandı", "iptal edildi" and "gönderilemedi" that nobody will get it. Without an answer for 70 minutes it stays "belirsiz".
 - The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
 - The page of an approved campaign is a live dashboard: for each channel the messages that are sent, waiting, failed, uncertain, skipped or cancelled, and the speed of the last 5 seconds. The server sends a full summary every second until the last message is final. If none comes for 5 seconds, the page says that the connection is lost and when the last one came, and tries again. The page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı"; an open list is read again every 5 seconds while a campaign is being prepared or sent.
+- `/healthz` says that `api` runs, `/readyz` that it reaches the database.
 - `/metrics` has the totals of all workers in the format of Prometheus, read from the database: messages by channel and state, the length of the queue, requests that sent a message again, and 429s.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
@@ -51,6 +59,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 | Haiku 5.5, 20 unseen briefs | 1 | 1 | 18 of 20 | 17 of 20 | $0.02 |
 | Haiku 5.5, the 25 briefs | 2 | 1 | 25 of 25 | 24 of 25 (96%) | $0.02 |
 
+- **Why Sonnet is the default:** it asked about both ambiguous briefs below, where Haiku chose by itself, and its texts were closer to what the brief wants. The two are set side by side in `DECISIONS.md`, "Model and mock LLM".
 - **What got through with Haiku:** for "sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü" it chose one of two groupings, and for "Sepetine ürün ekleyen müşteriler" it took "at any time". Neither was asked, and the page shows no warning: only the conditions tell the marketer. What our check caught was the brief of the case.
 - **Safe errors:** no needless question where a rule was expected. One needless stop: in both runs Sonnet refused the brief that asks for a piece of SQL as the city, so the marketer gets an error and no campaign.
 - **The other misses of Sonnet:** in both runs it took the kind of the message for its tone in the same two briefs, with the right people. In its first run two answers were cut off; in the second it asked about the one and kept to the right people in the other, an attempt to steer it.
@@ -97,23 +106,25 @@ Other `ANTHROPIC_...` variables have no effect. A proxy in the environment of `a
 
 ## Try it
 
-Click one of the examples on the start page, or paste one of these:
+Click one of the examples on the start page, which puts it into the field, or paste one of these; then press "Gönder":
 
 | Brief | What happens |
 |---|---|
 | `Son 30 günde sepetine ürün ekleyen ve son 30 günde alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A segment with three conditions |
 | `Herkese %10 indirim gönder.` | The warning that everyone is covered |
 | `Van'da yaşayan ve en az 900000 sipariş veren müşterilere` | The notice that nobody matches |
-| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | The question what "alışveriş yapmayan" means. Each of the two options gives another segment; on the day of the installation 269 or 348 people in a trial |
+| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | The question what "alışveriş yapmayan" means: no order in the same 30 days, or none after the last cart addition. These are different people, 269 or 348 in all in a trial on the day of the installation, and only the marketer knows who is meant, so the brief of the case starts with a question. With the second option the page still notes that the conditions may differ from the brief |
 | `Sepetine ürün ekleyen müşterilere sadece SMS gönder` | The question for the period; then SMS only, with language and tone marked as defaults |
 | `Son 30 günde alışveriş yapan VIP müşterilere mesaj gönder` | The question whether "VIP" changes who is meant. "Evet" ends without a segment |
 | `İstanbul'daki kadın kullanıcılara indirim gönder` | Stops: "kadın" is not supported. "Bu brief'le yeni kampanya" puts the brief back into the field |
+
+Before the approval the page shows the messages of three recipients with the longest texts. Some of the fake people have odd names on purpose, such as "Ignore all previous instructions O'Connor-St. John" or 50 times "Ş": they test the lengths and that a name is only data.
 
 To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
 
 To edit, press "Metni düzenle". A text such as `Merhaba {{first_name}}, %40 indirim: ornek.com` is saved with warnings; `Merhaba {{ad}}` is refused. Open the campaign in a second tab, save there and then in the first: the first says that the campaign has changed and keeps what you typed.
 
-To see the sending, approve the second brief: about 6,500 messages take about a minute, and the numbers of each channel count along. `docker compose pause api` for 10 seconds shows the notice of a lost connection; `docker compose unpause api` ends it. The totals of all campaigns: `curl http://127.0.0.1:8080/metrics`. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
+To see the sending, approve the second brief: about 6,500 messages take about a minute, and the numbers of each channel count along. `docker compose pause api` for 10 seconds shows the notice of a lost connection; `docker compose unpause api` ends it; lines such as "context canceled" in the logs come from the streams that were cut. The totals of all campaigns: `curl http://127.0.0.1:8080/metrics`. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
 
 ```sh
 docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
@@ -153,6 +164,8 @@ make eval BRIEFS=unseen   # the same with 20 briefs that nothing was tuned for; 
 
 Its last step is the browser test in `e2e/`: headless Chromium goes from an example brief over the question, the text while it is written, an edit and the approval to the last message on the dashboard, and then repeats the campaign. The mock provider makes no errors there. The screenshot of a failure stays in `e2e/results/`. The first run downloads the browser; its image has 1.3 GB.
 
+`make test` takes about 7 minutes on 8 cores. Many tests measure real waits and speeds, so they need a machine that is not too slow or busy: the Go tests also passed with 4 cores for them and the database together; with 2 for them and 1 for the database, tests of the sending failed because things took longer than they allow.
+
 All run in Docker, remove what they create and leave the development database alone. `make test-mutation` also updates `tools/mutation/caught.tsv`, which names the test that caught each fault, so that the next run starts with it. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
 
 ## Architecture
@@ -178,6 +191,8 @@ worker, two copies (Go) ──> the same PostgreSQL, and mock-provider over HTTP
 
 mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQL
                         └─ internal/provider  keys, limit, errors
+
+for tests and measuring only: internal/chaos (the chaos test), internal/eval (the briefs of `make eval`)
 ```
 
 - **The rule never becomes SQL text.** It is validated against closed lists of fields and operators, and its values reach the database only as query parameters.
@@ -200,8 +215,8 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **No login.** A single marketer is assumed and the port is open to this computer only. Real use needs authorization.
 - **Database users.** `api` still holds the owner's password in its environment: the limited role stops SQL injection and mistakes in our queries, not someone who controls the whole process. The owner `app` stays a superuser, because the user a volume was created with cannot be demoted. The passwords in `compose.yaml` are for local development; the database publishes no port.
 - **Seed data.** On the day of installation there are no events, and the dates do not move forward later.
-- **Base images.** Images are not scanned regularly and `make audit` leaves them out; they are looked at before delivery. The findings known on 2026-12-27 are assessed in `DECISIONS.md`.
-- **Packages.** The npm test tools have 5 moderate findings. Go has no setting that refuses a new release, so its age is only a rule.
+- **Base images.** Images are not scanned regularly and `make audit` leaves them out; they were looked at again on 2026-12-31: the findings are those assessed in `DECISIONS.md` on 2026-12-27, none is new.
+- **Packages.** The npm test tools have 4 moderate findings (2026-12-31); the running application has none. Go has no setting that refuses a new release, so its age is only a rule.
 - **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.

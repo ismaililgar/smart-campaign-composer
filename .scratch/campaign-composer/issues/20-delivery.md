@@ -8,17 +8,17 @@
 
 **Estimate:** 3 h, 70 min of them the user (was 2 h; the mock and the unseen briefs were added by the user, 2026-12-29); target Friday 2027-01-01 15:00, deadline 17:00. **Actual:** -
 
-- [ ] In a clean copy, `docker compose up` and `make test` work without `.env`; their output is verified
-- [ ] The README covers setup, a short architecture, the flows to try and the known limitations; it explains why the case's brief starts with a question
-- [ ] `make audit` is run again and the images are looked at once more by hand; the remaining findings are written in the README's known limitations (see `DECISIONS.md`, "`npm audit` findings" and "Third-party packages and images")
-- [ ] The README links to the evidence of the trial with the real Claude
+- [x] In a clean copy, `docker compose up` and `make test` work without `.env`; their output is verified
+- [x] The README covers setup, a short architecture, the flows to try and the known limitations; it explains why the case's brief starts with a question
+- [x] `make audit` is run again and the images are looked at once more by hand; the remaining findings are written in the README's known limitations (see `DECISIONS.md`, "`npm audit` findings" and "Third-party packages and images")
+- [x] The README links to the evidence of the trial with the real Claude
 - [x] The mock is improved from the real answers of Claude in `eval/results/` (moved from 06; user, 2026-12-29). Settled with the scope: A, B and C below
-- [ ] `README.md`, `DECISIONS.md`, `GLOSSARY.md`, the ADR, `CLAUDE.md` and `docs/agents/` are compared with the code; every command in them is run
-- [ ] Finished tickets are `done`; those not done are stated in the README
-- [ ] The skills in use really support the project; unused ones are removed
+- [x] `README.md`, `DECISIONS.md`, `GLOSSARY.md`, the ADR, `CLAUDE.md` and `docs/agents/` are compared with the code; every command in them is run
+- [x] Finished tickets are `done`; those not done are stated in the README
+- [x] The skills in use really support the project; unused ones are removed
 - [ ] `ai-sessions/` contains the masked raw records of all sessions; every line is valid JSON
 - [ ] The repository and its history are scanned for keys, emails and personal data
-- [ ] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude, and the 25 briefs with Claude Haiku (moved from 06, "After Wednesday"). The user sees the cost before each paid run
+- [x] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude, and the 25 briefs with Claude Haiku (moved from 06, "After Wednesday"). The user sees the cost before each paid run
 - [x] `go.opentelemetry.io/otel` is at a version without GO-2026-6975
 
 ## Test scope
@@ -38,6 +38,8 @@
 | 6 | A close tone; none or a formal one | "sen"; "siz" | "Samimi" changed nothing |
 | 7 | Cart, thanks, welcome, new year; people who did not add to the cart | A sentence for each; none about a cart | Texts of Claude in `eval/results/` |
 | 8 | The longest name with codes and links of every length | At most 160 characters; the link counts more than the sentence | Limit of the case |
+| **D. Found by the installation from the README** (approved by the user, 2026-12-31) | | | |
+| 10 | The page reads after the segment is stored and before its text begins: after an answer, or opened just then | It reads again and shows the text; without a text it stops after one more read | README, "Works today" |
 | **All** | | | |
 | 9 | The 450 briefs of `mock-briefs/`, old and new mock (by hand) | The same decisions | No regression |
 
@@ -49,8 +51,9 @@ By hand: the installation from a clean copy, every command in the documents, the
 
 - **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed on 2026-12-29 with the code of `c8bd343`, the eval included; only documents and results changed after it.
 - **Done, the unseen briefs and Haiku:** four approved runs, $0.64 together, the last one Sonnet again with the computer awake; about $1.54 of the $15 for the API are spent. Results in `README.md`, "How good Claude is", and `DECISIONS.md`, "Claude's accuracy". Nothing was fitted to them. The computer slept during the first two runs, and four briefs got no answer; Haiku was not repeated. A new run needs a new approval, with `caffeinate -i -s` before `make eval`. Haiku's two unasked rules ("veya ... ve", a cart without a period) reach the page without a warning. **User decided (2026-12-29):** nothing is changed for now, 24 comes first, and it is looked at again later; the AI had proposed to leave it as a known limitation. A warning for "at any time" that the brief does not say looks easier than one for the grouping; neither was tried.
-- **Next 2:** ticket 24, a session of its own, critical.
-- **Next 3, the rest of 20:** the other criteria. Found with the scope, not fixed yet: `internal/content` is missing in "Structure" of `CLAUDE.md`; the skill `setup-matt-pocock-skills` was never called; the README says of the clock jumps "will be solved together"; `docker compose up` without a build cache was not tried; the images were not looked at; the key-like texts in the history and in `ai-sessions/` look like examples and test data, each is still to be looked at. The whole mutation list runs once before the presentation.
+- **Ticket 24:** done and merged into this branch.
+- **Done on 2026-12-31 and 2027-01-01:** the installation from the README, the audit and the images, the comparison of the documents and of `docs/case.md`, the skills, the scan for keys and personal data, two approved fixes of tests and one of the page, the reason for Sonnet, the whole mutation list.
+- **Open until the delivery:** the last copy of `ai-sessions/` ("kaydet", after the session has ended; the records there end on 2026-12-27), its scan, the push, and making the repository public (user).
 
 ## Test report
 
@@ -58,6 +61,8 @@ By hand: the installation from a clean copy, every command in the documents, the
 
 | Case | What the marketer would experience | Tried |
 |---|---|---|
+| The page reads twice, a second apart, while the segment is stored and the text has not begun | "Hazır" without a text until the page is loaded again | In a copy: still stuck. Between the two is one write of the database, so it would have to take over a second |
+| `make test` on a slow machine | An evaluator may see a failed test of times or speed | Two processors, the database on one: `internal/sending` fails, the other 16 packages pass. See `## Comments` |
 | A contradiction of another kind, "son 7 günde alışveriş yapan ve son 30 günde hiç alışveriş yapmayan" | The mock stops too, but does not say what contradicts what | Eval: no rule |
 | "Teşekkür" or "yeni yıl" in a brief that means something else by it | A needless friendly sentence, seen before the approval | Not looked for one by one; 450 briefs: every text passes the checks |
 
@@ -71,9 +76,12 @@ By hand: the installation from a clean copy, every command in the documents, the
 | "Yeni yıl kutlaması" is a greeting; "yeni yıl müşterileri" gives no rule | every "yeni yıl" is a greeting | `whole_answers_test.go:59` |
 | "Samimi": "sen"; "samimi ve resmi" or nothing: "siz" | the tone is not looked at | `tone_test.go:16` |
 | A sentence for cart, thanks, welcome, new year; none for people without a cart | the cart condition is not looked at | `tone_test.go:39`, `:57` |
+| A page that reads just before the text begins, after an answer or opened then, shows the text; without a text it stops after one more read | it reads again only after "preparing" | `web/src/views/CampaignContent.test.ts`, the last three |
 | At most 160 characters; the sentence gives way to code and link | the length is not looked at | `tone_test.go:70`, `:104` |
 
 `make test-mutation PKG=internal/mockllm`: 47 of 47. By hand: 450 briefs, the same decision in each. Eval of the mock: 10 of 25 (was 7), wrong people without a question 0 (was 1).
+
+Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed` failed once in it without a fault; alone it passed 6 of 6 with 81 to 82 messages a second, and it wants 80.
 
 ## Comments
 
@@ -82,3 +90,9 @@ By hand: the installation from a clean copy, every command in the documents, the
 - **User decided (2026-12-29):** The email address in the authors of the commits may be seen. The repository becomes public on the last day. The records are copied with "kaydet" before the delivery, so no script for it. No AI tool besides Claude Code was used.
 - **User steered (2026-12-29):** asked for attention to the new finding of `govulncheck` although our code does not call it. GO-2026-6975 is in `go.opentelemetry.io/otel` v1.33.0, which the SDK of Claude brings along; v1.47.0 (2026-10-02) fixes it. Tried in a copy: builds, no finding left.
 - **User found an error (2026-12-29):** in the unseen brief 6 the expected tone was "hoş geldin". That is the kind of the message, not its tone, and the same mistake for which Claude lost a brief of the 25. The AI had read the 20 briefs and missed it. Corrected before any run, with two of the same kind the AI then found: 7 ("kış fırsatı") and 11 ("özledik sizi"). All three expect no tone now.
+- **2026-12-31, found by the installation from the README alone** (subagent with a clean context, clone without `.env`): the flows work. `make test` failed there once: `TestAnOldHolderDoesNotFreeThePlaceOfAnother`, 8 slots, want 10. The helper `collect` waited 300 ms for all ten. On one processor 3 tests of the places failed in 3 runs, never with more than 10; with 300 ms after each slot none did. And a page that read between the segment and its text stayed at "Hazır" without the text: reproduced in a copy. **User approved (2026-12-31):** the fix of the page, and the change of `collect`.
+- **User decided (2026-12-31):** nothing is changed for the two rules of Haiku; `DECISIONS.md`, "Model and mock LLM", says why Sonnet stays. The AI had proposed to send a cart without a period back once.
+- **2026-12-31, the skills:** `setup-matt-pocock-skills` and `codebase-design` were never called in any session and are removed; `grill-with-docs` stays, because it only starts the two that were used.
+- **2026-12-31, all Go tests on two processors, the database on one:** 16 of 17 packages pass, 8 tests of `internal/sending` fail, all because something took longer than the test allows; no message twice, no second above 100. Two of the 8 count the free places in 400 ms altogether, the same mistake as in `collect`. **User approved (2027-01-01):** `freePlaces` waits 400 ms after each place. The other six measure real waits and stay.
+- **User steered (2027-01-01):** the reason for Sonnet in `DECISIONS.md` began with the number of briefs passed and read as if the better and cheaper model had been turned down. The user asked for a text that follows the real answers. Read side by side they showed errors of Haiku that the eval counts as passed, such as an invented condition of the discount. The AI had also given the price as a sixteenth, from a rounded number; it is about a fourteenth.
+- **2027-01-01, a slow machine:** with the Go tests and the database on the same 4 cores all 17 packages pass. With 4 processors for the tests and one for the database `internal/provider` and `internal/sending` fail, because the database is the bottleneck. One of those failures names the limit: "right after 2 had been delivered: 100 accepted, want at most 98" (`shared_test.go:79`). It is no hole: the same test counts what became visible within one second, and that stayed at 100 or below; the burst took longer than a second. `make eval` with the key shows the cost and sends nothing; `scripts/set-api-key.sh` refuses a wrong key and writes a fake one, tried in the clone.
