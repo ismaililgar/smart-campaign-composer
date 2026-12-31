@@ -32,7 +32,7 @@ What does not work as one may expect is under "Known limitations".
 - The approval names the text and the recipient list the marketer saw. If either has changed, or a text is too long for somebody, nothing is approved and the page shows the present state. If a campaign with the same brief or the same segment is already approved, a separate confirmation is needed.
 - An approval puts one message per person and permitted channel into the queue, all or none. The same approval sent again gives the first result. An approved campaign cannot be changed.
 - A mock provider for SMS and email runs beside the app. It delivers an idempotency key once, also after a restart, lets at most 100 messages of a channel pass in any second, and can err as a real one might.
-- Two workers send the messages of approved campaigns to it, at about 83 a second on each channel. No more than 100 reach it in a second, also when the network stands still for a while. The permission is read again right before every message. If a worker dies, the other finishes its messages after at most a minute, and nobody gets one twice.
+- Two workers send the messages of approved campaigns to it, at about 83 a second on each channel. No more than 100 reach it in a second, also when the network stands still for a while; the rare cases beyond that are under "Known limitations", "Sending". The permission is read again right before every message. If a worker dies, the other finishes its messages after at most a minute, and nobody gets one twice.
 - A message that met an error is tried again after a growing wait, from 2 seconds to 5 minutes, for at most an hour after its first request; the others go on meanwhile. A 429 makes its channel wait as long as `Retry-After` says, an hour at most at once, for all workers. What the provider refuses for good is not tried again.
 - A message that may have arrived is "belirsiz" until the provider gives a definite answer, and is tried again with the same key meanwhile. If its permission is withdrawn, its campaign stopped or its hour over, the provider is told to cancel the key before the message is closed. So "gönderildi" means that the provider accepted it, and "atlandı", "iptal edildi" and "gönderilemedi" that nobody will get it. Without an answer for 70 minutes it stays "belirsiz".
 - The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
@@ -90,6 +90,8 @@ An older installation needs nothing more than `docker compose up --build`: missi
 | `SEED_PEOPLE` | `true` adds the 5,000 fake people to a database that has nobody; `false` or empty adds none. Anything else stops the startup. |
 | `ANTHROPIC_API_KEY` | Claude answers if it is set, else the mock. Spaces and line breaks around it are cut; one inside that no request could carry, such as a line break, stops the startup. The key is never shown, logged or stored. |
 | `ANTHROPIC_MODEL` | The model; empty is `claude-sonnet-5-6`. With a key, a value that cannot be the name of a model stops the startup. |
+
+Two more are not in `compose.yaml`: `STATIC_DIR`, the built web app, is set in the image, and `LLM_BASE_URL` sends the calls of Claude to another address, for tests.
 
 Other `ANTHROPIC_...` variables have no effect. A proxy in the environment of `api` (`HTTPS_PROXY`) is used.
 

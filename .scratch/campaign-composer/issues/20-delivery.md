@@ -94,6 +94,8 @@ Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfThe
 - **2027-01-01, the lower bound of the speed** (`085b267`): relaxed from 80 to 60, not made another test. What it stood for, that a repeat frees the place of its cut request, is checked by the same test without a clock. Tried with both faults that name the test: 18 places late, want 0, each time, while the speed only fell to 78 to 80 from 82, so the old bound hardly told them apart. The wait for the end, 18 s, was a lower bound too (about 60 a second with the last retry) and is 25 s now. The unchanged code passed 3 of 3 with 82. At most 100 in a second is as it was.
 - **2027-01-01, the last runs at `085b267`:** `make test` exit 0 in 6 min 29 s, 340 Vue tests, 17 Go packages, 4 browser tests. `make test-mutation`, the whole list: exit 0, 968 of 968 caught, 0 problems, 23 minutes. After them only `README.md` and this file changed.
 
+- **2027-01-01, found by the report on the delivery:** the repository on GitHub is public already; this ticket had taken it for private. What was pushed on 2026-12-29, 22 session records with it, can be seen by everybody.
+
 ## Handoff
 
 - **Next:** ticket 25, the design of the screens, on `ticket/25` from `main`; beside it four reports that change nothing in the repository, in `~/Developer/insider-reports/`. Then the last steps, in this order: "kaydet" after the session has ended, the scan of the new records, the push, the repository public (user). Target 15:00, deadline 17:00.

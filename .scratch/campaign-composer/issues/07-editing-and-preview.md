@@ -8,7 +8,7 @@
 
 **Estimate:** 2.5 h, 40 min of them the user. **Actual:** 1 h 29 min (counted by the hook)
 
-**Must have (user, 2026-12-28):** the plainest form of the content streamed to the screen, which the case names (`docs/case.md:202`). What touches the output of the LLM or the text of a brief is critical and is worked on as in 04; the rest is done in one session.
+**Must have (user, 2026-12-28):** the plainest form of the content streamed to the screen, which the case names (its text is kept locally, not in the repository). What touches the output of the LLM or the text of a brief is critical and is worked on as in 04; the rest is done in one session.
 
 - [x] Every save creates a new version; a save based on an old version is rejected and a refresh is requested
 - [x] The preview is shown with 3 real recipients, including the one who gets the longest message

@@ -118,7 +118,7 @@ For every ticket:
 
 For critical work, before the code:
 
-- **Look from outside:** a subagent with a clean context gets only `docs/case.md` without the user's notes, what the ticket builds in two or three sentences, the five outcomes and "the marketer sees something untrue, loses work or pays for something needless". Of every action that changes something it asks: twice, at the same time, the answer lost and done again, from another tab, cut off in the middle, on stale data. It answers with at most 12 paths.
+- **Look from outside:** a subagent with a clean context gets only the text of the case (`docs/case.md`, kept locally and ignored by git) without the user's notes, what the ticket builds in two or three sentences, the five outcomes and "the marketer sees something untrue, loses work or pays for something needless". Of every action that changes something it asks: twice, at the same time, the answer lost and done again, from another tab, cut off in the middle, on stale data. It answers with at most 12 paths.
 - **One round of prototypes:** two processes, a clock that jumps, a slow commit, a process that dies, a network that stands still.
 - **`## Paths`** settles every path: a row of the test scope, the line or constraint that closes it, or a question.
 - **`## Matrix`:** rows are the actions, with their endpoints and writing statements in backticks (`POST /messages`, `INSERT INTO messages`); columns: Action, Twice, At once, Answer lost, Cut off, Slow database, Restart, Clock moved, Stale data, At the limit. A cell names a test, `tried:` with numbers, or `none:` with the reason why it cannot happen.

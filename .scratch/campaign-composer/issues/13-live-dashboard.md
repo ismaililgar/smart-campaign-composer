@@ -114,7 +114,7 @@ Assumed and shown to the user: the list is read when it is opened; a stopped cam
 
 ## Comments
 
-- **User, 2026-12-29, at the presentation:** asked whether a list that keeps old states meets the case. It does (`docs/case.md:205` and `:228` ask for the live state of the sending, which the campaign page has), but an open list could go on saying "Gönderiliyor" after the end. The AI proposed to read it again every 5 s while something changes; the user approved, and also one merge for 13 and 19, whose commits stand on one branch.
+- **User, 2026-12-29, at the presentation:** asked whether a list that keeps old states meets the case. It does (two places of the case, whose text is kept locally, ask for the live state of the sending, which the campaign page has), but an open list could go on saying "Gönderiliyor" after the end. The AI proposed to read it again every 5 s while something changes; the user approved, and also one merge for 13 and 19, whose commits stand on one branch.
 - **Found by the last change:** the new field `sending` stood in the answer of one campaign too, where `sending` is a number of messages, and broke `TestTheStopEndpoint`. The AI had committed it (`655e6ec`) without looking at the result of the tests; `ea92735` puts it into the list only. No test was changed. Tried in a real browser: the open list went from "Gönderiliyor" to "Tamamlandı" by itself after 5 s.
 
 ## Handoff
