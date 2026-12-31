@@ -4,9 +4,9 @@
 
 **Blocked by:** every must have ticket (`DECISIONS.md`, "Scope and order until the delivery"); a ticket not done is written in the README
 
-**Status:** ready-for-agent
+**Status:** done (user, 2027-01-01: to be closed and merged without asking again if both runs pass)
 
-**Estimate:** 3 h, 70 min of them the user (was 2 h; the mock and the unseen briefs were added by the user, 2026-12-29); target Friday 2027-01-01 15:00, deadline 17:00. **Actual:** -
+**Estimate:** 3 h, 70 min of them the user (was 2 h; the mock and the unseen briefs were added by the user, 2026-12-29); target Friday 2027-01-01 15:00, deadline 17:00. **Actual:** about 4 h 20 min, by the reminder of the hook
 
 - [x] In a clean copy, `docker compose up` and `make test` work without `.env`; their output is verified
 - [x] The README covers setup, a short architecture, the flows to try and the known limitations; it explains why the case's brief starts with a question
@@ -45,17 +45,6 @@
 
 By hand: the installation from a clean copy, every command in the documents, the images, the records of the sessions.
 
-## State
-
-2026-12-29, 23:45. On `ticket/20`, not pushed; `main` was pushed to the private repository at `505a663`.
-
-- **Done:** the mock (A, B, C) and `otel`. `make test` as a whole passed on 2026-12-29 with the code of `c8bd343`, the eval included; only documents and results changed after it.
-- **Done, the unseen briefs and Haiku:** four approved runs, $0.64 together, the last one Sonnet again with the computer awake; about $1.54 of the $15 for the API are spent. Results in `README.md`, "How good Claude is", and `DECISIONS.md`, "Claude's accuracy". Nothing was fitted to them. The computer slept during the first two runs, and four briefs got no answer; Haiku was not repeated. A new run needs a new approval, with `caffeinate -i -s` before `make eval`. Haiku's two unasked rules ("veya ... ve", a cart without a period) reach the page without a warning. **User decided (2026-12-29):** nothing is changed for now, 24 comes first, and it is looked at again later; the AI had proposed to leave it as a known limitation. A warning for "at any time" that the brief does not say looks easier than one for the grouping; neither was tried.
-- **Ticket 24:** done and merged into this branch.
-- **Done on 2026-12-31 and 2027-01-01:** the installation from the README, the audit and the images, the comparison of the documents and of `docs/case.md`, the skills, the scan for keys and personal data, two approved fixes of tests and one of the page, the reason for Sonnet, the whole mutation list.
-- **Next, before the merge (new session):** the lower bound of the speed test, three additions to the README, `make test` and the whole `make test-mutation`. If both end with exit code 0 the ticket is closed and merged without asking again. See the last comment.
-- **Open until the delivery:** the last copy of `ai-sessions/` ("kaydet", after the session has ended; the records there end on 2026-12-27), its scan, the push, and making the repository public (user).
-
 ## Test report
 
 **Not covered**
@@ -82,7 +71,7 @@ By hand: the installation from a clean copy, every command in the documents, the
 
 `make test-mutation PKG=internal/mockllm`: 47 of 47. By hand: 450 briefs, the same decision in each. Eval of the mock: 10 of 25 (was 7), wrong people without a question 0 (was 1).
 
-Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed` failed once in it without a fault; alone it passed 6 of 6 with 81 to 82 messages a second, and it wants 80.
+Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed` failed once in it without a fault; alone it passed 6 of 6 with 81 to 82 messages a second, and it wanted 80. It wants 60 since `085b267`; see `## Comments`.
 
 ## Comments
 
@@ -102,3 +91,13 @@ Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfThe
   - Proposal of the AI, not tried: 60 instead of 80. What the bound protects, that a repeat frees the place of its cut request, is checked by the same test without a clock (`lateNow` is 0). To be shown with the two faults that name this test in `caught.tsv`, "a repeat frees no place" and "a repeat is not seen".
 - **User decided (2027-01-01):** the README also gets the time of `make test` and `make test-mutation`, an explanation of the 4 moderate findings of the audit, and the page that has to be loaded again as a known limitation. After that and with both runs passed the ticket may be closed and merged.
 - **User decided (2027-01-01):** the screens get a design in a ticket of its own, 25: only the look, no feature added, removed or changed; the gap between segment and text may be closed there too. Beside it four reports without any change of the repository: requirements, delivery checklist, secrets, `ai-sessions/`.
+- **2027-01-01, the lower bound of the speed** (`085b267`): relaxed from 80 to 60, not made another test. What it stood for, that a repeat frees the place of its cut request, is checked by the same test without a clock. Tried with both faults that name the test: 18 places late, want 0, each time, while the speed only fell to 78 to 80 from 82, so the old bound hardly told them apart. The wait for the end, 18 s, was a lower bound too (about 60 a second with the last retry) and is 25 s now. The unchanged code passed 3 of 3 with 82. At most 100 in a second is as it was.
+- **2027-01-01, the last runs at `085b267`:** `make test` exit 0 in 6 min 29 s, 340 Vue tests, 17 Go packages, 4 browser tests. `make test-mutation`, the whole list: exit 0, 968 of 968 caught, 0 problems, 23 minutes. After them only `README.md` and this file changed.
+
+## Handoff
+
+- **Next:** ticket 25, the design of the screens, on `ticket/25` from `main`; beside it four reports that change nothing in the repository, in `~/Developer/insider-reports/`. Then the last steps, in this order: "kaydet" after the session has ended, the scan of the new records, the push, the repository public (user). Target 15:00, deadline 17:00.
+- **The two criteria without a tick are open** until those last steps: `ai-sessions/` complete, and the scan of the repository. The records there end on 2026-12-27.
+- If 25 is not done at 14:00 it is not merged; `main` can be delivered as it is.
+- The gap between segment and text is a known limitation in the README; 25 may close it and then removes it there.
+- About $1.54 of the $15 for the API are spent; a paid run needs a new approval.
