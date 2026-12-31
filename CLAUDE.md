@@ -24,6 +24,7 @@ internal/visible/   whether a text shows anything
 internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
 internal/llm/       interface to a language model; mockllm/ is the mock
 internal/composer/  brief to segment rule: prompt, tools, loop (knows neither HTTP nor SQL)
+internal/content/   what a text may hold, its variables and warnings (pure: neither HTTP nor SQL)
 internal/eval/      the 25 briefs, the special people and what is measured; cmd/eval runs it
 internal/claude/    Claude behind internal/llm; the only package that knows the SDK
 internal/seed/      generates 5,000 fake people from a reference day
