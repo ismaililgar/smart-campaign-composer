@@ -44,7 +44,7 @@ a cancel is answered but not stored	TestCancelSaysWhatBecameOfTheKey
 a cancel is recorded as passed	TestCancelSaysWhatBecameOfTheKey
 a cancel is sent as a message	TestQuestionsAndMessagesTogetherStayWithinTheLimit
 a cancel without an answer needs no place	TestArrivedFreesNothingWhileAnotherRequestMayBeTheOneThatArrived
-a cancelled key is a refusal	TestRequestsKeptForMinutesStayWithinTheLimitWhenTheyArrive
+a cancelled key is a refusal	TestA410ThatSaysCancelledSkipsTheMessage
 a cancelled key is another content	TestCancelsDoNotCountForTheLimitAndGoneMessagesDo
 a card in the digits of another script is stored	TestASecretInOtherCharactersIsFound
 a card in wide digits is stored	TestASecretInOtherCharactersIsFound
@@ -230,7 +230,7 @@ a refusal after a lost answer is final	TestA4xxAfterALostAnswerIsAskedAboutBefor
 a refusal in the records is told as sent	TestAStopWhileAMessageWaits
 a refusal is a broken answer	TestOnlyToolUseAndEndTurnCount
 a refused message is sent again	TestCheckIsUnsureWhenAnEarlierAttemptMayHaveArrived
-a refused request found at the cancel stays late	TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed
+a refused request found at the cancel stays late	TestACancelThatFindsARecordEndsTheLatePlace
 a refused request goes on	TestTheProvidersOwnSecondHoldsAClockSetForward
 a repeat does not compare the body	TestSetTextsRefusalsAndRepeats
 a repeat frees a held place before a late one	TestArrivedFreesOneEarlierPlaceOfTheMessage
@@ -249,7 +249,7 @@ a repeated key changes what is shown	TestARepeatedKeyDoesNotChangeWhatWasShown
 a repeated key is dropped	TestAnAnswerThatIsNotTheObjectAskedForIsBad
 a repeated save is refused	TestSetTextsRefusalsAndRepeats
 a request does not hold its key	TestTheStateAskedAtAnotherProviderIsToldWhenTheRequestIsDecided
-a request found at the cancel stays late	TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed
+a request found at the cancel stays late	TestACancelThatFindsARecordEndsTheLatePlace
 a request is undecided until its delay is over	TestADelayedRequestIsStoredBeforeTheDelayAndHoldsNothing
 a request longer than its lease	TestCheckWantsElevenSecondsOfTheOwnLease
 a request of a cancelled message stops counting with its lease	TestARequestOfAMessageDecidedWithoutAnAnswerCountsFor40MinutesAfterItsLease
@@ -819,7 +819,7 @@ the children of a nested group are shared	TestConcurrentReadersOfARuleSeeOnlyThe
 the children of the root are shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the city list is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the clock of the database judges this boot too	TestAClockSetEitherWayShutsTheChannelForNoMoreAndNoLessThanASecond
-the clock stops with the signal	TestWith1PercentOfTheConnectionsCutSendingKeepsItsSpeed
+the clock stops with the signal	TestTheClockGoesOnAfterAStopWhileARequestWaits
 the date period is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the date range value is shared	TestConcurrentReadersOfARuleSeeOnlyTheirOwnChanges
 the day of the clock, not of the approval	TestAChangedListIsNotApproved
