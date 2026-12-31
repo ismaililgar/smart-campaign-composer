@@ -4,17 +4,17 @@
 
 **Blocked by:** nothing. Plain; the code of the page that reads again is in it too
 
-**Status:** in progress
+**Status:** presented, waits for the user
 
-**Estimate:** 1 h, 25 min of them the user (proposed). Not done at 14:00 on 2027-01-01: the work stops, the user gets a proposal of what to cut, and no half design is merged. **Actual:** -
+**Estimate:** 1 h, 25 min of them the user (proposed). Not done at 14:00 on 2027-01-01: the work stops, the user gets a proposal of what to cut, and no half design is merged. **Actual:** about 16 min until the presentation, by the hook
 
-- [ ] Every screen of the main flow follows one design: colors, type scale, spacing, states, messages, buttons
-- [ ] No feature is added, removed or changed; texts, behavior, `data-test` names and the expectations of the existing tests stay
-- [ ] No new package, no component library, nothing loaded from outside
-- [ ] Text has a contrast of at least 4.5, borders of fields and buttons and the focus at least 3; everything that can be used shows the keyboard focus
-- [ ] On a window 390 px wide nothing but the table of the sending scrolls sideways
-- [ ] A page that finds no text for several reads after the segment shows the text once it is written; the limitation in the README goes
-- [ ] The same steps are photographed before and after
+- [x] Every screen of the main flow follows one design: colors, type scale, spacing, states, messages, buttons
+- [x] No feature is added, removed or changed; texts, behavior, `data-test` names and the expectations of the existing tests stay
+- [x] No new package, no component library, nothing loaded from outside
+- [x] Text has a contrast of at least 4.5, borders of fields and buttons and the focus at least 3; everything that can be used shows the keyboard focus
+- [x] On a window 390 px wide nothing but the table of the sending scrolls sideways
+- [x] A page that finds no text for several reads after the segment shows the text once it is written; the limitation in the README goes
+- [x] The same steps are photographed before and after
 
 ## Design
 
@@ -40,3 +40,26 @@ Test that would change: "does not go on reading if no text begins" (`web/src/vie
 | Was | Becomes | Why |
 |---|---|---|
 | At most 2 reads within 10 s | At most 11 reads within 60 s | The page has to read on for as long as the text can still begin. Before a text begins the server may wait for the database, for at most 5 s per write; 10 reads, a second apart, are twice that |
+
+## Test report
+
+**Not covered**
+
+| Case | What the marketer would experience | Tried |
+|---|---|---|
+| A later change breaks the look | Something is crooked or hard to read; texts and behavior are held by the tests | 21 steps photographed wide (1280 px) and narrow (390 px), before and after, and looked at |
+| Contrast, width and focus after a later change | A text that is hard to read, a page that scrolls sideways | Measured once in Chromium on all 42 pictures: lowest contrast 5.2, nothing wider than the window; with Tab 7 of 7, 3 of 3 and 13 of 13 controls reached on three screens, each with a visible focus |
+| Safari and Firefox | Small differences in fields and check boxes | Only Chromium was run; the stylesheet has no rule for one browser alone |
+| The text begins later than ten reads after the segment | "Hazır" without a text until the page is loaded again | By the limits in the code: a write waits at most 5 s, the page reads for 10 s |
+
+**Covered** (`web/src/views/CampaignContent.test.ts`)
+
+| Case and result | Breaks with |
+|---|---|
+| Five reads find no text, the sixth does: it is shown | One read only: red at `0a00425` in a copy, 340 others pass |
+| No text ever begins: at most 11 reads in 60 s | Reading on without an end: 61 reads, the test fails (planted in a copy) |
+| Texts and `data-test` names are as before | The 340 older tests, unchanged but for the one approved; the list of names in the templates is identical |
+
+`make test-mutation` was not run again: it plants faults in Go code only, and nothing under `cmd`, `internal` and `tools` changed since its last run.
+
+`make test` at the commit of the design: exit 0 in 6 min 15 s, 341 Vue tests, 17 Go packages, 4 browser tests.
