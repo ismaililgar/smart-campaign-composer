@@ -15,7 +15,8 @@ import (
 )
 
 // freePlaces counts the slots a worker can take of SMS without giving one back:
-// the places nobody holds, up to 11.
+// the places nobody holds, up to 11. It ends when none was given for 400 ms: a
+// slow machine needs longer than that for all of them.
 func (w world) freePlaces() (n int) {
 	w.t.Helper()
 	q := db.NewQueue(w.workerPool(2))
@@ -26,6 +27,7 @@ func (w world) freePlaces() (n int) {
 		}
 		if s.Given {
 			n++
+			deadline = time.Now().Add(400 * time.Millisecond)
 		}
 		time.Sleep(min(max(s.Wait, time.Millisecond), 20*time.Millisecond))
 	}
