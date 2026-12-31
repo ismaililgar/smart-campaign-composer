@@ -197,7 +197,7 @@ async function load() {
     if (!campaign.value.approved) await count()
     await readPreview()
     // The content starts right after the segment is ready, maybe not yet.
-    const starting = before === 'preparing' && campaign.value.content?.state === 'none'
+    const starting = before !== 'ready' && campaign.value.content?.state === 'none'
     // Until every message is final. After a read that failed the campaign is
     // read again first, which also tells why.
     const watched = !left && unsent() && !error.value && watch()

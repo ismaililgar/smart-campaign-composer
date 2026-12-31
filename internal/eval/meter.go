@@ -19,7 +19,11 @@ import (
 type Price struct{ Input, Output float64 }
 
 // Prices are from the documentation of the API on 2026-12-29.
-var Prices = map[string]Price{"claude-sonnet-5-6": {Input: 2, Output: 10}}
+// That of Haiku holds for prompts up to 100,000 tokens; ours have about 3,000.
+var Prices = map[string]Price{
+	"claude-sonnet-5-6": {Input: 2, Output: 10},
+	"claude-haiku-5-5":  {Input: 0.1, Output: 0.5},
+}
 
 // ErrLimit says that the next request could pass the limit of the run.
 var ErrLimit = errors.New("the limit of the run is reached")

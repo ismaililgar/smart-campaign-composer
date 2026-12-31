@@ -11,7 +11,7 @@ The host needs only Docker and `make`; Go and Node run in containers.
 | `make test` | Vue type check and tests, `go vet`, Go tests with the race detector and a real PostgreSQL, the browser test. Does not touch the development database. |
 | `make test-chaos` | The chaos test with 10 new seeds; `SEEDS=30` for more, `SEED=7` for one. `make test` runs it with one fixed seed. |
 | `make audit` | `govulncheck` and `npm audit` (from "high" up). Needs the network, so it is not part of `make test`. |
-| `make eval` | Runs the 25 briefs. With a key in `.env` it shows the cost and sends nothing; `SPEND=yes` runs it with Claude and costs money, so the user is asked before every run; `MOCK=1` takes the mock. Results go to `eval/results/`. |
+| `make eval` | Runs the 25 briefs. With a key in `.env` it shows the cost and sends nothing; `SPEND=yes` runs it with Claude and costs money, so the user is asked before every run; `MOCK=1` takes the mock, `BRIEFS=unseen` the 20 briefs that prompt and checks are never fitted to. Results go to `eval/results/`. |
 | `make test-mutation` | Plants faults one at a time; fails if the tests miss one or a line of the list no longer matches the code. `PKG=internal/provider` plants only those of that package. `tools/mutation/caught.tsv` is written by the run and committed; `CAUGHT ONLY SOMETIMES` names a test that did not fail twice. |
 
 ## Structure
@@ -24,6 +24,7 @@ internal/visible/   whether a text shows anything
 internal/segment/   segment rule: tree, validation, Turkish description (knows nothing of Claude, HTTP or the database)
 internal/llm/       interface to a language model; mockllm/ is the mock
 internal/composer/  brief to segment rule: prompt, tools, loop (knows neither HTTP nor SQL)
+internal/content/   what a text may hold, its variables and warnings (pure: neither HTTP nor SQL)
 internal/eval/      the 25 briefs, the special people and what is measured; cmd/eval runs it
 internal/claude/    Claude behind internal/llm; the only package that knows the SDK
 internal/seed/      generates 5,000 fake people from a reference day

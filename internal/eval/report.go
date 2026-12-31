@@ -9,6 +9,7 @@ import (
 
 // About is what a report says of its run.
 type About struct {
+	List    string // what the briefs are called if they are not the 25: "unseen"
 	Mock    bool
 	Start   time.Time
 	Earlier float64 // dollars spent before
@@ -76,7 +77,11 @@ func quoted(s string) string {
 // Report writes the result as Markdown.
 func Report(a About, m *Meter, outcomes []Outcome) string {
 	b := &markdown{}
-	b.line("# Eval of %s, %s\n", m.Model, a.Start.Format("2006-01-02 15:04"))
+	list := ""
+	if a.List != "" {
+		list = fmt.Sprintf(", %d %s briefs", len(outcomes), a.List)
+	}
+	b.line("# Eval of %s%s, %s\n", m.Model, list, a.Start.Format("2006-01-02 15:04"))
 	if a.Mock {
 		b.line("**The mock answered. This run does not measure Claude**, only that the eval works.\n")
 	}

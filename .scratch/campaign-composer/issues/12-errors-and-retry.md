@@ -50,6 +50,8 @@ From 16, the chaos test (merged on 2026-12-28). It is never cut:
 
 Edge cases of critical topics that may wait until the limit of the plan starts again (user, 2026-12-29).
 
+**Taken over by ticket 24** (done, 2026-12-30): its design, tests and "Left open, accepted by the user" say how each of the nine cases below ended. The boxes stay as they were written.
+
 - [ ] From 10: something on the way cuts connections one by one, keeps the requests and passes them on together: a hole. Three cut every 2 s for 14 s, 21 kept: 109 arrived in a second. Up to 4 for every look of about 1.6 s are not counted
 - [ ] A request given up stays in the network for more than 60 s after it was sent and then arrives, while its message was closed as "skipped", "cancelled" or "failed" because the provider had no record: a hole (rule 6). Tried with a closing after 10 s: 20 of 20 such messages were closed wrongly; with 60 s 0 of 20. Longer than 60 s itself is `UNTRIED: possible hole`. The user lets it wait (2026-12-29); it is a limitation in `DECISIONS.md`, and the 60 s change if the trials after Wednesday say so
 - [ ] A `Retry-After` of hours, or a wrong one far in the future, stops its channel for as long as it says: `UNTRIED: possible hole`. The AI proposed at most 1 h without having tried it; the user put it after Wednesday

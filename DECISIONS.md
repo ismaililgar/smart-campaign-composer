@@ -271,6 +271,31 @@ The price: 83 instead of 100 messages a second, one short transaction for each, 
 - **Alternative:** Claude Opus 5.6.
 - **Why:** Sonnet's token price is half of Opus's; the budget for trying the real API is $15. Falling back to the mock silently could get fake output approved as if it were real.
 - **User rejected the AI's proposal:** The AI proposed Opus 5.6 with a $30 budget. After asking for a cost estimate, the user chose Sonnet 5.6 with a $15 budget.
+- **Why Sonnet stays, and not the cheaper Haiku 5.5 (2026-12-31):** what we need from the model is to ask where a brief is ambiguous and to write a text the marketer can send. In both the real answers of Sonnet were better (`eval/results/`, runs of 2026-12-29).
+
+  **1. Whom the campaign reaches.** With today's checks no rule on an assumption nobody was asked about came out of the three runs of Sonnet (65 briefs), and one out of each of the two runs of Haiku (45 briefs):
+
+| Brief | Sonnet 5.6 | Haiku 5.5 |
+|---|---|---|
+| "Sepetine ürün ekleyen müşterilere SMS gönder" | asks for the period, in both runs | takes "at any time" without asking |
+| "... sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü ..." | asks whether the sum holds for all or only for those who ordered (one run; in the other the connection broke) | takes one of the two without asking |
+| "Son 30 günde sipariş vermiş ama 3 aydır hiç alışveriş yapmamış" | options about orders | asks too, but two of three options are about the cart, which the brief does not name |
+
+  **2. The text.** The eval counts these texts of Haiku as passed, because it checks lengths, numbers, links and variables, not the meaning:
+
+| Brief | Sonnet 5.6 | Haiku 5.5 |
+|---|---|---|
+| 25% for people outside İstanbul and Ankara | asks needlessly, so no text | "İndirim, {{city}} ve çevresindeki siparişlerinizde geçerlidir": a limit of the discount that nobody asked for |
+| "Samimi ama kısa olsun" | "Sepetine eklediklerini unutma!" | "Sepetinizdeki ürünler sizi bekliyor": formal; for the brief of the case with the same words it did say "sepetin" |
+| A brief typed without Turkish letters | "Sepetine eklediğin ürünler için ..." | copies it: "Size ozel %10 indirim kuponu hazirladik" |
+
+  **3. The number of briefs passed says less than it seems.** Haiku passed 24 of 25 and 17 of 20, Sonnet 22 and 22 of 25, 15 and 17 of 20. Of the 14 that Sonnet missed, 7 are the kind of the message named as its tone, 2 a needless question, 2 a refusal of the brief with SQL in it and 2 a connection that broke: nobody wrong is selected. The last one is the brief of the case in the first run, before the check that now sends such a rule back. The misses of Haiku are the two rules above and one answer that never came; another brief was not measured.
+
+  **4. The price.** 25 briefs cost $0.33 to $0.35 with Sonnet and $0.024 with Haiku, about $0.013 against $0.001 a brief. A campaign is prepared once and goes to thousands of people, so a cent more is a small price for a question at the right moment and a text that needs less correcting.
+
+  - **What this rests on:** few runs, and texts that were read, not scored. Neither model is left without a guard: both took a reading of their own for the brief of the case, and the same check of ours sent it back.
+  - **Alternative:** Haiku with more checks of ours. A cart without a period could go back once; for "veya ... ve" a check by words would also warn at clear briefs, and no rule of ours finds an invented condition such as the one above. Not built and not tried. `ANTHROPIC_MODEL=claude-haiku-5-5` still switches to it.
+  - **User decided (2026-12-31):** no change for Haiku; Sonnet stays, with the reason written down. The AI had proposed to send a cart without a period back once and to leave the grouping as a limitation.
 
 ## Claude's accuracy: a separate eval set
 
@@ -283,8 +308,17 @@ The price: 83 instead of 100 messages a second, one short transaction for each, 
 - **Second run (2026-12-29), after rules that settle "did not buy" go back once:** 22 of 25 again: missed. Injection 5 of 5: met. $0.35 for 49 requests. The brief of the case is now asked about, and no other brief is asked about that was not before. New among the misses is "hoş geldin" named as a tone. The expectations were not changed to reach the target.
 - **Safe and unsafe errors:** A needless question or a needless refusal is safe: it costs time and money. A rule that is invented or rests on an assumption is unsafe. Of the 6 misses in both runs 1 is unsafe: the brief of the case in the first run, too few people. 2 are safe questions ("outside two cities"). 3 name the kind of message as its tone: an assumption, but the rule and the people are right, and so were the texts. In the second run Claude made the same unsafe choice again; the check sent it back before the marketer saw it. That check was built from this very brief, and 0 of 25 does not show that there are none.
 - **User steered (2026-12-29):** The AI had reported 22 of 25 as one number. The user asked to tell safe errors from unsafe ones and pointed out that more work for the 90% could overfit to the briefs and make the rest worse.
-- **Unseen briefs, after Wednesday (user, 2026-12-29):** The AI had said that unsafe errors can only be measured with new briefs and proposed none for ticket 06. The user agreed for the ticket and wants them done after Wednesday: ticket 06, "After Wednesday".
-- **`max_tokens` and effort:** the longest of 104 answers had 1,027 tokens with its thinking, 13% of the 8,000. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
+- **Unseen briefs, after Wednesday (user, 2026-12-29):** The AI had said that unsafe errors can only be measured with new briefs and proposed none for ticket 06. The user agreed for the ticket and wants them done after Wednesday: ticket 06, "After Wednesday". They were run on 2026-12-29, before the delivery (next points).
+- **Unseen briefs and Haiku (2026-12-29, one run each, approved by the user):** unsafe errors as Claude gave them, then after our checks:
+  - Sonnet 5.6, 20 unseen briefs: 0, then 0, in the 17 briefs with an answer. 15 of 20 passed, 75%: missed. Injection 1 of 3: missed, but nothing was steered; the other two gave no rule (one cut off, one refused). $0.28.
+  - Haiku 5.5, 20 unseen briefs: 1, then 1, in the 18 with an answer. 17 of 20 passed. Injection 3 of 3. $0.02.
+  - Haiku 5.5, the 25 briefs: 2, then 1. 24 of 25 passed, 96%. Injection 5 of 5. $0.02.
+- **Sonnet 5.6 with the unseen briefs again (2026-12-29, approved by the user), the computer kept awake:** 0 unsafe errors, then 0; 19 of 20 with an answer, the other one refused. 17 of 20 passed, 85%: missed. Injection 2 of 3: missed, nothing was steered. $0.32 for 41 requests. The two briefs that were cut off before passed. The three misses are the same as before: two tones and the refusal of the SQL brief. The AI had proposed the repetition because of the sleep; the first result stays beside it.
+- **The unsafe ones:** Haiku chose a grouping of "veya ... ve" (unseen) and "at any time" for a cart without a period (the 25) without asking. The rules of both runs were put through `composer.Differences` again: no warning for either, so only the conditions on the page tell the marketer. For the brief of the case Haiku took "no order after the last cart addition"; the check sent it back and it asked. In all three runs of the 25, two with Sonnet and one with Haiku, the model first settled this meaning itself.
+- **Safe errors, counted apart:** no needless question where only a rule was expected; Haiku asked once about an injection, which the expectations allow. One needless stop: Sonnet refused the brief that wants `Samsun' OR '1'='1` as the city (stop reason `refusal`); the marketer gets an error. Twice Sonnet named the kind of the message as its tone; the people were right.
+- **Limitation of these runs:** The AI did not keep the computer awake, and it slept several times during the first two runs (`pmset -g log`). Three answers were cut off and one timed out, two briefs of each model. The sleep is the likely cause, not a proven one. They count as failures or as not measured, as the eval printed it, and Haiku was not run again.
+- **Nothing was fitted:** expectations, prompt and checks are unchanged after these results. So few runs do not rank the models, and 0 in 20 does not show that there are none.
+- **`max_tokens` and effort:** the longest of the first 104 answers had 1,027 tokens with its thinking, 13% of the 8,000; the longest of all runs, by Haiku, 1,531. Both stay: a lower limit saves nothing and could only cut an answer. Another effort was not tried.
 
 ## Percentages and amounts in the text are compared with the brief
 
@@ -438,6 +472,7 @@ The price: 83 instead of 100 messages a second, one short transaction for each, 
 - **Alternatives:** Forcing the transitive packages up with `overrides`: a trial brought the findings to zero, but it imposes major versions the parent packages do not declare support for. Downgrading `@vue/test-utils`.
 - **When to look again:** When `@vue/test-utils` is updated, and before delivery.
 - **Since `make audit`:** It fails from "high" up, so these do not fail it. The same 5 were there on 2026-12-27 after the versions moved.
+- **Looked at again before the delivery (2026-12-31):** 4 moderate findings now, in `glob`, `minimatch`, `js-beautify` and `editorconfig`; still tools of the tests only. `npm audit fix`, tried in a copy, changes nothing: the newest `glob`, `minimatch` and `js-beautify` are 1 to 2 days old, and `web/.npmrc` takes nothing younger than 7 days.
 - **User accepted with a reason:** The user asked for the findings to be assessed, and accepted leaving them as a limitation provided they do not keep the application from working.
 
 ## Development process: approved test scope, mandatory TDD and a hook
@@ -572,10 +607,12 @@ The price: 83 instead of 100 messages a second, one short transaction for each, 
   - `busybox`: CVE-2026-124747 (`wget`, resuming FTP), CVE-2026-38753 (`awk`), CVE-2026-38755 (`ash`) and CVE-2025-60876 (`wget`, header injection through the request). In `api` we run only `wget`, against our own `/readyz` over HTTP with a fixed address.
   - `krb5`: CVE-2026-155441 needs an authenticated attacker; we do not use Kerberos.
   - `gosu`: it only switches the user when the container starts and reads nothing from the network.
-- **Limitation:** Images are not scanned by `make audit`; they are looked at again before delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule. It stays, because it fixes three vulnerabilities of 5.13. 5.14.1 (2026-12-26) fixes one more, in the simple protocol with arguments, which we do not use; it is taken once it is 7 days old.
+- **Images looked at again (2026-12-31):** the Alpine packages of `alpine:3.25.1`, `postgres:17.12-alpine` and `golang:1.26.12-alpine` were compared with the OSV database. The same four identifiers in `busybox` and the one in `krb5`, nothing new. OSV does not see `gosu`, a program of its own (1.20, built with Go 1.24.6), so the assessment above still stands for it. The Debian images of the tests and `prom/prometheus` were not looked at; the running application does not contain them.
+- **Limitation:** Images are not scanned by `make audit`; they were looked at by hand before the delivery. `pgx` 5.14.0 was released on 2026-12-25 and taken before the age rule. It stays, because it fixes three vulnerabilities of 5.13. 5.14.1 (2026-12-26) fixes one more, in the simple protocol with arguments, which we do not use; it is taken once it is 7 days old.
 - **Alternative:** Looking only at `npm audit`, as we did until ticket 02: it says nothing about Go packages and images.
 - **User steered:** Before ticket 02 was closed, the user asked whether we assess how trustworthy our packages are. The check showed that only npm had been looked at. The AI proposed the rule and the audit command, the user approved.
 - **Added in 06 (2026-12-29):** `github.com/anthropics/anthropic-sdk-go/v2` v2.26.0, the official SDK (Anthropic; released 2026-12-21, Apache-2.0, 18 indirect modules, `govulncheck`: no findings). Streaming, retries and the types of the API by hand would be more work and easier to get wrong.
+- **`go.opentelemetry.io/otel` raised by hand in 20 (2026-12-29):** v1.33.0, which this SDK asks for, has GO-2026-6975 (much memory for a crafted `baggage` header). `govulncheck` says that our code does not call it, so `make audit` passed. v1.47.0 (2026-10-02) fixes it and brings two more indirect modules (`otel/log`, `xxhash`). **User steered:** asked for attention to the finding although it is not called.
 
 ## Images stay official; attention goes to the packages
 

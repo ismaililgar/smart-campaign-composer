@@ -20,13 +20,15 @@ import (
 
 const places = 10
 
-// collect takes slots of channel until it has limit of them or 300 ms are over.
+// collect takes slots of channel until it has limit of them or was given none for
+// 300 ms. A slow machine needs longer than that for all of them.
 func collect(t *testing.T, q *db.Queue, channel string, limit int) (got []db.Slot) {
 	t.Helper()
 	for deadline := time.Now().Add(300 * time.Millisecond); len(got) < limit && time.Now().Before(deadline); {
 		s := slot(t, q, channel)
 		if s.Given {
 			got = append(got, s)
+			deadline = time.Now().Add(300 * time.Millisecond)
 		}
 		time.Sleep(min(max(s.Wait, time.Millisecond), 20*time.Millisecond))
 	}

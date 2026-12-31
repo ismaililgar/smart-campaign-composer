@@ -46,8 +46,16 @@ func run(ctx context.Context, getenv func(string) string, out io.Writer) error {
 	dir := getenv("EVAL_RESULTS")
 	key := strings.TrimSpace(getenv("ANTHROPIC_API_KEY"))
 	about := eval.About{Mock: key == "" || getenv("EVAL_MOCK") != "", Start: time.Now().In(time.FixedZone("TRT", 3*60*60))}
+	cases, selector, suffix := eval.Cases, eval.NewSelector, ""
+	switch list := getenv("EVAL_BRIEFS"); list {
+	case "":
+	case "unseen":
+		cases, selector, suffix, about.List = eval.Unseen, eval.NewUnseenSelector, "-unseen", list
+	default:
+		return errors.New(`EVAL_BRIEFS is empty or "unseen"`)
+	}
 	meter := &eval.Meter{Client: mockllm.New(), Model: "mock", Limit: runLimit}
-	name, flags := "mock", os.O_TRUNC
+	name, flags := "mock"+suffix, os.O_TRUNC
 	if !about.Mock {
 		model := strings.TrimSpace(getenv("ANTHROPIC_MODEL"))
 		if model == "" {
@@ -71,15 +79,17 @@ func run(ctx context.Context, getenv func(string) string, out io.Writer) error {
 			return fmt.Errorf("$%.2f of $%.2f are spent", about.Earlier, totalLimit)
 		}
 		meter.Limit = min(runLimit, left)
-		fmt.Fprintf(out, "%d briefs with %s: about $0.75 to $1.10, reckoned with 3 requests at $0.01 to $0.015 for each brief. "+
-			"The run stops before $%.2f. Spent so far: $%.2f of $%.2f.\n", len(eval.Cases), model, meter.Limit, about.Earlier, totalLimit)
+		// Reckoned with Sonnet: 25 briefs with 3 requests each.
+		part := float64(len(cases)) / 25 * price.Output / eval.Prices[claude.DefaultModel].Output
+		fmt.Fprintf(out, "%d briefs with %s: about $%.2f to $%.2f, reckoned with 3 requests for each brief. "+
+			"The run stops before $%.2f. Spent so far: $%.2f of $%.2f.\n", len(cases), model, 0.75*part, 1.1*part, meter.Limit, about.Earlier, totalLimit)
 		if getenv("EVAL_SPEND") != "yes" {
 			fmt.Fprintln(out, "Nothing was sent. To run it: make eval SPEND=yes. With the mock: make eval MOCK=1.")
 			return nil
 		}
 		meter.Client = claude.New(claude.Config{Key: key, Model: model, BaseURL: getenv("LLM_BASE_URL")})
 		meter.Model, meter.Price = model, price
-		name, flags = about.Start.Format("2006-01-02T150405")+"-"+model, os.O_EXCL
+		name, flags = about.Start.Format("2006-01-02T150405")+"-"+model+suffix, os.O_EXCL
 	}
 
 	pool, err := pgxpool.New(ctx, getenv("EVAL_DATABASE_URL"))
@@ -90,7 +100,7 @@ func run(ctx context.Context, getenv func(string) string, out io.Writer) error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return err
 	}
-	people, err := eval.NewSelector(ctx, pool)
+	people, err := selector(ctx, pool)
 	if err != nil {
 		return err
 	}
@@ -100,7 +110,7 @@ func run(ctx context.Context, getenv func(string) string, out io.Writer) error {
 	}
 	defer answers.Close()
 	meter.Out = answers
-	outcomes, runErr := eval.Run(ctx, meter, people.Names, eval.Cases)
+	outcomes, runErr := eval.Run(ctx, meter, people.Names, cases)
 
 	report := eval.Report(about, meter, outcomes)
 	if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(report), 0o644); err != nil {

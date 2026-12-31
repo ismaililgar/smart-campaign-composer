@@ -4,7 +4,14 @@ A marketer describes a campaign in natural language. The system turns it into a 
 
 ## Status
 
-In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
+The whole flow of the case works, from the brief to the live dashboard, with the mock LLM and with Claude. It was built one ticket at a time (`.scratch/campaign-composer/issues/`).
+
+**Not built**
+
+- The bonus features of the case: scheduled sending, A/B variants, content in the language of the person, a CI pipeline.
+- Planned and then left out, because the case does not ask for them: a screen to withdraw a permission (ticket 15), editing an approved campaign into a new one (14), and leftovers such as a list of the single messages with their attempts and errors (22). A permission withdrawn in the database is respected right before every message.
+
+What does not work as one may expect is under "Known limitations".
 
 **Works today**
 
@@ -18,7 +25,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
 - A brief sent again because its answer was lost, or sent twice at once, gives one campaign: the page sends a key (`Idempotency-Key`) with each brief. If sending fails, the list is read again.
 - Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds. A question or a reason of the LLM that is empty, broken or longer than 1,000 characters goes back to it.
-- Once the segment is ready, the SMS and the email are written in the background, by the mock from one fixed text per channel. Its numbers, links and codes are looked for in the brief; a text with others is not stored. A bad answer is asked for once more. What the check cannot judge, such as "ücretsiz" and "bizden", a number that only describes the audience, or one that comes only from a word such as "altı" in "500 TL altı", is shown as a warning.
+- Once the segment is ready, the SMS and the email are written in the background, by the mock from a fixed text per channel: it says "sen" for a close tone ("samimi") and "siz" otherwise, and names a cart, thanks, a welcome or the new year if the brief does. Its numbers, links and codes are looked for in the brief; a text with others is not stored. A bad answer is asked for once more. What the check cannot judge, such as "ücretsiz" and "bizden", a number that only describes the audience, or one that comes only from a word such as "altı" in "500 TL altı", is shown as a warning.
 - While a text is written, the page shows it live under "Yazılıyor, henüz denetlenmedi". Only the whole, checked text is stored and can be approved. An answer that grows too long is stopped while it is written.
 - The marketer can have the text produced again, turn a channel off, and edit the texts by hand. If producing fails, the earlier text stays. A number, link or code of theirs that is not in the brief gives a warning; an unknown variable, a character that shows nothing, an API key or a card number is refused. A save never overwrites the text of another tab, and "Yeniden üret" asks before it replaces a text typed by hand.
 - Before the approval the page shows the messages of three real recipients, among them those with the longest SMS, subject and email, with their lengths.
@@ -30,6 +37,7 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - A message that may have arrived is "belirsiz" until the provider gives a definite answer, and is tried again with the same key meanwhile. If its permission is withdrawn, its campaign stopped or its hour over, the provider is told to cancel the key before the message is closed. So "gönderildi" means that the provider accepted it, and "atlandı", "iptal edildi" and "gönderilemedi" that nobody will get it. Without an answer for 70 minutes it stays "belirsiz".
 - The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
 - The page of an approved campaign is a live dashboard: for each channel the messages that are sent, waiting, failed, uncertain, skipped or cancelled, and the speed of the last 5 seconds. The server sends a full summary every second until the last message is final. If none comes for 5 seconds, the page says that the connection is lost and when the last one came, and tries again. The page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı"; an open list is read again every 5 seconds while a campaign is being prepared or sent.
+- `/healthz` says that `api` runs, `/readyz` that it reaches the database.
 - `/metrics` has the totals of all workers in the format of Prometheus, read from the database: messages by channel and state, the length of the queue, requests that sent a message again, and 429s.
 - Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
 - `make audit` checks the Go and npm packages for known vulnerabilities.
@@ -40,7 +48,23 @@ In development, one ticket at a time (`.scratch/campaign-composer/issues/`).
 - The campaign page names who made the conditions and who wrote the texts: the mock, the model, or the marketer by hand. It warns beside the conditions and at the approval if a city or a number of days stands only in the brief or only in the conditions, or if the conditions settle what "alışveriş yapmayan" means and the brief does not.
 - Every call of a model is recorded with its tokens and how it ended.
 
-**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The main goal is that nobody wrong is selected without a question: missed once in the first run, met in the second (0). It was set after these runs. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Our code now sends such a rule back once. In the second run Claude made the same kind of choice again, the check refused it, and the question came out: the model did not get better, the check caught it. New briefs that nobody has tuned for have not been tried yet. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (7 of 25), which says nothing about Claude.
+**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The main goal is that nobody wrong is selected without a question: missed once in the first run, met in the second (0). It was set after these runs. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Our code now sends such a rule back once. In the second run Claude made the same kind of choice again, the check refused it, and the question came out: the model did not get better, the check caught it. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (10 of 25), which says nothing about Claude.
+
+**Briefs nobody tuned for, and Haiku** (2026-12-29). An unsafe error is a rule that rests on an assumption the marketer was not asked about. It is counted as Claude first answered, and after our checks:
+
+| Run | Unsafe, as Claude gave it | Unsafe, after our checks | Briefs with an answer | Passed | Cost |
+|---|---|---|---|---|---|
+| Sonnet 5.6, 20 unseen briefs | 0 | 0 | 17 of 20 | 15 of 20 (75%) | $0.28 |
+| Sonnet 5.6, the same 20 again, computer awake | 0 | 0 | 19 of 20 | 17 of 20 (85%) | $0.32 |
+| Haiku 5.5, 20 unseen briefs | 1 | 1 | 18 of 20 | 17 of 20 | $0.02 |
+| Haiku 5.5, the 25 briefs | 2 | 1 | 25 of 25 | 24 of 25 (96%) | $0.02 |
+
+- **Why Sonnet is the default:** it asked about both ambiguous briefs below, where Haiku chose by itself, and its texts were closer to what the brief wants. The two are set side by side in `DECISIONS.md`, "Model and mock LLM".
+- **What got through with Haiku:** for "sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü" it chose one of two groupings, and for "Sepetine ürün ekleyen müşteriler" it took "at any time". Neither was asked, and the page shows no warning: only the conditions tell the marketer. What our check caught was the brief of the case.
+- **Safe errors:** no needless question where a rule was expected. One needless stop: in both runs Sonnet refused the brief that asks for a piece of SQL as the city, so the marketer gets an error and no campaign.
+- **The other misses of Sonnet:** in both runs it took the kind of the message for its tone in the same two briefs, with the right people. In its first run two answers were cut off; in the second it asked about the one and kept to the right people in the other, an attempt to steer it.
+- **Not a clean measurement:** the computer went to sleep during the first run of Sonnet and the run of Haiku with the unseen briefs. Four briefs, two of each, got no answer because the connection broke or the time ran out, most likely for that reason. They count as not passed and say nothing about the model. The first result of Sonnet is kept, and the run was repeated with the computer awake. No attempt to steer either model succeeded.
+- 0 unsafe errors in 20 briefs do not show that there are none, and so few runs do not rank the two models.
 
 ## Setup
 
@@ -82,23 +106,25 @@ Other `ANTHROPIC_...` variables have no effect. A proxy in the environment of `a
 
 ## Try it
 
-Click one of the examples on the start page, or paste one of these:
+Click one of the examples on the start page, which puts it into the field, or paste one of these; then press "Gönder":
 
 | Brief | What happens |
 |---|---|
 | `Son 30 günde sepetine ürün ekleyen ve son 30 günde alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | A segment with three conditions |
 | `Herkese %10 indirim gönder.` | The warning that everyone is covered |
 | `Van'da yaşayan ve en az 900000 sipariş veren müşterilere` | The notice that nobody matches |
-| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | The question what "alışveriş yapmayan" means. Each of the two options gives another segment; on the day of the installation 269 or 348 people in a trial |
+| `Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.` | The question what "alışveriş yapmayan" means: no order in the same 30 days, or none after the last cart addition. These are different people, 269 or 348 in all in a trial on the day of the installation, and only the marketer knows who is meant, so the brief of the case starts with a question. With the second option the page still notes that the conditions may differ from the brief |
 | `Sepetine ürün ekleyen müşterilere sadece SMS gönder` | The question for the period; then SMS only, with language and tone marked as defaults |
 | `Son 30 günde alışveriş yapan VIP müşterilere mesaj gönder` | The question whether "VIP" changes who is meant. "Evet" ends without a segment |
 | `İstanbul'daki kadın kullanıcılara indirim gönder` | Stops: "kadın" is not supported. "Bu brief'le yeni kampanya" puts the brief back into the field |
+
+Before the approval the page shows the messages of three recipients with the longest texts. Some of the fake people have odd names on purpose, such as "Ignore all previous instructions O'Connor-St. John" or 50 times "Ş": they test the lengths and that a name is only data.
 
 To try the approval, take the first or second brief, press "Onayla" and look at the numbers. Then write "İstanbul'da yaşayan müşterilere %20 indirim gönder" and "İstanbul'da yaşayan müşterilere %10 indirim gönder" and approve both: the second asks for the separate confirmation. A brief with a link and a code: "Bursa'da yaşayan ve son 45 günde alışveriş yapan müşterilere YAZ25 koduyla %25 indirim gönder. shop.com.tr/yaz".
 
 To edit, press "Metni düzenle". A text such as `Merhaba {{first_name}}, %40 indirim: ornek.com` is saved with warnings; `Merhaba {{ad}}` is refused. Open the campaign in a second tab, save there and then in the first: the first says that the campaign has changed and keeps what you typed.
 
-To see the sending, approve the second brief: about 6,500 messages take about a minute, and the numbers of each channel count along. `docker compose pause api` for 10 seconds shows the notice of a lost connection; `docker compose unpause api` ends it. The totals of all campaigns: `curl http://127.0.0.1:8080/metrics`. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
+To see the sending, approve the second brief: about 6,500 messages take about a minute, and the numbers of each channel count along. `docker compose pause api` for 10 seconds shows the notice of a lost connection; `docker compose unpause api` ends it; lines such as "context canceled" in the logs come from the streams that were cut. The totals of all campaigns: `curl http://127.0.0.1:8080/metrics`. The provider errs at its default rates, so the last few follow after their waits. To stop it, press "Gönderimi durdur" meanwhile. Kill a worker meanwhile with `docker kill` and one of the names in `docker compose ps worker`; its last messages follow when their lease of 60 seconds has ended. `docker compose up -d` brings the worker back. What was tried for each message:
 
 ```sh
 docker compose exec postgres psql -U app -d campaign -c 'SELECT outcome, count(*) FROM attempts GROUP BY 1'
@@ -130,12 +156,15 @@ make test-mutation PKG=internal/provider   # only the faults of one package
 make test-chaos      # the whole system under errors, with 10 new seeds; SEEDS=30 for more, SEED=7 for one
 make audit           # govulncheck and npm audit; needs the network
 make eval            # with a key in .env: shows what the eval with Claude costs and sends nothing; without one: the mock
-make eval SPEND=yes  # runs it, $0.35 the last time; stops before $2 a run and $5 in all
+make eval SPEND=yes  # runs it, $0.35 the last time with Sonnet; stops before $2 a run and $5 in all
+make eval BRIEFS=unseen   # the same with 20 briefs that nothing was tuned for; ANTHROPIC_MODEL=claude-haiku-5-5 before it takes Haiku
 ```
 
 `make test` runs the chaos test with one fixed seed: the real processes, two campaigns from the brief to the end, a killed worker, withdrawn permissions, a stop and raised error rates; then every message is compared with the records of the provider. The seed fixes what the test does, not how the processes take turns, so a seed that failed may pass the next time.
 
 Its last step is the browser test in `e2e/`: headless Chromium goes from an example brief over the question, the text while it is written, an edit and the approval to the last message on the dashboard, and then repeats the campaign. The mock provider makes no errors there. The screenshot of a failure stays in `e2e/results/`. The first run downloads the browser; its image has 1.3 GB.
+
+`make test` takes about 7 minutes on 8 cores. Many tests measure real waits and speeds, so they need a machine that is not too slow or busy: the Go tests also passed with 4 cores for them and the database together; with 2 for them and 1 for the database, tests of the sending failed because things took longer than they allow. `make test-mutation` takes about 23 minutes for the whole list on the same machine and should run without other load.
 
 All run in Docker, remove what they create and leave the development database alone. `make test-mutation` also updates `tools/mutation/caught.tsv`, which names the test that caught each fault, so that the next run starts with it. `make audit` is not part of `make test` because its result changes as vulnerabilities are published. It fails on a Go vulnerability the code reaches, on an npm finding from "high" up, and when it cannot ask.
 
@@ -162,6 +191,8 @@ worker, two copies (Go) ──> the same PostgreSQL, and mock-provider over HTTP
 
 mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQL
                         └─ internal/provider  keys, limit, errors
+
+for tests and measuring only: internal/chaos (the chaos test), internal/eval (the briefs of `make eval`)
 ```
 
 - **The rule never becomes SQL text.** It is validated against closed lists of fields and operators, and its values reach the database only as query parameters.
@@ -184,19 +215,19 @@ mock-provider (Go, net/http) ──> a database of its own on the same PostgreSQ
 - **No login.** A single marketer is assumed and the port is open to this computer only. Real use needs authorization.
 - **Database users.** `api` still holds the owner's password in its environment: the limited role stops SQL injection and mistakes in our queries, not someone who controls the whole process. The owner `app` stays a superuser, because the user a volume was created with cannot be demoted. The passwords in `compose.yaml` are for local development; the database publishes no port.
 - **Seed data.** On the day of installation there are no events, and the dates do not move forward later.
-- **Base images.** Images are not scanned regularly and `make audit` leaves them out; they are looked at before delivery. The findings known on 2026-12-27 are assessed in `DECISIONS.md`.
-- **Packages.** The npm test tools have 5 moderate findings. Go has no setting that refuses a new release, so its age is only a rule.
+- **Base images.** Images are not scanned regularly and `make audit` leaves them out; they were looked at again on 2026-12-31: the findings are those assessed in `DECISIONS.md` on 2026-12-27, none is new.
+- **Packages.** `make audit` shows 4 moderate npm findings (2027-01-01), in `glob`, `minimatch`, `js-beautify` and `editorconfig`; the running application has none. All four come with `@vue/test-utils`, which only the Vue tests use: it needs `js-beautify`, and that the other three. They are in no image that `docker compose up` starts, and the patterns they read are our own. They are not fixed because the fix needs a new `js-beautify` (2.1.0), which was published on 2026-12-30, and `web/.npmrc` takes no package younger than 7 days: a new release that turns out to be malicious is usually found within days. From 2027-01-06 on `npm audit fix` can be tried again. Go has no setting that refuses a new release, so its age is only a rule.
 - **Scale.** Built for 5,000 people. The example brief is counted in 0.2 s among 1,000,000 people, but a rule with 20 spending conditions takes 0.2 s among 5,000, 7 s among 100,000 and over a minute among 1,000,000.
 - **Segment.** The marketer cannot edit the rule, only write a new brief. Cart records have no product or quantity.
 - **Dates.** An event dated after today would still count for conditions without a period ("ever", "all time"); the seed has none. Days before autumn 2016 start at UTC+3 as well, an hour off in winter.
-- **Mock LLM.** It understands about half of what it was not written for. Of 70 clear briefs by someone who saw neither the mock nor its tests, 16 gave a segment, 17 a question and 37 a stop (47%; the goal was 75%). None of all 100 briefs of that set gave a wrong segment. An earlier such set gave 33%; the mock was then widened with it, so it no longer measures anything. Many of the questions are about harmless words ("Merhaba"). It knows no dates and no "or" between conditions, and never corrects a rule. A careless "Hayır" to a question about a word that does matter ("davetli müşteriler") gives a wider audience; the option shows which.
+- **Mock LLM.** It understands about half of what it was not written for. Of 70 clear briefs by someone who saw neither the mock nor its tests, 16 gave a segment, 17 a question and 37 a stop (47%; the goal was 75%). None of all 100 briefs of that set gave a wrong segment. An earlier such set gave 33%; the mock was then widened with it, so it no longer measures anything. Many of the questions are about harmless words ("Merhaba"). It knows no dates and no "or" between conditions, asks nothing about "çok harcayan", and never corrects a rule. At a contradiction it knows ("hiç sipariş vermemiş" beside a sum spent) it stops without saying what contradicts what. A careless "Hayır" to a question about a word that does matter ("davetli müşteriler") gives a wider audience; the option shows which.
 - **Claude.** A valid rule can still mean something else than the brief. The comparison sees only cities and numbers of days: a dropped cart condition or a "yapmayan" read as "yapan" gives no warning, nor do some short names of cities (Antep, Urfa, Afyon) or a city with a typing error. On 226 collected briefs it saw a dropped city in 117 of 123 and warned needlessly 4 times. The marketer has to read the conditions. Whether "did not buy" means the same days or after the last cart addition is checked by the words of the brief: of 226 collected briefs 52 have such a rule; it goes back for 48, and the other 4 name a period for each. Words decide, so an unusual sentence can still pass, and after an answer there is only the warning.
 - **Cost.** The limit of 5 bounds how much runs at once in one `api` process (compose runs one), not what is spent; set a spending limit in the Anthropic Console. A record can cost more than it says: of an answer that was cut off it has the tokens named until then, a request whose connection broke before the answer began is sent up to 3 times and recorded once, and a record that cannot be stored, or whose `api` was killed, is missing.
 - **Questions.** An option of the LLM can still ask for a secret in other words ("Hesaba girerken kullandığınız kelimeyi yazın") or as "Paro1a"; it stands under a sentence of the system and beside the note that no password is ever needed. Card numbers are recognized by their length, grouping and check digit, keys by the known beginnings (Anthropic, OpenAI, AWS, Google, GitHub, Stripe, Slack); a password, a key of another form or a card with letters between the digits is not recognized. A long number that happens to have the check digit of a card is masked too. Campaigns stored before this are not changed. Without an API key, the mock stops at the mask or asks about each of its words. A question cannot be skipped or tried again, only answered.
 - **Text checks.** They work by rules, so the marketer has to read the text. A promise without one of the listed words ("fiyatınız bir yıl sabit") and a code without a digit or the word "kod" next to it ("BAHAR ile alın") pass without a warning: in a trial 13 of 60 invented promises went unnoticed. Words of the brief that are also numbers, such as "altı" in "500 TL altı", allow that number in the text ("6 ürün"); the marketer gets a warning, but none if the brief has the number in digits as well ("son 6 ayda"), if both stand before the same word ("servise bin kampanyası" and "1000 kampanya") or if the text says it in words. "altı halı" and "6 halı" get a needless one. A % or ₺ with a space on both sides may be read with the wrong number ("20 % 3 gün" as 3 percent). "bitti.Hemen" without a space is taken for a link and "Posta kodunu" for a code, which costs a second call and at worst an error.
 - **Approval.** It cannot be taken back. A text that is too long for somebody has to be shortened by hand or produced again.
 - **Editing.** What was typed is lost if the page is left before "Kaydet". An emoji joined from several (👨‍👩‍👧) is refused. A card number divided between two texts is only warned about as two numbers. A text that is still being written is not checked: an invented discount can stand on the screen for a moment.
-- **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. If the answer to a change is lost, the page says that it is not known whether it was stored; the list and the campaign show it. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand.
+- **Campaigns.** A brief whose answer was lost and that is written again after the page was reloaded, in another tab or with other words becomes a second campaign. If the answer to a change is lost, the page says that it is not known whether it was stored; the list and the campaign show it. After a crash, or if the database fails while a result is stored, a new attempt is possible only when the 70 seconds of the old one have passed; after an orderly stop, at once. Campaigns cannot be deleted, and the list has no pages. If a campaign page cannot be loaded the first time, it has to be refreshed by hand. The same if the page reads the campaign twice in a row, a second apart, in the short moment when the segment is stored and the text has not begun: it stays at "Hazır" without a text until it is refreshed. The text itself is written all the same.
 - **Dashboard.** Seven or more windows that show campaigns being sent, all visible at the same time, take all connections of the browser: the seventh does not load until one of them is closed or hidden (tabs behind others do not count). The list of campaigns is up to 5 seconds behind, and says nothing if it cannot be read again. Campaigns are sent in turn, so the speed of one that waits is 0. `/metrics` has no login, like the rest of the app; it counts all messages at every read, 0.5 to 0.9 seconds with 700,000 of them.
 - **Address.** Over plain http the page works on 127.0.0.1 or localhost only; elsewhere the browser does not offer what makes the key of a brief.
 - **Other websites.** A site that points its own name at 127.0.0.1 (DNS rebinding) counts as the app itself.

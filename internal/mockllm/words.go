@@ -22,7 +22,7 @@ var harmless = strings.Fields(`. , ! ? : ; ( ) " “ ” « » … § - – — 
 	tonda tonla kullan haber ver bildir selam bilgi mesajda hatirlatilsin hatirlatalim hatirlatiniz
 	gonderilsin ilet iletiniz soyle oldugunu sun et edin edelim cak diye uslup uslupla konu link linki linkini
 	yasayip oturup su emoji mi firsati firsat firsatini teklif tesekkuru hediye ceki destek cagrisi geri bulten urun urunler
-	urunleri stoklar tukeniyor indirimler indirimlerinin istiyoruz istiyorum ufak`)
+	urunleri stoklar tukeniyor indirimler indirimlerinin istiyoruz istiyorum ufak metni metinler metinleri`)
 
 var (
 	// What the system cannot do or does not know of a person.
@@ -68,7 +68,7 @@ var (
 	turkish       = pattern(`turkce`)
 	moneyOff      = pattern(`[0-9][0-9.]* (?:tl|lira)(?:'?(?:lik|luk))? (?:indirim|indirimi|kupon|kuponu|hediye ceki)`)
 	discountWords = pattern(`(?:% ?|yuzde )[0-9]{1,3}(?:'?(?:lik|luk|u|i|si|unu|ini))?`)
-	phrases       = pattern(`(?:size|sizlere|onlara) ozel|ozel(?: bir)? (?:indirim|kampanya|firsat|teklif|kupon)(?:i|u|si|imiz)?|` +
+	phrases       = pattern(`yeni yil (?:kutlama|mesaj|tebrig|indirim|kampanya|hediye)(?:i|si)|(?:size|sizlere|onlara) ozel|ozel(?: bir)? (?:indirim|kampanya|firsat|teklif|kupon)(?:i|u|si|imiz)?|` +
 		`(?:ilk|ikinci) (?:siparis|alisveris)(?:e|i|inize)? (?:ozel|icin|kuponu|indirimi|tesviki)|` +
 		`ucretsiz kargo|kargo bedava|bedava kargo|hos ?geldin(?:iz)?|yil donumu|gecmis olsun|satis dili olmasin|` +
 		`yorum yapmalari(?: icin)?|var ya|sayin pazarlama ekibi|vefa konulu|sepette (?:ek )?indirim|ek indirim|indirim yok|son(?: bir)? sans|yeni gelenler(?:i)?|alip almadigina bakmadan|(?:ilk|ikinci|sonraki) (?:siparis|alisveris)(?:te|inde|inizde) (?:gecerli|kargo|ucretsiz|indirim|kupon|hediye)|ricada bulun|hedef kitle(?:si)?|yeni urun(?:ler|leri)?`)

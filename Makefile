@@ -50,11 +50,12 @@ EVAL_COMPOSE := docker compose -p campaign-composer-eval -f compose.eval.yaml
 # Measures the segments, behavior and texts of 25 briefs; the report goes to
 # eval/results. With a key in .env it calls Claude and costs money: it shows the
 # cost and sends nothing unless SPEND=yes. MOCK=1 takes the mock in spite of a key.
+# BRIEFS=unseen takes the 20 briefs nothing was tuned for.
 eval:
 	@trap '$(EVAL_COMPOSE) down --volumes --remove-orphans --rmi local' EXIT; \
 	trap 'exit 130' INT TERM; \
 	mkdir -p eval/results && $(EVAL_COMPOSE) build && \
-	SPEND=$(SPEND) MOCK=$(MOCK) $(EVAL_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" \
+	SPEND=$(SPEND) MOCK=$(MOCK) BRIEFS=$(BRIEFS) $(EVAL_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" \
 		-v "$(CURDIR)/eval/results:/results" eval
 
 AUDIT_COMPOSE := docker compose -p campaign-composer-audit -f compose.test.yaml --profile audit

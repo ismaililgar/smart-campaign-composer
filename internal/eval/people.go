@@ -93,11 +93,23 @@ func allBut(names ...string) (rest []string) {
 }
 
 // Selector finds the people of a rule in a database.
-type Selector struct{ store *db.Store }
+type Selector struct {
+	store  *db.Store
+	people []somebody
+}
 
 // NewSelector puts the people into the database, which must have the schema and
 // nobody in it: these are no people of a real database.
 func NewSelector(ctx context.Context, pool *pgxpool.Pool) (*Selector, error) {
+	return newSelector(ctx, pool, people)
+}
+
+// NewUnseenSelector does the same with the people for the Unseen briefs.
+func NewUnseenSelector(ctx context.Context, pool *pgxpool.Pool) (*Selector, error) {
+	return newSelector(ctx, pool, unseenPeople)
+}
+
+func newSelector(ctx context.Context, pool *pgxpool.Pool, people []somebody) (*Selector, error) {
 	store := db.NewStore(pool)
 	if n, err := store.CountPeople(ctx); err != nil {
 		return nil, err
@@ -128,7 +140,7 @@ func NewSelector(ctx context.Context, pool *pgxpool.Pool) (*Selector, error) {
 		}
 		return nil
 	})
-	return &Selector{store}, err
+	return &Selector{store, people}, err
 }
 
 // Names are the people rule selects, in the order of the list above.
@@ -136,7 +148,7 @@ func (s *Selector) Names(ctx context.Context, rule segment.Rule) ([]string, erro
 	ids, err := s.store.Selected(ctx, rule, Today.Start().Add(12*time.Hour))
 	names := make([]string, len(ids))
 	for i, id := range ids {
-		names[i] = people[id-1].name
+		names[i] = s.people[id-1].name
 	}
 	return names, err
 }
