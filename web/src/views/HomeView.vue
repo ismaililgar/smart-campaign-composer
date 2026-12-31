@@ -20,7 +20,7 @@ void load()
 
 <template>
   <p v-if="state.status === 'loading'">Yükleniyor…</p>
-  <p v-else-if="state.status === 'ready'">
+  <p v-else-if="state.status === 'ready'" class="note">
     Sistemdeki kişi sayısı: <strong>{{ state.count.toLocaleString('tr-TR') }}</strong>
   </p>
   <div v-else role="alert">

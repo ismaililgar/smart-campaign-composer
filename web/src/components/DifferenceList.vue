@@ -11,11 +11,3 @@ defineProps<{ differences: string[] }>()
     </ul>
   </div>
 </template>
-
-<style scoped>
-.warning {
-  border: 2px solid #b45309;
-  background: #fef3c7;
-  padding: 0.75rem;
-}
-</style>

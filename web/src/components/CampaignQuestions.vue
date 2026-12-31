@@ -36,8 +36,8 @@ function submit() {
 <template>
   <form data-test="questions" @submit.prevent="submit">
     <h3>Sorular</h3>
-    <p>Şifre, anahtar ya da kart numarası gerekmez; yazmayın.</p>
-    <p>Seçenekleri LLM önerdi.</p>
+    <p class="note">Şifre, anahtar ya da kart numarası gerekmez; yazmayın.</p>
+    <p class="note">Seçenekleri LLM önerdi.</p>
     <fieldset v-for="(question, i) in questions.items" :key="i" data-test="question">
       <legend>{{ question.text }}</legend>
       <p v-if="answered?.some((a) => a.question === question.text)">Önceki cevabınız anlaşılamadı.</p>
@@ -56,13 +56,13 @@ function submit() {
         rows="2"
         @input="chosen[i] = 'typed'"
       ></textarea>
-      <p v-if="typed[i]" data-test="count">
+      <p v-if="typed[i]" class="note" data-test="count">
         {{ lengthOf(i) }} / {{ maxTyped }} karakter<template v-if="lengthOf(i) > maxTyped"
           >. {{ lengthOf(i) - maxTyped }} karakter silin.</template
         >
       </p>
     </fieldset>
-    <button type="submit" data-test="answer" :disabled="sending || !complete">Cevapla</button>
+    <button type="submit" class="main" data-test="answer" :disabled="sending || !complete">Cevapla</button>
   </form>
 </template>
 
@@ -73,10 +73,6 @@ label {
 }
 label {
   display: block;
-}
-textarea {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
+  padding: 0.25rem 0;
 }
 </style>

@@ -9,12 +9,3 @@ import { RouterView } from 'vue-router'
     <RouterView :key="$route.path" />
   </main>
 </template>
-
-<style>
-body {
-  margin: 2rem auto;
-  max-width: 40rem;
-  padding: 0 1rem;
-  font-family: system-ui, sans-serif;
-}
-</style>

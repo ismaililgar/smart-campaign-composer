@@ -2,6 +2,7 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { createCampaign, fetchCampaign, fetchCampaigns, fetchLLM, type CampaignSummary, type LLMInfo } from '../api'
+import { toneOf } from '../texts'
 import HomeView from './HomeView.vue'
 
 const router = useRouter()
@@ -114,49 +115,80 @@ void load()
 <template>
   <HomeView />
 
-  <h2>Yeni kampanya</h2>
-  <div v-if="llm?.mock || llm?.examples?.length" class="notice">
-    <p v-if="llm.mock">Mock LLM kullanılıyor: yalnızca bazı kalıpları anlar.</p>
-    <template v-if="llm.examples?.length">
-      <p>Örnek brief'ler:</p>
-      <ul>
-        <li v-for="example in llm.examples" :key="example">
-          <button type="button" data-test="example" @click="useExample(example)">{{ example }}</button>
-        </li>
-      </ul>
-      <p v-if="replacing" role="status">
-        Yazdığınız metin silinecek; değiştirmek için yeniden tıklayın.
-      </p>
-    </template>
-  </div>
-  <p v-if="fromError" role="alert">{{ fromError }}</p>
-  <form @submit.prevent="send">
-    <label for="brief">Brief</label>
-    <textarea id="brief" v-model="brief" rows="4"></textarea>
-    <p v-if="sendError" role="alert">{{ sendError }}</p>
-    <button type="submit" :disabled="sending">Gönder</button>
-  </form>
+  <section class="card">
+    <h2>Yeni kampanya</h2>
+    <div v-if="llm?.mock || llm?.examples?.length" class="notice">
+      <p v-if="llm.mock">Mock LLM kullanılıyor: yalnızca bazı kalıpları anlar.</p>
+      <template v-if="llm.examples?.length">
+        <p>Örnek brief'ler:</p>
+        <ul>
+          <li v-for="example in llm.examples" :key="example">
+            <button type="button" data-test="example" @click="useExample(example)">{{ example }}</button>
+          </li>
+        </ul>
+        <p v-if="replacing" role="status">
+          Yazdığınız metin silinecek; değiştirmek için yeniden tıklayın.
+        </p>
+      </template>
+    </div>
+    <p v-if="fromError" role="alert">{{ fromError }}</p>
+    <form @submit.prevent="send">
+      <label for="brief">Brief</label>
+      <textarea id="brief" v-model="brief" rows="4"></textarea>
+      <p v-if="sendError" role="alert">{{ sendError }}</p>
+      <button type="submit" class="main" :disabled="sending">Gönder</button>
+    </form>
+  </section>
 
-  <h2>Kampanyalar</h2>
-  <p v-if="listError" role="alert">{{ listError }}</p>
-  <p v-else-if="!campaigns">Yükleniyor…</p>
-  <p v-else-if="campaigns.length === 0">Henüz kampanya yok.</p>
-  <ul v-else>
-    <li v-for="campaign in campaigns" :key="campaign.id" data-test="campaign">
-      <RouterLink :to="`/campaigns/${campaign.id}`">Kampanya {{ campaign.id }}</RouterLink>
-      ({{ campaign.state_text }}): {{ campaign.brief }}
-    </li>
-  </ul>
+  <section class="card">
+    <h2>Kampanyalar</h2>
+    <p v-if="listError" role="alert">{{ listError }}</p>
+    <p v-else-if="!campaigns">Yükleniyor…</p>
+    <p v-else-if="campaigns.length === 0">Henüz kampanya yok.</p>
+    <ul v-else class="campaigns">
+      <li v-for="campaign in campaigns" :key="campaign.id" data-test="campaign">
+        <RouterLink :to="`/campaigns/${campaign.id}`">Kampanya {{ campaign.id }}</RouterLink>
+        <span class="unseen">(</span
+        ><span class="state" :class="toneOf(campaign.state_text)">{{ campaign.state_text }}</span
+        ><span class="unseen">):</span>
+        <span class="brief">{{ campaign.brief }}</span>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <style scoped>
-textarea {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-}
 .notice {
-  border-left: 4px solid #888;
-  padding-left: 1rem;
+  margin-bottom: 1.25rem;
+}
+.notice ul {
+  padding: 0;
+  list-style: none;
+}
+.notice button {
+  width: 100%;
+  margin: 0 0 0.5rem;
+  font-weight: 400;
+  text-align: left;
+}
+label {
+  font-weight: 600;
+}
+.campaigns {
+  padding: 0;
+  list-style: none;
+}
+.campaigns li {
+  position: relative;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+.campaigns a {
+  margin-right: 0.5rem;
+  font-weight: 600;
+}
+.brief {
+  display: block;
+  overflow-wrap: anywhere;
 }
 </style>

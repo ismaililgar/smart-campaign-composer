@@ -73,20 +73,8 @@ const any = (state: 'failed' | 'uncertain') => rows.value.some(({ name }) => pro
 </template>
 
 <style scoped>
-.wide {
-  overflow-x: auto;
-}
 table {
-  border-collapse: collapse;
+  width: 100%;
   font-size: 0.875rem;
-}
-th,
-td {
-  padding: 0.25rem 0.4rem;
-  text-align: right;
-  white-space: nowrap;
-}
-th:first-child {
-  text-align: left;
 }
 </style>

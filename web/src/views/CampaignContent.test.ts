@@ -384,11 +384,23 @@ describe('a page that reads between the segment and its text', () => {
     expectTexts(app, texts)
   })
 
+  it('shows the text though several reads found none', async () => {
+    vi.useFakeTimers()
+    const s = stub({ 'GET /api/campaigns/3': gap })
+    const app = await page()
+    await vi.advanceTimersByTimeAsync(5000)
+    noTexts(app)
+
+    s.answers['GET /api/campaigns/3'] = json(campaign())
+    await vi.advanceTimersByTimeAsync(1000)
+    expectTexts(app, texts)
+  })
+
   it('does not go on reading if no text begins', async () => {
     vi.useFakeTimers()
     const s = stub({ 'GET /api/campaigns/3': gap })
     await page()
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(s.reads()).toBeLessThanOrEqual(2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(s.reads()).toBeLessThanOrEqual(11)
   })
 })

@@ -28,7 +28,7 @@ import CampaignQuestions from '../components/CampaignQuestions.vue'
 import ConditionList from '../components/ConditionList.vue'
 import DifferenceList from '../components/DifferenceList.vue'
 import RecipientNumbers from '../components/RecipientNumbers.vue'
-import { llmName } from '../texts'
+import { llmName, toneOf } from '../texts'
 
 // How often a campaign that is being prepared is read again, and one that is
 // being sent if it cannot be watched.
@@ -51,6 +51,10 @@ const sending = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let left = false
 let reads = 0
+// Reads that found the segment without its text. The server waits at most 5 s
+// for the database before the text begins.
+let startingReads = 0
+const maxStartingReads = 10
 // An approval, a stop or an answer was tried and the campaign has not been read since: what
 // is shown may be out of date.
 const unread = ref(false)
@@ -196,8 +200,10 @@ async function load() {
     // An approved campaign has its own numbers, not those of today.
     if (!campaign.value.approved) await count()
     await readPreview()
-    // The content starts right after the segment is ready, maybe not yet.
-    const starting = before !== 'ready' && campaign.value.content?.state === 'none'
+    // The content starts right after the segment is ready, maybe not yet, and
+    // may never start.
+    if (before !== 'ready') startingReads = 0
+    const starting = campaign.value.content?.state === 'none' && startingReads++ < maxStartingReads
     // Until every message is final. After a read that failed the campaign is
     // read again first, which also tells why.
     const watched = !left && unsent() && !error.value && watch()
@@ -335,23 +341,27 @@ void load()
   <p v-if="error" role="alert" class="failure">{{ error }}</p>
   <p v-if="!campaign && !error">Yükleniyor…</p>
   <template v-if="campaign">
-    <h2>Kampanya {{ campaign.id }}</h2>
-    <blockquote>{{ campaign.brief }}</blockquote>
-    <p>
-      Durum: <strong>{{ campaign.state_text }}</strong>
-    </p>
-    <p v-if="campaign.state === 'preparing'">Segment hazırlanıyor…</p>
-    <p v-if="campaign.message">{{ campaign.message }}</p>
-    <p v-if="advises">Brief'i değiştirip yeni bir kampanya oluşturun.</p>
-    <ul v-if="campaign.state === 'not_recognized'">
-      <li v-for="example in examples" :key="example">{{ example }}</li>
-    </ul>
-    <button v-if="campaign.can_retry" type="button" :disabled="sending" @click="retry">Tekrar dene</button>
-    <p v-if="reusable.includes(campaign.state)">
-      <RouterLink data-test="reuse" :to="`/?from=${campaign.id}`">Bu brief'le yeni kampanya</RouterLink>
-    </p>
+    <section class="card">
+      <div class="head">
+        <h2>Kampanya {{ campaign.id }}</h2>
+        <p>
+          Durum: <strong class="state" :class="toneOf(campaign.state_text)">{{ campaign.state_text }}</strong>
+        </p>
+      </div>
+      <blockquote>{{ campaign.brief }}</blockquote>
+      <p v-if="campaign.state === 'preparing'">Segment hazırlanıyor…</p>
+      <p v-if="campaign.message" class="warning" :class="toneOf(campaign.state_text)">{{ campaign.message }}</p>
+      <p v-if="advises">Brief'i değiştirip yeni bir kampanya oluşturun.</p>
+      <ul v-if="campaign.state === 'not_recognized'">
+        <li v-for="example in examples" :key="example">{{ example }}</li>
+      </ul>
+      <button v-if="campaign.can_retry" type="button" :class="{ main: !advises }" :disabled="sending" @click="retry">Tekrar dene</button>
+      <p v-if="reusable.includes(campaign.state)">
+        <RouterLink data-test="reuse" :to="`/?from=${campaign.id}`">Bu brief'le yeni kampanya</RouterLink>
+      </p>
+    </section>
 
-    <template v-if="campaign.answered?.length">
+    <section v-if="campaign.answered?.length" class="card">
       <h3>Cevaplar</h3>
       <ul data-test="answered">
         <li v-for="(item, i) in campaign.answered" :key="i">
@@ -359,9 +369,10 @@ void load()
           {{ item.typed ? '(yazdınız)' : '(seçenek)' }}
         </li>
       </ul>
-    </template>
+    </section>
 
     <CampaignQuestions
+      class="card"
       v-if="campaign.state === 'question' && campaign.questions"
       :key="campaign.questions.round"
       :questions="campaign.questions"
@@ -370,35 +381,37 @@ void load()
       @answer="answer"
     />
 
-    <ul v-if="campaign.settings" data-test="settings">
-      <li v-for="setting in campaign.settings" :key="setting.name">
-        {{ setting.name }}: {{ setting.value }}{{ setting.default ? ' (varsayılan)' : '' }}
-      </li>
-    </ul>
-
-    <template v-if="campaign.conditions">
-      <h3>Koşullar</h3>
-      <ul data-test="conditions">
-        <ConditionList :condition="campaign.conditions" />
+    <section v-if="campaign.settings || campaign.conditions" class="card">
+      <ul v-if="campaign.settings" class="settings" data-test="settings">
+        <li v-for="setting in campaign.settings" :key="setting.name">
+          {{ setting.name }}: {{ setting.value }}{{ setting.default ? ' (varsayılan)' : '' }}
+        </li>
       </ul>
-      <DifferenceList
-        v-if="campaign.differences?.length"
-        :differences="campaign.differences"
-        data-test="differences"
-      />
-      <p v-if="campaign.segment_by" data-test="segment-by">
-        Koşulları hazırlayan: {{ llmName(campaign.segment_by) }}
-      </p>
-      <p v-if="!campaign.approved" data-test="segment-hint">
-        Koşullar burada düzenlenemez. Değiştirmek için
-        <RouterLink :to="`/?from=${campaign.id}`">brief'i değiştirip yeni bir kampanya</RouterLink> oluşturun.
-      </p>
-      <template v-if="!campaign.approved">
-        <p v-if="countError" role="alert">{{ countError }}</p>
-        <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
-        <p v-else>Kişi sayısı hesaplanıyor…</p>
+
+      <template v-if="campaign.conditions">
+        <h3>Koşullar</h3>
+        <ul data-test="conditions">
+          <ConditionList :condition="campaign.conditions" />
+        </ul>
+        <DifferenceList
+          v-if="campaign.differences?.length"
+          :differences="campaign.differences"
+          data-test="differences"
+        />
+        <p v-if="campaign.segment_by" class="note" data-test="segment-by">
+          Koşulları hazırlayan: {{ llmName(campaign.segment_by) }}
+        </p>
+        <p v-if="!campaign.approved" class="note" data-test="segment-hint">
+          Koşullar burada düzenlenemez. Değiştirmek için
+          <RouterLink :to="`/?from=${campaign.id}`">brief'i değiştirip yeni bir kampanya</RouterLink> oluşturun.
+        </p>
+        <template v-if="!campaign.approved">
+          <p v-if="countError" role="alert">{{ countError }}</p>
+          <RecipientNumbers v-else-if="recipients" :recipients="recipients" />
+          <p v-else>Kişi sayısı hesaplanıyor…</p>
+        </template>
       </template>
-    </template>
+    </section>
 
     <template v-if="campaign.content">
       <p v-if="previewError" role="alert">{{ previewError }}</p>
@@ -422,15 +435,13 @@ void load()
 /* It stays in sight: the button that was refused may be far down the page. */
 .failure {
   position: sticky;
-  top: 0;
+  top: 0.5rem;
   z-index: 1;
-  padding: 0.5rem 1rem;
-  border-left: 4px solid #b00020;
-  background: #fff;
-  color: #000;
 }
-blockquote {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.settings {
+  margin-bottom: 1.25rem;
+  padding: 0;
+  color: var(--soft);
+  list-style: none;
 }
 </style>
