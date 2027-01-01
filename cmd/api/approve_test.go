@@ -425,6 +425,10 @@ func TestLoginOfTheProcessCutOffDuringAnApproval(t *testing.T) {
 			base, _ := serving(t, getenv, mockllm.New())
 
 			cuts, nothing, all := 0, 0, 0
+			// Every message in turn, until an approval gets through uncut. The number of
+			// messages differs between rounds, so that the count can miss the commit: the
+			// last round cuts at the commit by its name.
+			atCommit := false
 			for n := 1; ; n++ {
 				if n > 39 {
 					t.Fatal("the approval never gets through")
@@ -435,7 +439,11 @@ func TestLoginOfTheProcessCutOffDuringAnApproval(t *testing.T) {
 					t.Fatalf("nobody in campaign %d", id)
 				}
 				body := approvalBody(t, base, id, 1)
-				p.arm(forward, false, nth(n))
+				chosen := nth(n)
+				if atCommit {
+					chosen = commits
+				}
+				p.arm(forward, false, chosen)
 				status, answer := request(t, "POST", fmt.Sprintf("%s/api/campaigns/%d/approval", base, id), body)
 				wasCut := p.wasHit()
 				p.arm(false, false, nil)
@@ -456,9 +464,13 @@ func TestLoginOfTheProcessCutOffDuringAnApproval(t *testing.T) {
 				if !allOrNothing(t, observer, id, want) {
 					t.Errorf("cut %d: not approved afterwards", n)
 				}
-				if !wasCut {
+				if atCommit {
+					if !wasCut || approved != forward {
+						t.Errorf("at the commit: cut %v, approved %v, want %v", wasCut, approved, forward)
+					}
 					break
 				}
+				atCommit = !wasCut
 			}
 			t.Logf("%d cuts: %d left nothing, %d all", cuts, nothing, all)
 			if cuts < 3 || nothing == 0 || forward && all == 0 {
