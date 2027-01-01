@@ -17,7 +17,7 @@ const columns = (c: ChannelCounts) => [c.sms, c.email, c.total]
         <th></th>
         <th>SMS</th>
         <th>E-posta</th>
-        <th>Toplam</th>
+        <th>Farklı kişi</th>
       </tr>
       <tr>
         <th>Seçilen kişi</th>
@@ -29,6 +29,7 @@ const columns = (c: ChannelCounts) => [c.sms, c.email, c.total]
       </tr>
     </tbody>
   </table>
+  <p class="note">İki kanaldan da mesaj alacak kişi bir kez sayılır.</p>
   <p v-if="recipients.selected.total === 0" class="warning">
     Bu segmente uyan 0 kişi var. Brief'i değiştirip yeni bir kampanya oluşturun.
   </p>
