@@ -97,9 +97,10 @@ describe('campaign page', () => {
     expect(tree.get('ul ul').text()).toContain('Şehir: İzmir')
     expect(tree.get('ul ul ul').text()).toContain('Son 30 günde alışveriş yaptı')
     const rows = app.findAll('table tr').map((r) => r.findAll('th, td').map((c) => c.text()))
-    expect(rows).toContainEqual(['', 'SMS', 'E-posta', 'Toplam'])
+    expect(rows).toContainEqual(['', 'SMS', 'E-posta', 'Farklı kişi'])
     expect(rows).toContainEqual(['Seçilen kişi', '1.087', '1.087', '1.087'])
     expect(rows).toContainEqual(['Ulaşılabilir kişi', '3.300', '2.900', '4.418'])
+    expect(app.text()).toContain('İki kanaldan da mesaj alacak kişi bir kez sayılır.')
     expect(retryButton(app)).toBeUndefined()
   })
 
