@@ -8,8 +8,8 @@
 
 **Estimate:** 30 min, 5 of them the user.
 
-- [ ] The last column is headed "Farklı kişi" and a note under the table says that a person with messages on both channels counts once
-- [ ] The numbers and the table of the sending stay as they are
+- [x] The last column is headed "Farklı kişi" and a note under the table says that a person with messages on both channels counts once
+- [x] The numbers and the table of the sending stay as they are
 
 ## Test scope
 
@@ -20,6 +20,22 @@
 | 1 | The page of a campaign that is not approved | Header "Farklı kişi", the same numbers, the note "İki kanaldan da mesaj alacak kişi bir kez sayılır." | Criteria 1, 2 |
 
 The change of the header is a change of one existing test line, which followed "Toplam".
+
+## Test report
+
+**Not covered**
+
+| Case | What the marketer would experience | Tried |
+|---|---|---|
+| The look of the header and the note | A header that wraps or a note that is hard to see | Seen in Chrome in an installation from a fresh clone, two campaigns: one line each, 203 / 183 / 269 and 3.487 / 2.961 / 4.418, no error in the console |
+
+**Covered**
+
+| Case | Fault that breaks the test | Criterion | Where |
+|---|---|---|---|
+| Header "Farklı kişi", the same numbers, the note | The old header (red run); the new header without the note (red run) | 1, 2 | `web/src/views/CampaignView.test.ts:92` |
+
+The parts of `make test`, one after the other: type check and 341 web tests, `go vet` and the Go tests with the race detector, 4 browser tests, all passed. `make test-mutation` was not run: its list has no fault in `web/`, and no Go file changed.
 
 ## Comments
 
