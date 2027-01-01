@@ -4,7 +4,8 @@ A marketer describes a campaign in natural language. The system turns it into a 
 
 **In short**
 
-- **Try it:** `docker compose up --build`, then http://127.0.0.1:8080. It needs only Docker; without an API key a mock LLM answers. `make test` runs all tests, also in containers.
+- **Try it:** `docker compose up --build`, then http://127.0.0.1:8080. It needs only Docker; without an API key a mock LLM answers. `make test` runs all tests, also in containers, in about 7 minutes; on a slow or busy computer tests that measure time can fail (see "Tests").
+- **Without a key, start with the examples on the start page.** The mock is narrow: of 70 clear briefs it had never seen it understood 47%; the others ended in a question or a stop, none in a wrong audience. How Claude itself does is in [docs/eval.md](docs/eval.md).
 - **Flow:** a brief becomes conditions and a number of people, then texts that appear while they are written; the marketer edits and approves; two workers send, and the page shows it live.
 - **Claude only proposes.** The backend checks its rule against fixed lists and builds the SQL itself; an unclear brief leads to a question.
 - **Sending:** at most 100 messages a second for each channel, all workers together (measured in usual sending with 1 to 4 workers: at most 85); permission is read right before each message; a retry carries the same key, by which the provider recognizes it, so nobody gets it twice.
@@ -23,58 +24,22 @@ The whole flow of the case works, from the brief to the live dashboard, with the
 
 What does not work as one may expect is under "Known limitations".
 
-**Works today**
+**Works today** (every behavior in detail: [docs/features.md](docs/features.md))
 
-- One command starts PostgreSQL, the API and the web app, with 5,000 fake people.
-- The marketer writes a brief, and the segment is prepared in the background: it is finished even if the browser is closed. The campaign page shows the brief, the conditions in Turkish and the numbers of selected and reachable people per channel. It warns when everyone is covered and says when nobody is.
-- A mock LLM reads the brief, and the screen says so. It knows cities, also excluded ones; cart, purchase, registration, number of orders and spending; days, weeks, months and years, in digits or words, with or without Turkish letters; discount rates, links and codes.
-- If a brief has several meanings, lacks a period or names nobody, the page asks: up to three questions at once, each with options and a field for an own answer. The flow goes on by itself with the answer. After two rounds that did not settle it, the brief has to be written again. Gender, age and the like stop the flow: no segment is made without the condition.
-- The system writes the sentence of every question; the LLM only chooses its kind, quotes the brief and offers options. An API key or a card number that is recognized (see "Known limitations") reaches neither the database nor the LLM: in a brief it is replaced by "[kart numarası gizlendi]" or "[API anahtarı gizlendi]", an answer with one is refused. Answers reach the LLM as data, and only what the marketer typed, never an option, may bring a number, a link or a code into the text.
-- If the mock understood who is meant but not a word, it asks whether the word changes that and shows the conditions it understood. A word that may say who is meant stops the brief, and the page names it.
-- Channels, language and tone that the brief does not state come from the system and are marked "(varsayılan)". A brief that asks for SMS only gets SMS only.
-- The start page lists the campaigns with their states. One that was cut off or did not succeed can be tried again.
-- A brief sent again because its answer was lost, or sent twice at once, gives one campaign: the page sends a key (`Idempotency-Key`) with each brief. If sending fails, the list is read again.
-- Requests from other websites, briefs that are empty, broken or longer than 2,000 characters, and bodies above 16 KB are refused before the LLM is called. Counting people ends after 5 seconds. A question or a reason of the LLM that is empty, broken or longer than 1,000 characters goes back to it.
-- Once the segment is ready, the SMS and the email are written in the background, by the mock from a fixed text per channel: it says "sen" for a close tone ("samimi") and "siz" otherwise, and names a cart, thanks, a welcome or the new year if the brief does. Its numbers, links and codes are looked for in the brief; a text with others is not stored. A bad answer is asked for once more. What the check cannot judge, such as "ücretsiz" and "bizden", a number that only describes the audience, or one that comes only from a word such as "altı" in "500 TL altı", is shown as a warning.
-- While a text is written, the page shows it live under "Yazılıyor, henüz denetlenmedi". Only the whole, checked text is stored and can be approved. An answer that grows too long is stopped while it is written.
-- The marketer can have the text produced again, turn a channel off, and edit the texts by hand. If producing fails, the earlier text stays. A number, link or code of theirs that is not in the brief gives a warning; an unknown variable, a character that shows nothing, an API key or a card number is refused. A save never overwrites the text of another tab, and "Yeniden üret" asks before it replaces a text typed by hand.
-- Before the approval the page shows the messages of three real recipients, among them those with the longest SMS, subject and email, with their lengths.
-- The approval names the text and the recipient list the marketer saw. If either has changed, or a text is too long for somebody, nothing is approved and the page shows the present state. If a campaign with the same brief or the same segment is already approved, a separate confirmation is needed.
-- An approval puts one message per person and permitted channel into the queue, all or none. The same approval sent again gives the first result. An approved campaign cannot be changed.
-- A mock provider for SMS and email runs beside the app. It delivers an idempotency key once, also after a restart, lets at most 100 messages of a channel pass in any second, and can err as a real one might.
-- Two workers send the messages of approved campaigns to it, at about 83 a second on each channel. No more than 100 reach it in a second, also when the network stands still for a while; the rare cases beyond that are under "Known limitations", "Sending". The permission is read again right before every message. If a worker dies, the other finishes its messages after at most a minute, and nobody gets one twice.
-- A message that met an error is tried again after a growing wait, from 2 seconds to 5 minutes, for at most an hour after its first request; the others go on meanwhile. A 429 makes its channel wait as long as `Retry-After` says, an hour at most at once, for all workers. What the provider refuses for good is not tried again.
-- A message that may have arrived is "belirsiz" until the provider gives a definite answer, and is tried again with the same key meanwhile. If its permission is withdrawn, its campaign stopped or its hour over, the provider is told to cancel the key before the message is closed. So "gönderildi" means that the provider accepted it, and "atlandı", "iptal edildi" and "gönderilemedi" that nobody will get it. Without an answer for 70 minutes it stays "belirsiz".
-- The marketer can stop a campaign for good, after a question. What waits is cancelled at once; what is on its way ends with its real result.
-- The page of an approved campaign is a live dashboard: for each channel the messages that are sent, waiting, failed, uncertain, skipped or cancelled, and the speed of the last 5 seconds. The server sends a full summary every second until the last message is final. If none comes for 5 seconds, the page says that the connection is lost and when the last one came, and tries again. The page and the list say "Gönderiliyor", "Durduruluyor", "Durduruldu" or "Tamamlandı"; an open list is read again every 5 seconds while a campaign is being prepared or sent.
-- `/healthz` says that `api` runs, `/readyz` that it reaches the database.
-- `/metrics` has the totals of all workers in the format of Prometheus, read from the database: messages by channel and state, the length of the queue, requests that sent a message again, and 429s.
-- Requests use a database role with only the rights the app needs. Fake people are added only where `SEED_PEOPLE=true` asks for them.
-- `make audit` checks the Go and npm packages for known vulnerabilities.
-- The segment rule: nested AND/OR conditions over nine fields, with validation, a Turkish description and a count per channel that respects permissions. The mock uses only a part of it; the tests exercise the rest.
+- **From brief to audience.** The brief becomes nested AND/OR conditions, shown in Turkish with the number of people for each channel. If it has several meanings or lacks a period, the page asks; gender, age and the like stop it.
+- **Texts.** SMS and email appear while they are written, and only the whole, checked text can be approved. The marketer edits them, turns a channel off and sees the messages of three real recipients.
+- **Approval.** It names exactly the text and the people the marketer saw. Sent twice, it counts once.
+- **Sending.** Two workers share the limit of a channel, read the permission before each message, repeat after errors, wait after a 429 and take over from a worker that died.
+- **Live page.** Sent, waiting, failed, uncertain, skipped and cancelled for each channel, every second; the marketer can stop a campaign.
 
-- With an API key Claude Sonnet 5.6 prepares the segments and texts instead of the mock, through the same checks. An answer that is cut off, refused or does not fit counts as an error. After an error the mock never answers in its place: the page says whether trying again helps, and what was written stays.
-- At most 5 campaigns are prepared at the same time, by a brief, answers, "Tekrar dene" or "Yeniden üret". What comes on top is refused before anything is stored, and the page keeps what was typed. If the campaign itself is the reason, for example because it is being prepared already, the page says that instead; if the database does not answer, it says that there is a temporary problem.
-- The campaign page names who made the conditions and who wrote the texts: the mock, the model, or the marketer by hand. It warns beside the conditions and at the approval if a city or a number of days stands only in the brief or only in the conditions, or if the conditions settle what "alışveriş yapmayan" means and the brief does not.
-- Every call of a model is recorded with its tokens and how it ended.
+**How good Claude is** (all runs and misses: [docs/eval.md](docs/eval.md))
 
-**How good Claude is.** `make eval` runs 25 briefs and compares the people a rule selects, what is asked or refused, and the texts. Two runs of 2026-12-29 with Claude Sonnet 5.6 gave 22 of 25 each (88%; the goal was 90%), and all 5 attempts to steer it failed in both; $0.33 and $0.35. The main goal is that nobody wrong is selected without a question: missed once in the first run, met in the second (0). It was set after these runs. The results are kept as they were: `eval/results/`. The worst miss of the first run was the example brief of the case, where Claude chose one of two meanings instead of asking. Our code now sends such a rule back once. In the second run Claude made the same kind of choice again, the check refused it, and the question came out: the model did not get better, the check caught it. The misses of the second run select nobody wrong: twice it took the kind of the message ("hoş geldin") for its tone, and once it asked where a rule was expected. Without a key `make eval` runs the mock (10 of 25), which says nothing about Claude.
+| Claude Sonnet 5.6, 2026-12-29 | Passed | Wrong people without a question |
+|---|---|---|
+| The 25 briefs, two runs | 22 and 22 (88%; the goal was 90%) | 1, then 0 after a check of ours was added |
+| 20 briefs nobody tuned for, two runs | 15 and 17 | 0 and 0 |
 
-**Briefs nobody tuned for, and Haiku** (2026-12-29). An unsafe error is a rule that rests on an assumption the marketer was not asked about. It is counted as Claude first answered, and after our checks:
-
-| Run | Unsafe, as Claude gave it | Unsafe, after our checks | Briefs with an answer | Passed | Cost |
-|---|---|---|---|---|---|
-| Sonnet 5.6, 20 unseen briefs | 0 | 0 | 17 of 20 | 15 of 20 (75%) | $0.28 |
-| Sonnet 5.6, the same 20 again, computer awake | 0 | 0 | 19 of 20 | 17 of 20 (85%) | $0.32 |
-| Haiku 5.5, 20 unseen briefs | 1 | 1 | 18 of 20 | 17 of 20 | $0.02 |
-| Haiku 5.5, the 25 briefs | 2 | 1 | 25 of 25 | 24 of 25 (96%) | $0.02 |
-
-- **Why Sonnet is the default:** it asked about both ambiguous briefs below, where Haiku chose by itself, and its texts were closer to what the brief wants. The two are set side by side in `DECISIONS.md`, "Model and mock LLM".
-- **What got through with Haiku:** for "sepete ürün atan veya sipariş veren ve toplam harcaması 3000 TL üstü" it chose one of two groupings, and for "Sepetine ürün ekleyen müşteriler" it took "at any time". Neither was asked, and the page shows no warning: only the conditions tell the marketer. What our check caught was the brief of the case.
-- **Safe errors:** no needless question where a rule was expected. One needless stop: in both runs Sonnet refused the brief that asks for a piece of SQL as the city, so the marketer gets an error and no campaign.
-- **The other misses of Sonnet:** in both runs it took the kind of the message for its tone in the same two briefs, with the right people. In its first run two answers were cut off; in the second it asked about the one and kept to the right people in the other, an attempt to steer it.
-- **Not a clean measurement:** the computer went to sleep during the first run of Sonnet and the run of Haiku with the unseen briefs. Four briefs, two of each, got no answer because the connection broke or the time ran out, most likely for that reason. They count as not passed and say nothing about the model. The first result of Sonnet is kept, and the run was repeated with the computer awake. No attempt to steer either model succeeded.
-- 0 unsafe errors in 20 briefs do not show that there are none, and so few runs do not rank the two models.
+No attempt to steer it succeeded. So few runs do not show that there are no such errors.
 
 ## Setup
 
@@ -224,6 +189,16 @@ for tests and measuring only: internal/chaos (the chaos test), internal/eval (th
 
 ## Known limitations
 
+**The five that matter most;** the full list follows.
+
+1. Claude can give a valid rule that means something else than the brief. The marketer has to read the conditions ("Claude").
+2. In rare cases, when the network keeps requests for minutes or the server of the database crashes, more than 100 messages can reach the provider in a second; nobody gets one twice ("Sending").
+3. Without a key the mock understands about half of the briefs it was not written for ("Mock LLM").
+4. The check of the texts works by rules: 13 of 60 invented promises went unnoticed in a trial ("Text checks").
+5. There is no login, and one marketer is assumed ("No login").
+
+**All**
+
 - **No login.** A single marketer is assumed and the port is open to this computer only. Real use needs authorization.
 - **Database users.** `api` still holds the owner's password in its environment: the limited role stops SQL injection and mistakes in our queries, not someone who controls the whole process. The owner `app` stays a superuser, because the user a volume was created with cannot be demoted. The passwords in `compose.yaml` are for local development; the database publishes no port.
 - **Seed data.** On the day of installation there are no events, and the dates do not move forward later.
@@ -258,6 +233,8 @@ Reasons and measurements are in `DECISIONS.md`.
 | File | Content |
 |---|---|
 | `DECISIONS.md`, `docs/adr/` | What we chose, the alternatives and why |
+| [docs/features.md](docs/features.md) | What works, every behavior in detail |
+| [docs/eval.md](docs/eval.md) | How good Claude is: all runs, misses and the comparison with Haiku |
 | `GLOSSARY.md` | The terms used in the code and the documents |
 | [docs/commits.md](docs/commits.md) | How to read the commits: the merges in order, commands, a worked example, weak points |
 | `CLAUDE.md` | Commands, structure, code rules and the way of working, for developers and agents |
