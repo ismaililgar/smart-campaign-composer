@@ -4,7 +4,7 @@ Raw records of Claude Code.
 A few simple follow-up questions were talked through informally in a personal chat, which is not shared. No decisions were made there: every decision was made, with its reasons, in the Claude Code sessions in this folder and recorded in DECISIONS.md.
 The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
 
-**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 294 MB. The user sent 274 prompts in the main sessions; 29 of them begin with pasted text.
+**In numbers:** 46 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 297 MB. The user sent 281 prompts in the main sessions; 29 of them begin with pasted text.
 
 ## With 10 minutes
 
@@ -47,7 +47,7 @@ Many lines of type `user` were not written by the user. The field `origin` tells
 | Line | Who |
 |---|---|
 | `type: user`, `origin.kind: human`, `promptSource: typed` | The user typed or pasted it |
-| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 274, for example "I approve, commit it". Weaker evidence than a typed answer |
+| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 33 of the 281, for example "I approve, commit it". Weaker evidence than a typed answer |
 | `type: attachment`, `attachment.type: queued_command`, `origin.kind: human` | The user typed it while Claude was working (3 times) |
 | `toolUseResult.answers` | The user chose an answer to a question of Claude (4 times) |
 | `origin.kind: peer` | The report of a subagent |
@@ -149,6 +149,7 @@ for name in sys.argv[1:]:
 | 12-31 19:57 | `c56946e6` | Ticket 20 | The delivery checked; why Sonnet and not Haiku | 1 | Installed from the README alone |
 | 12-31 22:41 | `ed084e94` | Tickets 20, 25, reports | One design; checks of the delivery; these guides | 7 | 4 reports, a page of the delivery report, pgAdmin with queries, the guides |
 | 01-01 00:17 | `72ea1a31` | Saving the records | All records copied and masked, a shorter README, the push and the check of a clean clone | 0 | |
+| 01-01 10:35 | `2a4f7b1e` | Last check before the delivery, ticket 26 | A clean clone from GitHub tried; the column "Toplam" of the people is now "Farklı kişi"; a test of the approval that failed by chance is fixed; merged and pushed | 0 | |
 
 ## Where the user steered
 
@@ -168,6 +169,8 @@ Id and line of the file, then what happened. To read a place, run command 1 for 
 | `ce87da8b` line 2374, 12-29 08:17 | Did not let keys and card numbers wait for a later ticket; asked for every changed expectation as "was, becomes, why" |
 | `10dda84a` line 1345, 12-29 10:51 | Found 268 MB for one reader unreasonable where 4,000 characters can be stored, and had the production limited |
 | `56eaca38` line 358, 12-29 21:55 | Took apart two cases the AI had described as one, and set the rule for each: the page has to show the truth |
+| `2a4f7b1e` line 276, 01-01 10:42 | Said that the total of the people is not right. The number was, its heading was not: it counts different people, not messages |
+| `2a4f7b1e` line 546, 01-01 11:03 | The AI had advised twice to leave a test that fails by chance until after the delivery. The user wanted no false alarm and had it fixed at once, in a clone, with all tests run |
 
 ## How to judge them
 
@@ -176,7 +179,7 @@ Id and line of the file, then what happened. To read a place, run command 1 for 
 
 ## What is missing
 
-- **The last copy.** The user ran the script that copies and masks the files after the last session had ended, so that session is complete. Only this copy, its commit and its push are in no record: no AI took part in them.
+- **The last copy.** The session that copied `2a4f7b1e`, counted the numbers here and in [docs/commits.md](../docs/commits.md) again and committed both is not in this folder: it was still open. Claude did that work at the request of the user; it changed no code and no test.
 - **Long outputs of tools.** Claude Code keeps them in separate text files; the record has their beginning and the path. Those files are not copied.
 - **The settings of a subagent** (its type and title) stand in the call of the main session, not in its own file.
 - **"Blind" is relative.** A blind check was told not to look at code or tests, and worked in a copy. It could still see the prompts of the user that Claude Code passes on.

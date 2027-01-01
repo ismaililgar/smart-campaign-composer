@@ -1,12 +1,12 @@
 # How to read the commits
 
-879 commits up to `aee0099` (2027-01-01): 864 ordinary ones and 15 merges. Nobody has to read them one by one. There is one line per ticket, and each ticket can be opened on its own. Times are Turkish time.
+896 commits up to `e075163` (2027-01-01): 879 ordinary ones and 17 merges. Nobody has to read them one by one. There is one line per ticket, and each ticket can be opened on its own. Times are Turkish time.
 
 | Kind | Number | What it is |
 |---|---|---|
-| `test:` | 376 | Tests, committed before the code they are for, and tests that pin what already works |
-| `docs:` | 185 | Decisions, tickets, README |
-| `feat:` / `fix:` | 149 / 70 | Code that makes a failing test pass |
+| `test:` | 378 | Tests, committed before the code they are for, and tests that pin what already works |
+| `docs:` | 197 | Decisions, tickets, README; one of them, `1d92bdc`, was made by the user on GitHub and has no prefix |
+| `feat:` / `fix:` | 149 / 71 | Code that makes a failing test pass |
 | `chore:` / `build:` / `refactor:` | 55 / 19 / 10 | No change of behavior |
 
 ## With 10 minutes
@@ -18,9 +18,9 @@
 ## The shape
 
 - **A branch per ticket.** It enters `main` with `--no-ff`; the subject says what works since then. The tickets are in `.scratch/campaign-composer/issues/`, with their scope and test report.
-- **Two commits per behavior.** First `test:`, which fails; then `feat:` or `fix:` with the line `Red-Test: <hash of the test>`. 213 commits have that line.
+- **Two commits per behavior.** First `test:`, which fails; then `feat:` or `fix:` with the line `Red-Test: <hash of the test>`. 214 commits have that line.
 - **`Stub: <what>`** (45 commits): the test commit contains an empty function or type, so that the test fails on an assertion and not on compiling.
-- **`Test-Change-Approved: <reason>`** (55 commits): an existing line of a test was changed or deleted, and why.
+- **`Test-Change-Approved: <reason>`** (57 commits): an existing line of a test was changed or deleted, and why.
 - **`Co-Authored-By`** names the model: Opus 5.6 for the main sessions, Sonnet 5.6 for most subagents. All commits have the user as author.
 
 [.githooks/commit-msg](../.githooks/commit-msg) refuses a commit that breaks this order, and code or tests directly on `main`. [.githooks/ticket-check](../.githooks/ticket-check) refuses the merge of a ticket whose test report leaves something untried. [.claude/hooks/tdd-guard.sh](../.claude/hooks/tdd-guard.sh) keeps Claude from bypassing them and from rebase, amend and force push.
@@ -45,6 +45,7 @@
 | `8106acb` | 12-30 15:23 | 24 | A cancelled message is not delivered late; late requests count for the limit | 60 |
 | `56ba577` | 01-01 02:10 | 20 | Installation from the README; the mock understands more | 35 |
 | `783ac67` | 01-01 02:45 | 25 | One design for every screen | 6 |
+| `e075163` | 01-01 14:15 | 26 | The total of the people is named for what it counts | 8 |
 
 **Before the branches.** The first 308 commits went directly to `main`; the rule of a branch per ticket came during ticket 03 (`c83b243`). They have no merge to jump to, only ranges:
 
@@ -58,7 +59,7 @@
 | `2f998a8` to `e7ca74a` | Ticket 03, its first part | 45 |
 | `1838928` to `e0942eb` | Session records, the plan until the delivery | 2 |
 
-Six more commits stand directly on `main` between the merges: five of documents and one hook. Tickets 08, 11, 16, 17 and 18 have no merge of their own, as others took them over; 14, 15 and 22 were not planned any more ([Scope and order until the delivery](../DECISIONS.md#scope-and-order-until-the-delivery)).
+13 more commits stand directly on `main` between the merges: twelve of documents and one hook. Tickets 08, 11, 16, 17 and 18 have no merge of their own, as others took them over; 14, 15 and 22 were not planned any more ([Scope and order until the delivery](../DECISIONS.md#scope-and-order-until-the-delivery)).
 
 ## Commands
 
@@ -104,7 +105,7 @@ Each behavior takes two commits, and none was squashed because the case forbids 
 ## Weak points
 
 - **The first commits do not follow the rule.** The first 7 `feat:` and `fix:` commits (`7dd53ab` to `8888055`) have no `Red-Test`. In ticket 01 a test was fitted to the code; that is why the rule exists ([Development process](../DECISIONS.md#development-process-approved-test-scope-mandatory-tdd-and-a-hook)).
-- **Some commits are large.** The guide is about 400 lines, but 53 of the 595 `test:`, `feat:` and `fix:` commits change more, up to 2,507 (`fc7c0af`, the first Vue app with its lock file) and 1,383 (`cb22ffb`, the mock asks questions).
+- **Some commits are large.** The guide is about 400 lines, but 53 of the 598 `test:`, `feat:` and `fix:` commits change more, up to 2,507 (`fc7c0af`, the first Vue app with its lock file) and 1,383 (`cb22ffb`, the mock asks questions).
 - **Four approvals were not asked for one by one.** In ticket 04 the commits `3db3716`, `0eedc9c`, `0236887` and `af6533b` give the approved design as the reason. The user noticed and asked for each change in a table.
 - **Not every commit builds.** `94805f1` and `78430e9` lack helper files that came later.
 - **GitHub's list of commits shows every step** and cannot follow the merges only. Read it locally with `--first-parent`.
