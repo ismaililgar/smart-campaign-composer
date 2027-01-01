@@ -2,7 +2,7 @@
 
 Raw records of Claude Code. No other AI tool was used in this project, and there were no chats on claude.ai (stated by the user on 2027-01-01). The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
 
-**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 293 MB. The user sent 272 prompts in the main sessions; 29 of them begin with pasted text.
+**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 294 MB. The user sent 273 prompts in the main sessions; 29 of them begin with pasted text.
 
 ## With 10 minutes
 
@@ -45,7 +45,7 @@ Many lines of type `user` were not written by the user. The field `origin` tells
 | Line | Who |
 |---|---|
 | `type: user`, `origin.kind: human`, `promptSource: typed` | The user typed or pasted it |
-| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 272, for example "I approve, commit it". Weaker evidence than a typed answer |
+| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 273, for example "I approve, commit it". Weaker evidence than a typed answer |
 | `type: attachment`, `attachment.type: queued_command`, `origin.kind: human` | The user typed it while Claude was working (3 times) |
 | `toolUseResult.answers` | The user chose an answer to a question of Claude (4 times) |
 | `origin.kind: peer` | The report of a subagent |
