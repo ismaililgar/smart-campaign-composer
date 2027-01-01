@@ -5,7 +5,7 @@ A marketer describes a campaign in natural language. The system turns it into a 
 **In short**
 
 - **Try it:** `docker compose up --build`, then http://127.0.0.1:8080. It needs only Docker; without an API key a mock LLM answers. `make test` runs all tests, also in containers, in about 7 minutes; on a slow or busy computer tests that measure time can fail (see "Tests").
-- **Without a key, start with the examples on the start page.** The mock is narrow: of 70 clear briefs it had never seen it understood 47%; the others ended in a question or a stop, none in a wrong audience. How Claude itself does is in [docs/eval.md](docs/eval.md).
+- **Without a key, start with the examples on the start page.** The mock is narrow: of 70 clear briefs it had never seen it gave a segment for 16, asked about 17 and stopped at 37; none gave a wrong audience. How Claude itself does is in [docs/eval.md](docs/eval.md).
 - **Flow:** a brief becomes conditions and a number of people, then texts that appear while they are written; the marketer edits and approves; two workers send, and the page shows it live.
 - **Claude only proposes.** The backend checks its rule against fixed lists and builds the SQL itself; an unclear brief leads to a question.
 - **Sending:** at most 100 messages a second for each channel, all workers together (measured in usual sending with 1 to 4 workers: at most 85); permission is read right before each message; a retry carries the same key, by which the provider recognizes it, so nobody gets it twice.
