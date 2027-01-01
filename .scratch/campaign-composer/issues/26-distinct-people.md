@@ -4,9 +4,9 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-agent
+**Status:** done (approved by the user on 2027-01-01)
 
-**Estimate:** 30 min, 5 of them the user.
+**Estimate:** 30 min, 5 of them the user. **Actual:** about 50 min, with the fix of a test that was not in the scope
 
 - [x] The last column is headed "Farklı kişi" and a note under the table says that a person with messages on both channels counts once
 - [x] The numbers and the table of the sending stay as they are
@@ -39,11 +39,18 @@ The parts of `make test`, one after the other: type check and 341 web tests pass
 
 - First run, while a page was tried in the browser: `TestLoginOfTheProcessCutOffDuringAnApproval/the_answer_is_lost` failed with "9 cuts, 9 left nothing, 0 left all: the commit was not reached". The other 16 packages passed.
 - That test alone, 15 times: passed. All Go tests again with nothing beside them: passed.
-- No Go file differs from `main`. No cut left half an approval and every repeated approval got through; what failed is the check that one of the cuts meets the commit. Likely cause, read from the code and not proven: the test cuts at the n-th message, and the number of messages differs between a new and a reused connection.
+- No Go file differed from `main` then. No cut left half an approval and every repeated approval got through; what failed is the check that one of the cuts meets the commit. Cause: the test cut at the n-th message, and the number of messages differs between rounds, so that the count can miss the commit. Where the further messages come from was not proven; likely a new connection in place of the one that was cut.
 
-`make test-mutation` was not run: its list has no fault in `web/`, and no Go file changed.
+**The test was fixed in this ticket**, at the request of the user: the cuts by count stay, and a last round cuts at the commit by its name (`cmd/api/approve_test.go`). With the missing cut forced, the old test failed 4 times of 4 with the same message and the new one passed 15 of 15. With an error of the commit swallowed in `Approve`, the new one failed 3 of 3. Then `make test` as a whole in a clone: exit code 0, 341 web tests, 17 Go packages, 4 browser tests.
+
+`make test-mutation` was not run: its list has no fault in `web/`, and of the Go files only a test changed.
 
 ## Comments
 
 - 2027-01-01: The user looked at the numbers of the brief of the case, 203 SMS, 183 email, 269 "Toplam", and took the total for wrong. The AI checked the database: 117 people are in both channels, 203 + 183 - 117 = 269, so the number is right and the word misleads; "Toplam" in the table of the sending counts messages. The AI proposed the label "Farklı kişi" and the note; the user agreed and asked that nothing else break.
 - 2027-01-01: The first version of the test report said that all tests had passed. That was wrong: the exit code read was that of `tail`, not of the tests. Corrected above.
+- 2027-01-01: The AI proposed to leave the test that fails by chance until after the delivery. The user decided to fix it now, in a clone and with nothing else changed, because it should give no false positive.
+
+## Handoff
+
+Next: nothing planned; the delivery follows.
