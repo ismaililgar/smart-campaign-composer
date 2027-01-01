@@ -16,8 +16,8 @@
 - [x] `README.md`, `DECISIONS.md`, `GLOSSARY.md`, the ADR, `CLAUDE.md` and `docs/agents/` are compared with the code; every command in them is run
 - [x] Finished tickets are `done`; those not done are stated in the README
 - [x] The skills in use really support the project; unused ones are removed
-- [ ] `ai-sessions/` contains the masked raw records of all sessions; every line is valid JSON
-- [ ] The repository and its history are scanned for keys, emails and personal data
+- [x] `ai-sessions/` contains the masked raw records of all sessions; every line is valid JSON
+- [x] The repository and its history are scanned for keys, emails and personal data
 - [x] New briefs that neither the prompt, the checks nor their author have seen are run with the real Claude, and the 25 briefs with Claude Haiku (moved from 06, "After Wednesday"). The user sees the cost before each paid run
 - [x] `go.opentelemetry.io/otel` is at a version without GO-2026-6975
 
@@ -95,11 +95,13 @@ Whole list on 2027-01-01 (22 minutes): 968 of 968 caught. `TestWith1PercentOfThe
 - **2027-01-01, the last runs at `085b267`:** `make test` exit 0 in 6 min 29 s, 340 Vue tests, 17 Go packages, 4 browser tests. `make test-mutation`, the whole list: exit 0, 968 of 968 caught, 0 problems, 23 minutes. After them only `README.md` and this file changed.
 
 - **2027-01-01, found by the report on the delivery:** the repository on GitHub is public already; this ticket had taken it for private. What was pushed on 2026-12-29, 22 session records with it, can be seen by everybody.
+- **2027-01-01, the records and the scan:** all 45 main sessions and 118 subagents are in `ai-sessions/`; every line is valid JSON and has the type and id of its original. Masked in addition to before: shortened ids and the hash of the account, folders of other projects, the temporary folder of macOS, the addresses and names in the output of npm, a first name that stood alone (`1bf7530e`), names cut off in a path, text in the form of a key that is not in the code. A second script with patterns of its own found no name, address, user name, id or key of the user in the records, nor in the 1,936 other files of the history and the messages of 881 commits; what is left is test data. The 169 pictures were looked at by the AI.
+  - Stays: the author of the commits (accepted by the user on 2026-12-29), and the first name in the version of `1bf7530e` that was pushed on 2026-12-29, because the history is not rewritten.
 
 ## Handoff
 
 - **Next:** ticket 25, the design of the screens, on `ticket/25` from `main`; beside it four reports that change nothing in the repository, in `~/Developer/insider-reports/`. Then the last steps, in this order: "kaydet" after the session has ended, the scan of the new records, the push, the repository public (user). Target 15:00, deadline 17:00.
-- **The two criteria without a tick are open** until those last steps: `ai-sessions/` complete, and the scan of the repository. The records there end on 2026-12-27.
+- **The last two criteria** were closed on 2027-01-01, see the last entry of `## Comments`.
 - If 25 is not done at 14:00 it is not merged; `main` can be delivered as it is.
 - The gap between segment and text is a known limitation in the README; 25 may close it and then removes it there.
 - About $1.54 of the $15 for the API are spent; a paid run needs a new approval.

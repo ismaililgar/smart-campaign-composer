@@ -2,7 +2,7 @@
 
 Raw records of Claude Code. No other AI tool was used in this project, and there were no chats on claude.ai (stated by the user on 2027-01-01). The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
 
-**In numbers:** 44 main sessions from 2026-12-26 to 2027-01-01 with 117 subagents, one `.jsonl` file each, about 256 MB. Up to this guide the user sent 268 prompts in the main sessions; 28 of them begin with pasted text.
+**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 293 MB. The user sent 272 prompts in the main sessions; 29 of them begin with pasted text.
 
 ## With 10 minutes
 
@@ -22,19 +22,21 @@ Raw records of Claude Code. No other AI tool was used in this project, and there
 | Placeholder | Stands for |
 |---|---|
 | `[USER]` | The user name of the computer, mostly in paths |
-| `[NAME]` | A person's name |
+| `[NAME]` | A person's name, also the maintainers of npm packages next to their addresses |
 | `[EMAIL]` | An email address |
-| `[ORG_ID]`, `[ACCOUNT_ID]` | The ids of the Claude organization and account |
-| `[API_KEY]` | An API key or token |
+| `[ORG_ID]`, `[ACCOUNT_ID]` | The ids of the Claude organization and account, also shortened or as a hash |
+| `[PROJECT]` | The folder of another project on the same computer |
+| `[TEMP_ID]` | The id in the path of the temporary folder of macOS |
+| `[API_KEY]` | Text in the form of an API key that is not in the code of this repository. The real key was searched for and is in no record |
 
-Two screenshots with account data were replaced by a masked picture. Keys, card numbers and addresses that are still readable are test data, as far as a search of the files could tell.
+Two screenshots with account data, and an overview in the last session that showed one of them, were replaced by a masked picture. Keys, card numbers and addresses that are still readable are test data, as far as a search of the files could tell.
 
 ## How the files belong together
 
 - **`/clear` ends a session and starts a new one**, with a new id, a new file and an empty context. The line of type `derived-from` near the top names the session before (`"via": "clear"`).
 - **How the work goes on:** the new session knows nothing of the old one. It gets a starting prompt, usually written by the session before and pasted by the user, and reads the ticket file (`## State` while a ticket is open, `## Handoff` when it is done), `CLAUDE.md` and `DECISIONS.md`. So a long, well-formed first prompt is mostly the AI's text, sent by the user, sometimes with answers added. An "approved" in it repeats an approval; the approval itself is in the session before.
-- **An automatic summary** (compaction) happens when the context is full. The file stays the same: a line `"subtype": "compact_boundary"`, then a `user` line with `"isCompactSummary": true`, written by Claude. 16 times in the main sessions.
-- **Subagents** begin with an empty context and the prompt of the main session. Claude Code also gives most of them copies of what the user had typed, marked as background (in 104 of the 117 files). They do not see the answers of the main session. Their report comes back as a message, and the main session tells the user what it makes of it.
+- **An automatic summary** (compaction) happens when the context is full. The file stays the same: a line `"subtype": "compact_boundary"`, then a `user` line with `"isCompactSummary": true`, written by Claude. 17 times in the main sessions.
+- **Subagents** begin with an empty context and the prompt of the main session. Claude Code also gives most of them copies of what the user had typed, marked as background (in 104 of the 118 files). They do not see the answers of the main session. Their report comes back as a message, and the main session tells the user what it makes of it.
 
 ## Who said it
 
@@ -43,7 +45,7 @@ Many lines of type `user` were not written by the user. The field `origin` tells
 | Line | Who |
 |---|---|
 | `type: user`, `origin.kind: human`, `promptSource: typed` | The user typed or pasted it |
-| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 268, for example "I approve, commit it". Weaker evidence than a typed answer |
+| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 272, for example "I approve, commit it". Weaker evidence than a typed answer |
 | `type: attachment`, `attachment.type: queued_command`, `origin.kind: human` | The user typed it while Claude was working (3 times) |
 | `toolUseResult.answers` | The user chose an answer to a question of Claude (4 times) |
 | `origin.kind: peer` | The report of a subagent |
@@ -143,7 +145,8 @@ for name in sys.argv[1:]:
 | 12-30 05:59 | `ea8e4a1f` | Ticket 24 | Late requests count; the chaos test with clock jumps | 7 | Tests and code apart, chaos test |
 | 12-30 10:02 | `07e2121c` | Ticket 24 | Two more holes in the limit closed; merged | 2 | Tests, code |
 | 12-31 19:57 | `c56946e6` | Ticket 20 | The delivery checked; why Sonnet and not Haiku | 1 | Installed from the README alone |
-| 12-31 22:41 | `ed084e94` | Tickets 20, 25, reports | One design; checks of the delivery; these guides | 6 | 4 reports, a page of the delivery report, the guides (count of 2027-01-01) |
+| 12-31 22:41 | `ed084e94` | Tickets 20, 25, reports | One design; checks of the delivery; these guides | 7 | 4 reports, a page of the delivery report, pgAdmin with queries, the guides |
+| 01-01 00:17 | `72ea1a31` | Saving the records | All records copied and masked, the last checks before the push | 0 | |
 
 ## Where the user steered
 
