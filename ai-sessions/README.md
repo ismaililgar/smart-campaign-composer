@@ -1,6 +1,6 @@
 # How to read the sessions
 
-Raw records of Claude Code. No other AI tool was used in this project (stated by the user on 2027-01-01). The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
+Raw records of Claude Code. No other AI tool was used in this project, and there were no chats on claude.ai (stated by the user on 2027-01-01). The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
 
 **In numbers:** 44 main sessions from 2026-12-26 to 2027-01-01 with 117 subagents, one `.jsonl` file each, about 256 MB. Up to this guide the user sent 268 prompts in the main sessions; 28 of them begin with pasted text.
 

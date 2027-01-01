@@ -331,7 +331,7 @@ A 429 makes the channel wait for all workers as long as `Retry-After` says, an h
 
 | Measured on arrival | Most in a second |
 |---|---|
-| Usual sending, 1 to 4 workers | 84 (83 a second on average) |
+| Usual sending, 1 to 4 workers | 84 (83 a second on average); 85 in one run of 2027-01-01 with 2 workers |
 | 60 requests kept by the network and passed on together | 93 to 96 |
 | The same after 2 campaigns were stopped meanwhile | 84 (175 to 193 before the last fix) |
 

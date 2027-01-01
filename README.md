@@ -2,6 +2,16 @@
 
 A marketer describes a campaign in natural language. The system turns it into a target audience and SMS and email content with Claude, submits both for approval, sends the messages through a queue and shows the progress live. All recipients are fake, and messages go to a mock provider only.
 
+**In short**
+
+- **Try it:** `docker compose up --build`, then http://127.0.0.1:8080. It needs only Docker; without an API key a mock LLM answers. `make test` runs all tests, also in containers.
+- **Flow:** a brief becomes conditions and a number of people, then texts that appear while they are written; the marketer edits and approves; two workers send, and the page shows it live.
+- **Claude only proposes.** The backend checks its rule against fixed lists and builds the SQL itself; an unclear brief leads to a question.
+- **Sending:** at most 100 messages a second for each channel, all workers together (measured in usual sending with 1 to 4 workers: at most 85); permission is read right before each message; a retry carries the same key, by which the provider recognizes it, so nobody gets it twice.
+- **Where to go on:** what is not built (next section), "Known limitations", and guides for the [decisions](DECISIONS.md), the [commits](docs/commits.md) and the [AI sessions](ai-sessions/README.md).
+
+![A campaign while it is sent: its state, the conditions in Turkish and the numbers of each channel](docs/screen.png)
+
 ## Status
 
 The whole flow of the case works, from the brief to the live dashboard, with the mock LLM and with Claude. It was built one ticket at a time (`.scratch/campaign-composer/issues/`).
