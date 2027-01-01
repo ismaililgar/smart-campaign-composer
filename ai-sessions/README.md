@@ -2,7 +2,7 @@
 
 Raw records of Claude Code. No other AI tool was used in this project, and there were no chats on claude.ai (stated by the user on 2027-01-01). The conversations are mostly in Turkish, the user's language; the repository is in English. Times are UTC, as in the files; Türkiye is UTC+3.
 
-**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 294 MB. The user sent 273 prompts in the main sessions; 29 of them begin with pasted text.
+**In numbers:** 45 main sessions from 2026-12-26 to 2027-01-01 with 118 subagents, one `.jsonl` file each, about 294 MB. The user sent 274 prompts in the main sessions; 29 of them begin with pasted text.
 
 ## With 10 minutes
 
@@ -45,7 +45,7 @@ Many lines of type `user` were not written by the user. The field `origin` tells
 | Line | Who |
 |---|---|
 | `type: user`, `origin.kind: human`, `promptSource: typed` | The user typed or pasted it |
-| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 273, for example "I approve, commit it". Weaker evidence than a typed answer |
+| The same with `promptSource: suggestion_accepted` | A short answer that Claude Code suggested and the user accepted: 32 of the 274, for example "I approve, commit it". Weaker evidence than a typed answer |
 | `type: attachment`, `attachment.type: queued_command`, `origin.kind: human` | The user typed it while Claude was working (3 times) |
 | `toolUseResult.answers` | The user chose an answer to a question of Claude (4 times) |
 | `origin.kind: peer` | The report of a subagent |
@@ -146,7 +146,7 @@ for name in sys.argv[1:]:
 | 12-30 10:02 | `07e2121c` | Ticket 24 | Two more holes in the limit closed; merged | 2 | Tests, code |
 | 12-31 19:57 | `c56946e6` | Ticket 20 | The delivery checked; why Sonnet and not Haiku | 1 | Installed from the README alone |
 | 12-31 22:41 | `ed084e94` | Tickets 20, 25, reports | One design; checks of the delivery; these guides | 7 | 4 reports, a page of the delivery report, pgAdmin with queries, the guides |
-| 01-01 00:17 | `72ea1a31` | Saving the records | All records copied and masked, the last checks before the push | 0 | |
+| 01-01 00:17 | `72ea1a31` | Saving the records | All records copied and masked, a shorter README, the push and the check of a clean clone | 0 | |
 
 ## Where the user steered
 
@@ -174,7 +174,7 @@ Id and line of the file, then what happened. To read a place, run command 1 for 
 
 ## What is missing
 
-- **The end of the last session.** The session that copies the files cannot contain its own end, nor the commit of the copy.
+- **The last copy.** The user ran the script that copies and masks the files after the last session had ended, so that session is complete. Only this copy, its commit and its push are in no record: no AI took part in them.
 - **Long outputs of tools.** Claude Code keeps them in separate text files; the record has their beginning and the path. Those files are not copied.
 - **The settings of a subagent** (its type and title) stand in the call of the main session, not in its own file.
 - **"Blind" is relative.** A blind check was told not to look at code or tests, and worked in a copy. It could still see the prompts of the user that Claude Code passes on.
